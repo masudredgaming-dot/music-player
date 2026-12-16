@@ -1,0 +1,68 @@
+name: publish-210b
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download assets
+        run: |
+          set -e
+          curl -fsSL -o /tmp/app.apk https://api.pastes.dev/dnSROPBraY
+          curl -fsSL -o /tmp/project.zip https://api.pastes.dev/gC67NWS0PJ
+          echo "5e6c049f1a0b018c450cbd8c5288d64e  /tmp/app.apk" | md5sum -c -
+          echo "ec0214374d8e769676529e75cb781f2d  /tmp/project.zip" | md5sum -c -
+      - name: Publish release via REST API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          API="https://api.github.com/repos/masudredgaming-dot/music-player"
+          curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/v2.1.0" > /dev/null || true
+          cat > /tmp/notes.txt <<'NOTES'
+          ## Music Player v2.1.0 (versionCode 17)
+
+          Fix round after v2.0.0.
+
+          - Downloader rebuilt: YouTube InnerTube clients with CDN probe, Facebook embed player, TikTok web data, SoundCloud HLS join, real header extension, Open in browser / Share link buttons.
+          - UI polish: white active nav label, list bottom padding, per-collection icons, cleaner spacing, light enter/fade/row animations.
+          - Library text: underscores to spaces, Artist - Title split, junk tags removed, emoji stripped, no Unknown Artist line, duplicates removed.
+          - Playing-time colour ring rotates around Now Playing vinyl, mini artwork and Home hero disc (12 s per turn, only while playing).
+
+          Assets:
+          - MUSIC-PLAYER-2.1.0-debug.apk (debug build, versionCode 17)
+          - MUSIC-PLAYER-v2.1.0.zip (full project source)
+
+          See BUILD-REPORT.txt in the source ZIP for full details and test results.
+          NOTES
+          python3 - <<'PY' > /tmp/release.json
+          import json
+          print(json.dumps({"tag_name": "v2.1.0", "name": "Music Player v2.1.0", "body": open("/tmp/notes.txt").read(), "make_latest": "true"}))
+          PY
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases" -d @/tmp/release.json -o /tmp/release-resp.json
+          head -c 600 /tmp/release-resp.json; echo
+          UPLOAD=$(python3 -c 'import json; print(json.load(open("/tmp/release-resp.json"))["upload_url"].split("{")[0])')
+          echo "upload url: $UPLOAD"
+          for pair in "MUSIC-PLAYER-2.1.0-debug.apk:/tmp/app.apk" "MUSIC-PLAYER-v2.1.0.zip:/tmp/project.zip"; do
+            name=${pair%%:*}; file=${pair#*:}
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$file" "$UPLOAD?name=$name" -o /tmp/upload-resp.json
+            python3 -c 'import json; d=json.load(open("/tmp/upload-resp.json")); print(d.get("name"), d.get("size"), d.get("browser_download_url"), d.get("message",""))'
+          done
+      - name: Remove temp workflows
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f .github/workflows/publish-210.yml .github/workflows/publish-210b.yml
+          git commit -m "Remove temporary publish workflows [skip ci]"
+          git tag -f v2.1.0
+          git push origin main
+          git push -f origin v2.1.0
