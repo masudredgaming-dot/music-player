@@ -11,20 +11,34 @@
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:paddingStart="8dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp">
 
-    <ImageView
-        android:id="@+id/mini_artwork"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:scaleType="centerCrop"
-        android:src="@drawable/ic_music" />
+    <FrameLayout
+        android:layout_width="54dp"
+        android:layout_height="54dp">
+
+        <com.masud.musicplayer.GlowRingView
+            android:id="@+id/mini_glow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <ImageView
+            android:id="@+id/mini_artwork"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_gravity="center"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_music" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="10dp"
         android:orientation="vertical">
 
         <TextView
@@ -41,6 +55,7 @@
             android:id="@+id/mini_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/text_secondary"
@@ -51,8 +66,10 @@
         android:id="@+id/mini_play_pause"
         android:layout_width="44dp"
         android:layout_height="44dp"
+        android:layout_marginStart="6dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="Play or pause"
+        android:scaleType="centerInside"
         android:src="@drawable/ic_play"
         android:tint="@color/text_primary" />
 </LinearLayout>

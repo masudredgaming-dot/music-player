@@ -269,8 +269,11 @@ object LibraryRepository {
         }
         val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
-        // LinkedHashMap keyed by MediaStore id = duplicate prevention.
+        // LinkedHashMap keyed by MediaStore id, then de-duplicated by file path and by
+        // title + duration so the same song never appears twice in the library.
         val out = LinkedHashMap<Long, Song>()
+        val seenPaths = HashSet<String>()
+        val seenTracks = HashSet<String>()
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, selection, null, sort
         )?.use { c ->
@@ -285,28 +288,58 @@ object LibraryRepository {
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 if (out.containsKey(id)) continue
-                val rawTitle = FormatPicker.decodeTitle(c.getString(iTitle).orEmpty())
-                val rawArtist = FormatPicker.decodeTitle(c.getString(iArtist).orEmpty())
-                val rawAlbum = FormatPicker.decodeTitle(c.getString(iAlbum).orEmpty())
-                val cleanTitle = if (rawTitle.isBlank() || rawTitle.equals("download", true)) "Unknown title" else rawTitle
-                val cleanArtist = if (rawArtist.isBlank() || rawArtist == "<unknown>" ||
-                    rawArtist.equals("download", true) || rawArtist.equals("downloads", true)
-                ) "Unknown Artist" else rawArtist
-                val cleanAlbum = if (rawAlbum.isBlank() || rawAlbum == "<unknown>" ||
-                    rawAlbum.equals("download", true) || rawAlbum.equals("downloads", true)
-                ) "Music+" else rawAlbum
+                val path = c.getString(iData)
+                val duration = c.getLong(iDuration)
+                val rawTitle = c.getString(iTitle).orEmpty()
+                val rawArtist = c.getString(iArtist).orEmpty()
+                val rawAlbum = c.getString(iAlbum).orEmpty()
+
+                // File name without extension as a fallback source of title and artist.
+                val fileName = path.orEmpty().substringAfterLast('/').substringBeforeLast('.')
+                val fileTitle = FormatPicker.tidyText(fileName)
+
+                // Read the tag first. If it is missing or junk, use the file name pattern
+                // ("Artist - Title", underscores become spaces).
+                val rawTitleClean = FormatPicker.tidyText(rawTitle)
+                val tagIsJunk = rawTitleClean.isBlank() || rawTitleClean.equals("download", true) ||
+                    rawTitleClean.equals("downloads", true) || rawTitleClean.equals("<unknown>", true)
+                var (title, artist) = FormatPicker.cleanTitle(
+                    if (tagIsJunk) fileTitle else rawTitleClean,
+                    if (isJunkArtist(rawArtist)) "" else rawArtist
+                )
+                if (title.isBlank()) title = fileTitle.ifBlank { "Audio" }
+                if (artist.isBlank() && fileName.isNotBlank()) {
+                    artist = FormatPicker.cleanTitle(fileTitle, "").second
+                }
+                artist = FormatPicker.tidyText(artist).let { if (isJunkArtist(it)) "" else it }
+                val album = FormatPicker.tidyText(rawAlbum).let {
+                    if (it.isBlank() || isJunkArtist(it)) "Music+" else it
+                }
+
+                // Duplicate checks: same file path, or same title + almost the same length.
+                val pathKey = path.orEmpty().trim().lowercase()
+                val trackKey = title.lowercase() + "|" + (duration / 1500L)
+                if (pathKey.isNotBlank() && !seenPaths.add(pathKey)) continue
+                if (!seenTracks.add(trackKey)) continue
                 out[id] = Song(
                     id = id,
-                    title = cleanTitle,
-                    artist = cleanArtist,
-                    album = cleanAlbum,
+                    title = title,
+                    artist = artist,
+                    album = album,
                     albumId = c.getLong(iAlbumId),
-                    durationMs = c.getLong(iDuration),
-                    path = c.getString(iData),
+                    durationMs = duration,
+                    path = path,
                     dateAdded = c.getLong(iAdded)
                 )
             }
         }
         return out.values.toList()
+    }
+
+    private fun isJunkArtist(raw: String): Boolean {
+        val a = FormatPicker.tidyText(raw)
+        return a.isBlank() || a == "<unknown>" || a.equals("unknown", true) ||
+            a.equals("unknown artist", true) || a.equals("unknown_artist", true) ||
+            a.equals("download", true) || a.equals("downloads", true) || a.equals("artist", true)
     }
 }

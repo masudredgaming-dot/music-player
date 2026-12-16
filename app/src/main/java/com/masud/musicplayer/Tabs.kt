@@ -70,6 +70,15 @@ class HomeTab : Fragment() {
             context?.let { startActivity(Intent(it, NowPlayingActivity::class.java)) }
         }
 
+        // Hero artwork is a disc: clip it to a circle so the glow ring sits around it.
+        val heroArt = head.findViewById<ImageView>(R.id.hero_artwork)
+        heroArt.clipToOutline = true
+        heroArt.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+
         header = head
         adapter = ad
         activity?.let { ThemeManager.apply(it, root) }
@@ -178,6 +187,7 @@ class HomeTab : Fragment() {
         val artist = head.findViewById<TextView>(R.id.hero_artist)
         val art = head.findViewById<ImageView>(R.id.hero_artwork)
         val play = head.findViewById<ImageButton>(R.id.hero_play)
+        val glow = head.findViewById<GlowRingView>(R.id.hero_glow)
 
         val song = Player.current
             ?: LibraryRepository.songsFor(UserData.recent(ctx)).firstOrNull()
@@ -186,15 +196,19 @@ class HomeTab : Fragment() {
         if (song == null) {
             title.text = "No songs yet"
             artist.text = "Add music to your phone to start"
+            artist.visibility = View.VISIBLE
             Artwork.load(ctx, null, art)
             play.isEnabled = false
+            glow.setPlaying(false)
             return
         }
         play.isEnabled = true
         title.text = song.title
         artist.text = song.artist
+        artist.visibility = if (song.artist.isBlank()) View.GONE else View.VISIBLE
         Artwork.load(ctx, song.artworkUri, art)
         play.setImageResource(if (Player.wantsPlay) R.drawable.ic_pause else R.drawable.ic_play)
+        glow.setPlaying(Player.current != null && Player.wantsPlay)
     }
 }
 
@@ -779,18 +793,18 @@ class PlaylistTab : Fragment() {
         val neverPlayed = LibraryRepository.songs.filter { !counts.containsKey(it.id) }.map { it.id }
 
         rows.clear()
-        rows.add(smartRow("smart:favorites", "Favorites", favorites))
-        rows.add(smartRow("smart:recent", "Recently Played", recent))
-        rows.add(smartRow("smart:added", "Recently Added", added))
-        rows.add(smartRow("smart:most", "Most Played", mostPlayed.take(100)))
-        rows.add(smartRow("smart:never", "Never Played", neverPlayed))
+        rows.add(smartRow("smart:favorites", "Favorites", favorites, R.drawable.ic_heart))
+        rows.add(smartRow("smart:recent", "Recently Played", recent, R.drawable.ic_clock))
+        rows.add(smartRow("smart:added", "Recently Added", added, R.drawable.ic_add))
+        rows.add(smartRow("smart:most", "Most Played", mostPlayed.take(100), R.drawable.ic_star))
+        rows.add(smartRow("smart:never", "Never Played", neverPlayed, R.drawable.ic_moon))
         rows.add(
             Row(
                 key = "smart:unfav",
                 title = "Unfav (blocked, manual only)",
                 subtitle = "${UserData.unfavIds(ctx).size} songs",
-                art = LibraryRepository.songsFor(UserData.unfavIds(ctx)).firstOrNull()?.artworkUri,
-                songIds = emptyList()
+                songIds = emptyList(),
+                iconRes = R.drawable.ic_unfav
             )
         )
         UserData.playlists(ctx).forEach { p ->
@@ -799,21 +813,21 @@ class PlaylistTab : Fragment() {
                     key = p.id,
                     title = p.name,
                     subtitle = "${p.songIds.size} songs",
-                    art = LibraryRepository.songsFor(p.songIds).firstOrNull()?.artworkUri,
                     songIds = p.songIds.toList(),
-                    playlistId = p.id
+                    playlistId = p.id,
+                    iconRes = R.drawable.ic_playlist
                 )
             )
         }
         adapter?.notifyDataSetChanged()
     }
 
-    private fun smartRow(key: String, title: String, ids: List<Long>): Row = Row(
+    private fun smartRow(key: String, title: String, ids: List<Long>, iconRes: Int): Row = Row(
         key = key,
         title = title,
         subtitle = "${ids.size} songs",
-        art = LibraryRepository.songsFor(ids).firstOrNull()?.artworkUri,
-        songIds = ids
+        songIds = ids,
+        iconRes = iconRes
     )
 
     companion object {
@@ -1078,9 +1092,9 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.0.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.1.0"
             } catch (e: Exception) {
-                "2.0.0"
+                "2.1.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")

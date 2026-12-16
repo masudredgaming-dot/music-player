@@ -38,21 +38,32 @@
                 android:tint="@color/text_primary" />
 
             <FrameLayout
-                android:id="@+id/disc"
-                android:layout_width="220dp"
-                android:layout_height="220dp"
-                android:background="@drawable/bg_vinyl"
-                android:clickable="true"
-                android:focusable="true"
-                android:elevation="9dp">
+                android:layout_width="248dp"
+                android:layout_height="248dp">
 
-                <ImageView
-                    android:id="@+id/artwork"
-                    android:layout_width="152dp"
-                    android:layout_height="152dp"
+                <com.masud.musicplayer.GlowRingView
+                    android:id="@+id/np_glow"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <FrameLayout
+                    android:id="@+id/disc"
+                    android:layout_width="224dp"
+                    android:layout_height="224dp"
                     android:layout_gravity="center"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_music" />
+                    android:background="@drawable/bg_vinyl"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:elevation="9dp">
+
+                    <ImageView
+                        android:id="@+id/artwork"
+                        android:layout_width="152dp"
+                        android:layout_height="152dp"
+                        android:layout_gravity="center"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_music" />
+                </FrameLayout>
             </FrameLayout>
         </LinearLayout>
 

@@ -1,6 +1,5 @@
 package com.masud.musicplayer
 
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -13,7 +12,11 @@ import java.util.zip.GZIPInputStream
 
 class ResolveException(message: String) : Exception(message)
 
-/** A ready-to-download audio stream found by [DownloadEngine]. */
+/**
+ * A ready-to-download stream found by [DownloadEngine]. When [hlsPlaylist] is not blank the
+ * media is an HLS playlist (fMP4 audio): the downloader fetches the init file and all
+ * segments and joins them into one .m4a file.
+ */
 data class ResolvedAudio(
     val url: String,
     val mime: String,
@@ -24,24 +27,25 @@ data class ResolvedAudio(
     val headers: Map<String, String>,
     val sizeBytes: Long,
     val bitrate: Int,
-    val note: String
+    val note: String,
+    val hlsPlaylist: String = ""
 )
 
 /**
- * Framework-only audio resolver. It speaks plain HTTPS to the sites, the same way a browser
- * does, and returns a direct audio URL. No JavaScript engine, no external server, no extra
- * library. When a site changes its protection and returns nothing usable, a clear
- * [ResolveException] says why; success is never faked.
+ * Framework-only media resolver. It speaks plain HTTPS to the sites, the same way a browser
+ * does, and returns a direct media URL. No JavaScript engine, no external server, no extra
+ * library. The protocol details follow the open-source yt-dlp and NewPipeExtractor clients:
+ * YouTube InnerTube app clients, the Facebook embed player JSON and the TikTok web data JSON.
+ * Every result is probed with a real Range request before it is returned, so a URL that is
+ * refused by the CDN is skipped and the next client/candidate is tried.
  */
 object DownloadEngine {
     const val UA_DESKTOP =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     const val UA_MOBILE =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-    // The YouTube VR app identifier used as the browser-style User-Agent for InnerTube.
     private const val VR_APP = "com.google." + "android.apps.youtube.vr.oculus/"
     private const val VR_SYS = " (Linux; U; Android 12; en_US; Quest 3 Build/SQ3A.220605.009.A1; Cronet/132.0.6834.83)"
-    private const val UA_VR = VR_APP + "1.60.19" + VR_SYS
 
     class HttpResult(val code: Int, val body: ByteArray, val headers: Map<String, String>, val finalUrl: String) {
         fun text(): String = String(body, Charsets.UTF_8)
@@ -207,44 +211,41 @@ object DownloadEngine {
     )
 
     /**
-     * InnerTube clients tried in order, one after another, until one returns a direct audio
-     * URL. ANDROID_VR is the most reliable without a sign-in or a web player, then the
-     * ANDROID app, the IOS app and finally the plain WEB page as a last try.
-     * Versions are checked and kept current: an old version is refused with HTTP 400.
+     * InnerTube clients in order of reliability without sign-in. The versions are the ones
+     * the open-source yt-dlp client currently sends. Old VR builds still return plain
+     * (non-SABR) stream URLs; newer clients are kept as fallbacks. Every client is probed
+     * on the CDN, so if one is refused the next one is tried.
      */
     private fun ytClients(): List<YtClient> {
-        fun vr(version: String) = YtClient(
-            28, "ANDROID_VR", version,
-            VR_APP + version + VR_SYS,
+        fun vr(version: String, ua: String = VR_APP + version + VR_SYS, os: String = "12", osVersion: String = "12") = YtClient(
+            28, "ANDROID_VR", version, ua,
             JSONObject()
                 .put("clientName", "ANDROID_VR")
                 .put("clientVersion", version)
                 .put("deviceMake", "Oculus")
                 .put("deviceModel", "Quest 3")
                 .put("androidSdkVersion", 32)
-                .put("osName", "Android")
-                .put("osVersion", "12")
+                .put("osName", os)
+                .put("osVersion", osVersion)
                 .put("hl", "en")
                 .put("gl", "US")
                 .put("utcOffsetMinutes", 0)
         )
         fun android(version: String) = YtClient(
             3, "ANDROID", version,
-            "com.google.android.youtube/$version (Linux; U; Android 14) gzip",
+            "com.google.android.youtube/$version (Linux; U; Android 11) gzip",
             JSONObject()
                 .put("clientName", "ANDROID")
                 .put("clientVersion", version)
-                .put("androidSdkVersion", 34)
+                .put("androidSdkVersion", 30)
                 .put("osName", "Android")
-                .put("osVersion", "14")
-                .put("deviceMake", "Google")
-                .put("deviceModel", "Pixel 8")
+                .put("osVersion", "11")
                 .put("hl", "en")
                 .put("gl", "US")
         )
         fun ios(version: String, osVersion: String) = YtClient(
             5, "IOS", version,
-            "com.google.ios.youtube/$version (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X; )",
+            "com.google.ios.youtube/$version (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
             JSONObject()
                 .put("clientName", "IOS")
                 .put("clientVersion", version)
@@ -252,6 +253,19 @@ object DownloadEngine {
                 .put("deviceModel", "iPhone16,2")
                 .put("osName", "iPhone")
                 .put("osVersion", osVersion)
+                .put("hl", "en")
+                .put("gl", "US")
+        )
+        val vision = YtClient(
+            101, "VISIONOS", "1.02",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+            JSONObject()
+                .put("clientName", "VISIONOS")
+                .put("clientVersion", "1.02")
+                .put("deviceMake", "Apple")
+                .put("deviceModel", "RealityDevice17,1")
+                .put("osName", "visionOS")
+                .put("osVersion", "26.5.23O471")
                 .put("hl", "en")
                 .put("gl", "US")
         )
@@ -265,10 +279,16 @@ object DownloadEngine {
         )
         return listOf(
             vr("1.60.19"),
-            vr("1.65.10"),
+            vr("1.61.48"),
             android("20.10.35"),
-            ios("20.49.6", "18.0"),
-            ios("20.10.4", "18.3.2.22D82"),
+            ios("20.49.6", "18.3.2.22D82"),
+            vision,
+            vr(
+                "1.65.10",
+                VR_APP + "1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                "Android", "12L"
+            ),
+            ios("20.10.4", "18.0"),
             web
         )
     }
@@ -293,8 +313,6 @@ object DownloadEngine {
                 "Referer" to "https://www.youtube.com/",
                 "Accept-Language" to "en-US,en;q=0.9"
             )
-            // Two tries per client: a short network drop or a busy server gets one retry
-            // before the app moves on to the next client.
             var attempt = 0
             while (attempt < 2) {
                 attempt++
@@ -347,7 +365,6 @@ object DownloadEngine {
                         "ERROR" -> "YouTube says: ${reason.ifBlank { "this video is not available" }}"
                         else -> "YouTube status $st ${reason}".trim()
                     }
-                    // A playability answer will not change on a retry: go to the next client.
                     break
                 }
                 val streaming = json.optJSONObject("streamingData")
@@ -361,27 +378,35 @@ object DownloadEngine {
                     }
                     break
                 }
+                val dlHeaders = mapOf(
+                    "User-Agent" to client.userAgent,
+                    "Referer" to "https://www.youtube.com/",
+                    "Origin" to "https://www.youtube.com",
+                    "Accept" to "*/*"
+                )
+                // The CDN must accept this exact URL from this app. If it refuses (403/410),
+                // this client is skipped instead of failing the whole download later.
+                val probe = probeCandidate(picked.url, dlHeaders)
+                if (probe == null) {
+                    lastReason = "The audio link from ${client.name} was refused by the media server"
+                    break
+                }
                 val details = json.optJSONObject("videoDetails")
                 val rawTitle = details?.optString("title").orEmpty().ifBlank { "YouTube audio" }
                 val author = details?.optString("author").orEmpty()
                 val (title, artist) = FormatPicker.cleanTitle(rawTitle, author)
                 val mime = picked.mime.substringBefore(';').trim().lowercase()
                 val ext = FormatPicker.extForMime(mime)
-                val size = picked.sizeBytes.takeIf { it > 0 }
+                val size = if (probe.size > 0) probe.size else picked.sizeBytes.takeIf { it > 0 }
                     ?: (details?.optString("lengthSeconds")?.toLongOrNull()?.let { (it * picked.bitrate / 8) } ?: -1L)
                 return ResolvedAudio(
                     url = picked.url,
-                    mime = mime,
+                    mime = if (probe.mime.startsWith("audio/")) probe.mime else mime,
                     ext = ext,
                     title = title,
                     artist = artist,
                     site = Site.YOUTUBE,
-                    headers = mapOf(
-                        "User-Agent" to client.userAgent,
-                        "Referer" to "https://www.youtube.com/",
-                        "Origin" to "https://www.youtube.com",
-                        "Accept" to "*/*"
-                    ),
+                    headers = dlHeaders,
                     sizeBytes = size,
                     bitrate = picked.bitrate,
                     note = "itag ${picked.itag} • ${picked.bitrate / 1000} kbps"
@@ -394,7 +419,7 @@ object DownloadEngine {
         val why = if (lastReason.isBlank()) "" else " Reason: $lastReason."
         throw ResolveException(
             "YouTube did not give an audio link.$why Check your internet and tap Retry. " +
-                "If it still fails, tap 'Open in another app' to use a different downloader."
+                "If it still fails, use 'Open in browser' or 'Share link' to use another app."
         )
     }
 
@@ -451,7 +476,10 @@ object DownloadEngine {
         )
         for (p in patterns) {
             val m = p.find(html)
-            if (m != null) return m.groupValues[1].replace("&#x27;", "'").replace("&quot;", "\"").replace("&amp;", "&").trim()
+            if (m != null) return m.groupValues[1]
+                .replace("&#x27;", "'").replace("&quot;", "\"").replace("&amp;", "&")
+                .replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">")
+                .trim()
         }
         return ""
     }
@@ -461,109 +489,176 @@ object DownloadEngine {
     private fun probeCandidate(url: String, headers: Map<String, String>): Probe? {
         return try {
             val res = request(
-                url, headers = headers + mapOf("Range" to "bytes=0-0", "Accept" to "*/*"),
-                timeoutMs = 15_000, maxBytes = 1024
+                url, headers = headers + mapOf("Range" to "bytes=0-15", "Accept" to "*/*"),
+                timeoutMs = 15_000, maxBytes = 64
             )
             if (res.code !in 200..299) return null
             val ct = res.headers["content-type"].orEmpty().substringBefore(';').trim().lowercase()
-            if (ct.contains("text/html")) return null
+            if (ct.contains("text/html") || ct.contains("application/json") || ct.contains("text/plain")) return null
             val size = FormatPicker.totalFromContentRange(res.headers["content-range"]).let {
                 if (it > 0) it else res.headers["content-length"]?.toLongOrNull() ?: -1L
             }
-            Probe(url, ct, size)
+            // Trust the real file header over the server label: TikTok sounds are sometimes
+            // labelled video/mp4 but start with an ID3 (MP3) header.
+            Probe(url, sniffMime(res.body) ?: ct, size)
         } catch (_: Exception) {
             null
         }
     }
 
+    private fun sniffMime(b: ByteArray): String? {
+        if (b.size >= 4 && b[0].toInt() == 0x49 && b[1].toInt() == 0x44 && b[2].toInt() == 0x33) return "audio/mpeg"
+        if (b.size >= 2) {
+            val b0 = b[0].toInt() and 0xFF
+            val b1 = b[1].toInt() and 0xFF
+            if (b0 == 0xFF && (b1 and 0xE0) == 0xE0) {
+                // ADTS AAC: layer bits are 00; MPEG audio layer is 01/10/11.
+                return if ((b1 and 0x06) == 0x00) "audio/aac" else "audio/mpeg"
+            }
+        }
+        if (b.size >= 8) {
+            val tag = String(b, 0, 4, Charsets.ISO_8859_1)
+            val at4 = String(b, 4, 4, Charsets.ISO_8859_1)
+            if (at4 == "ftyp") return "audio/mp4"
+            if (tag == "OggS") return "audio/ogg"
+            if (tag == "fLaC") return "audio/flac"
+            if (tag == "RIFF" && b.size >= 12 && String(b, 8, 4, Charsets.ISO_8859_1) == "WAVE") return "audio/wav"
+        }
+        return null
+    }
+
     // ---------------------------------------------------------------- Facebook
 
-    private fun resolveFacebook(link: LinkInfo, quality: AudioQuality, onStage: (String) -> Unit): ResolvedAudio {
-        onStage("Opening the Facebook link...")
-        val headers = mapOf(
-            "User-Agent" to UA_MOBILE,
-            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language" to "en-US,en;q=0.9"
-        )
-        val res = request(link.url, headers = headers, timeoutMs = 25_000, maxBytes = 4_000_000)
-        if (res.code == 404) throw ResolveException("Facebook says this post does not exist (HTTP 404).")
-        if (res.code == 403 || res.code == 401) throw ResolveException("Facebook blocked this link (HTTP ${res.code}).")
-        if (res.code !in 200..299) throw ResolveException("Facebook returned HTTP ${res.code} for this link.")
-        val html = res.text()
-
+    /**
+     * The public embed player page (`/video/embed?video_id=...`) exposes its MP4 URLs as
+     * JSON fields (hd_src, sd_src, browser_native_hd_url, ...). This is the same source the
+     * yt-dlp Facebook extractor reads. A desktop User-Agent is required; the mobile page
+     * answers with HTTP 400.
+     */
+    private fun fbUrlsFromHtml(html: String, quality: AudioQuality): List<String> {
         val audio = findAllUrls(html, "audio_playable_url") + findAllUrls(html, "playable_url_audio")
         val sd = findAllUrls(html, "browser_native_sd_url") + findAllUrls(html, "sd_src") + findAllUrls(html, "playable_url")
         val hd = findAllUrls(html, "browser_native_hd_url") + findAllUrls(html, "hd_src") + findAllUrls(html, "playable_url_quality_hd")
         val dash = findAllUrls(html, "playable_url_dash") + findAllUrls(html, "browser_native_dash_url") + findAllUrls(html, "dash_manifest")
-
-        val dashAudio = ArrayList<String>()
-        for (d in dash) {
-            val xml = if (d.startsWith("http")) {
-                try {
-                    request(d, headers = mapOf("User-Agent" to UA_MOBILE), timeoutMs = 15_000, maxBytes = 600_000).text()
-                } catch (_: Exception) {
-                    ""
-                }
-            } else d
-            parseDashAudio(xml)?.let { dashAudio.add(it) }
-        }
-
         val ordered = ArrayList<String>()
         fun addAll(list: List<String>) {
             list.forEach { if (it !in ordered) ordered.add(it) }
         }
         if (quality == AudioQuality.BEST) {
-            addAll(audio); addAll(dashAudio); addAll(hd); addAll(sd)
+            addAll(audio); addAll(hd); addAll(sd); addAll(dash)
         } else {
-            addAll(audio); addAll(sd); addAll(dashAudio); addAll(hd)
+            addAll(audio); addAll(sd); addAll(hd); addAll(dash)
         }
+        return ordered
+    }
+
+    private fun resolveFacebook(link: LinkInfo, quality: AudioQuality, onStage: (String) -> Unit): ResolvedAudio {
+        onStage("Opening the Facebook link...")
+        val desktopHeaders = mapOf(
+            "User-Agent" to UA_DESKTOP,
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language" to "en-US,en;q=0.9"
+        )
+        val mobileHeaders = mapOf(
+            "User-Agent" to UA_MOBILE,
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language" to "en-US,en;q=0.9"
+        )
+        val ids = LinkedHashSet<String>()
+        LinkDetector.facebookIds(link.url).forEach { ids.add(it) }
+        var pageHtml = ""
+        var httpCode = 0
+        var finalUrl = link.url
+        // Follow short links (fb.watch, /share/) and read the page with both user agents.
+        for (headers in listOf(desktopHeaders, mobileHeaders)) {
+            try {
+                val res = request(link.url, headers = headers, timeoutMs = 25_000, maxBytes = 4_000_000)
+                httpCode = res.code
+                finalUrl = res.finalUrl
+                LinkDetector.facebookIds(finalUrl).forEach { ids.add(it) }
+                if (res.code in 200..299) {
+                    pageHtml = res.text()
+                    if (fbUrlsFromHtml(pageHtml, quality).isNotEmpty()) break
+                }
+            } catch (e: ResolveException) {
+                if (pageHtml.isBlank() && httpCode == 0) httpCode = -1
+            }
+        }
+        if (LinkDetector.facebookIds(link.url).isEmpty() && ids.isEmpty() && httpCode == 404) {
+            throw ResolveException("Facebook says this post does not exist (HTTP 404).")
+        }
+
+        onStage("Reading the Facebook video...")
+        val ordered = ArrayList<String>()
+        fun addAll(list: List<String>) {
+            list.forEach { if (it !in ordered) ordered.add(it) }
+        }
+        addAll(fbUrlsFromHtml(pageHtml, quality))
+
+        val embedHtml = StringBuilder()
+        val embedTargets = ArrayList<String>()
+        for (id in ids) {
+            embedTargets.add("https://www.facebook.com/video/embed?video_id=$id")
+            embedTargets.add("https://www.facebook.com/plugins/video.php?href=${enc(link.url)}&show_text=false")
+        }
+        if (embedTargets.isEmpty()) {
+            embedTargets.add("https://www.facebook.com/plugins/video.php?href=${enc(link.url)}&show_text=false")
+        }
+        for (target in embedTargets) {
+            if (ordered.isNotEmpty()) break
+            try {
+                val res = request(target, headers = desktopHeaders, timeoutMs = 25_000, maxBytes = 2_000_000)
+                if (res.code in 200..299) {
+                    val html = res.text()
+                    val found = fbUrlsFromHtml(html, quality)
+                    if (found.isNotEmpty()) {
+                        embedHtml.append(html)
+                        addAll(found)
+                    }
+                }
+            } catch (_: ResolveException) {
+            }
+        }
+
         if (ordered.isEmpty()) {
-            val lower = html.lowercase()
+            val lower = pageHtml.lowercase()
             throw ResolveException(
-                if (lower.contains("login") || lower.contains("log in") || lower.contains("checkpoint")) {
-                    "Facebook needs a login for this link. Only public posts can be fetched."
-                } else {
-                    "Facebook did not expose a media URL. The post may be private, a photo/text post or region locked."
+                when {
+                    lower.contains("login") || lower.contains("log in") || lower.contains("checkpoint") ->
+                        "Facebook needs a login for this link. Only public videos can be fetched."
+                    httpCode == 404 -> "Facebook says this post does not exist (HTTP 404)."
+                    httpCode == 403 || httpCode == 401 -> "Facebook blocked this link (HTTP $httpCode)."
+                    httpCode > 0 -> "Facebook did not expose a video URL (HTTP $httpCode). The post may be private, a photo/text post or age restricted."
+                    else -> "Facebook did not expose a video URL. Check your internet and tap Retry."
                 }
             )
         }
 
-        val dlHeaders = mapOf("User-Agent" to UA_MOBILE, "Referer" to "https://www.facebook.com/", "Accept" to "*/*")
+        val dlHeaders = mapOf("User-Agent" to UA_DESKTOP, "Referer" to "https://www.facebook.com/", "Accept" to "*/*")
         var picked: Probe? = null
         for (candidate in ordered) {
             picked = probeCandidate(candidate, dlHeaders)
             if (picked != null) break
         }
-        if (picked == null) throw ResolveException("A Facebook media URL was found, but its server refused the download.")
+        if (picked == null) throw ResolveException("A Facebook video URL was found, but its server refused the download.")
 
-        val rawTitle = ogTitle(html)
+        var rawTitle = ogTitle(embedHtml.toString().ifBlank { pageHtml })
+        if (rawTitle.isBlank() || rawTitle.equals("Facebook", true)) rawTitle = ogTitle(pageHtml)
+        // Facebook often prefixes the title with "19M views · 145K reactions |".
+        if (rawTitle.contains('|') && Regex("\\d+[KMB]? (views|reactions|shares)", RegexOption.IGNORE_CASE).containsMatchIn(rawTitle)) {
+            rawTitle = rawTitle.substringAfterLast('|').trim()
+        }
         val (title, artist0) = FormatPicker.cleanTitle(rawTitle, "Facebook")
         val ext = FormatPicker.extForMime(picked.mime, picked.url)
         val mime = if (picked.mime.startsWith("audio/")) picked.mime else FormatPicker.mimeForExt(ext)
+        val artist = if (artist0.equals("Facebook", true)) "" else artist0
+        val fbNote = if (picked.mime == "video/mp4") "mp4 audio" else (if (quality == AudioQuality.SMALL) "smaller stream" else "best stream")
         return ResolvedAudio(
             url = picked.url, mime = mime, ext = ext,
-            title = title.ifBlank { "Facebook audio" }, artist = artist0.ifBlank { "Facebook" },
+            title = title.ifBlank { "Facebook video" }, artist = artist,
             site = Site.FACEBOOK, headers = dlHeaders, sizeBytes = picked.size, bitrate = 0,
-            note = if (quality == AudioQuality.SMALL) "smaller stream" else "best stream"
+            note = fbNote
         )
-    }
-
-    private fun parseDashAudio(xml: String): String? {
-        if (xml.isBlank()) return null
-        val repRe = Regex("<Representation([^>]*)>(.*?)</Representation>", RegexOption.DOT_MATCHES_ALL)
-        val reps = repRe.findAll(xml).toList()
-        val audioReps = reps.filter { it.groupValues[1].contains("mimeType=\"audio/") || it.groupValues[2].contains("<AudioChannelConfiguration") }
-        for (rep in audioReps) {
-            val base = Regex("<BaseURL[^>]*>([^<]+)</BaseURL>").find(rep.groupValues[2])?.groupValues?.get(1)
-            if (!base.isNullOrBlank()) return unescapeUrl(base)
-        }
-        // Audio AdaptationSet with a single BaseURL
-        val audioSet = Regex("<AdaptationSet[^>]*mimeType=\"audio/[^\"]*\"[^>]*>(.*?)</AdaptationSet>", RegexOption.DOT_MATCHES_ALL).find(xml)
-        if (audioSet != null) {
-            val base = Regex("<BaseURL[^>]*>([^<]+)</BaseURL>").find(audioSet.groupValues[1])?.groupValues?.get(1)
-            if (!base.isNullOrBlank()) return unescapeUrl(base)
-        }
-        return null
     }
 
     // ---------------------------------------------------------------- Instagram
@@ -572,10 +667,15 @@ object DownloadEngine {
         val code = LinkDetector.instagramShortcode(link.url)
             ?: throw ResolveException("This Instagram link is not a post or reel link.")
         onStage("Opening the Instagram post...")
-        val headers = mapOf("User-Agent" to UA_MOBILE, "Accept-Language" to "en-US,en;q=0.9")
+        val headers = mapOf(
+            "User-Agent" to UA_MOBILE,
+            "Accept-Language" to "en-US,en;q=0.9",
+            "X-IG-App-ID" to "936619743392459"
+        )
         val sources = ArrayList<String>()
         sources.add("https://www.instagram.com/p/$code/embed/captioned/")
         sources.add("https://www.instagram.com/reel/$code/embed/captioned/")
+        sources.add("https://www.instagram.com/p/$code/embed/")
         var html = ""
         var httpNote = ""
         for (src in sources) {
@@ -586,8 +686,12 @@ object DownloadEngine {
                 continue
             }
             if (res.code in 200..299) {
-                html = res.text()
-                if (html.contains("video_url") || html.contains("audio_url")) break
+                val body = res.text()
+                if (body.contains("video_url") || body.contains("audio_url")) {
+                    html = body
+                    break
+                }
+                if (httpNote.isBlank()) httpNote = "login wall"
             } else if (httpNote.isBlank()) {
                 httpNote = "HTTP ${res.code}"
             }
@@ -597,7 +701,8 @@ object DownloadEngine {
         val ordered = (audio + video).distinct()
         if (ordered.isEmpty()) {
             throw ResolveException(
-                "Instagram did not return a media URL${if (httpNote.isNotBlank()) " ($httpNote)" else ""}. The post may be private, login-only or a photo."
+                "Instagram did not return a media URL${if (httpNote.isNotBlank()) " ($httpNote)" else ""}. " +
+                    "Instagram now needs a login for most posts from this network. Only public posts can be fetched."
             )
         }
         val dlHeaders = mapOf("User-Agent" to UA_MOBILE, "Referer" to "https://www.instagram.com/", "Accept" to "*/*")
@@ -612,7 +717,7 @@ object DownloadEngine {
         val mime = if (picked.mime.startsWith("audio/")) picked.mime else FormatPicker.mimeForExt(ext)
         return ResolvedAudio(
             url = picked.url, mime = mime, ext = ext,
-            title = title.ifBlank { "Instagram audio" }, artist = "Instagram",
+            title = title.ifBlank { "Instagram media" }, artist = "",
             site = Site.INSTAGRAM, headers = dlHeaders, sizeBytes = picked.size, bitrate = 0, note = "post media"
         )
     }
@@ -622,46 +727,116 @@ object DownloadEngine {
     private fun resolveTikTok(link: LinkInfo, quality: AudioQuality, onStage: (String) -> Unit): ResolvedAudio {
         onStage("Opening the TikTok link...")
         val headers = mapOf("User-Agent" to UA_MOBILE, "Accept-Language" to "en-US,en;q=0.9")
-        val res = request(link.url, headers = headers, timeoutMs = 25_000, maxBytes = 4_000_000)
+        val res = request(link.url, headers = headers, timeoutMs = 25_000, maxBytes = 5_000_000)
         if (res.code !in 200..299) throw ResolveException("TikTok returned HTTP ${res.code} for this link.")
         val html = res.text()
+        // A short link (/t/..., vm.tiktok.com) can land on the home page when the post is gone.
+        if (res.finalUrl.contains("tiktok.com/?") || res.finalUrl.endsWith("tiktok.com/")) {
+            throw ResolveException("This TikTok short link is expired or removed. Open TikTok, copy the video link again and paste it here.")
+        }
 
-        // The post's own music track is real audio-only; playAddr is the video fallback.
         val musicUrls = ArrayList<String>()
-        val musicObj = Regex("\"music\"\\s*:\\s*\\{[^{}]*\\}").find(html)?.value.orEmpty()
-        findAllUrls(musicObj, "playUrl").forEach { musicUrls.add(it) }
-        val playAddr = findAllUrls(html, "playAddr")
-        val downloadAddr = findAllUrls(html, "downloadAddr")
-        val ordered = (musicUrls + playAddr + downloadAddr).distinct()
-
-        var title = ""
-        var artist = ""
+        val playUrls = ArrayList<String>()
+        val downloadUrls = ArrayList<String>()
+        var titleText = ""
+        var artistText = ""
+        var musicTitle = ""
+        var musicAuthor = ""
+        var authorName = ""
         try {
-            val oembed = request("https://www.tiktok.com/oembed?url=" + enc(link.url), headers = mapOf("User-Agent" to UA_MOBILE), timeoutMs = 12_000, maxBytes = 100_000)
-            if (oembed.code == 200) {
-                val j = JSONObject(oembed.text())
-                title = j.optString("title")
-                artist = j.optString("author_name")
+            val m = Regex(
+                "<script[^>]+id=\"__UNIVERSAL_DATA_FOR_REHYDRATION__\"[^>]*>(.*?)</script>",
+                RegexOption.DOT_MATCHES_ALL
+            ).find(html)
+            if (m != null) {
+                val root = JSONObject(m.groupValues[1])
+                val scope = root.optJSONObject("__DEFAULT_SCOPE__")
+                val detail = scope?.optJSONObject("webapp.reflow.video.detail")
+                    ?: scope?.optJSONObject("webapp.video-detail")
+                val item = detail?.optJSONObject("itemInfo")?.optJSONObject("itemStruct")
+                if (item != null) {
+                    titleText = item.optString("desc").orEmpty()
+                    val author = item.optJSONObject("author")
+                    authorName = author?.optString("nickname").orEmpty().ifBlank { author?.optString("uniqueId").orEmpty() }
+                    val music = item.optJSONObject("music")
+                    if (music != null) {
+                        musicTitle = music.optString("title").orEmpty()
+                        musicAuthor = music.optString("authorName").orEmpty().ifBlank { music.optString("author").orEmpty() }
+                        music.optString("playUrl").takeIf { it.startsWith("http") }?.let { musicUrls.add(it) }
+                    }
+                    val video = item.optJSONObject("video")
+                    if (video != null) {
+                        video.optString("playAddr").takeIf { it.startsWith("http") }?.let { playUrls.add(it) }
+                        video.optString("downloadAddr").takeIf { it.startsWith("http") }?.let { downloadUrls.add(it) }
+                        video.optString("playApi").takeIf { it.startsWith("http") }?.let { playUrls.add(it) }
+                        val bitrates = video.optJSONArray("bitrateInfo")
+                        if (bitrates != null) {
+                            for (i in 0 until bitrates.length()) {
+                                val pa = bitrates.optJSONObject(i)?.optJSONObject("PlayAddr")
+                                val list = pa?.optJSONArray("UrlList")
+                                if (list != null && list.length() > 0) {
+                                    val u = list.optString(0)
+                                    if (u.startsWith("http") && u !in playUrls) playUrls.add(u)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } catch (_: Exception) {
         }
-        if (ordered.isEmpty()) {
-            throw ResolveException("TikTok did not return a media URL. The link may be private, removed or protected by a login wall.")
+        // Plain HTML fallback when the JSON block is missing or changed shape.
+        if (musicUrls.isEmpty() && playUrls.isEmpty() && downloadUrls.isEmpty()) {
+            findAllUrls(html, "playUrl").forEach { if (it !in musicUrls) musicUrls.add(it) }
+            findAllUrls(html, "playAddr").forEach { if (it !in playUrls) playUrls.add(it) }
+            findAllUrls(html, "downloadAddr").forEach { if (it !in downloadUrls) downloadUrls.add(it) }
         }
+        val ordered = ArrayList<String>()
+        fun addAll(list: List<String>) {
+            list.forEach { if (it.isNotBlank() && it !in ordered) ordered.add(it) }
+        }
+        addAll(musicUrls)
+        addAll(playUrls)
+        addAll(downloadUrls)
+        if (ordered.isEmpty()) {
+            throw ResolveException("TikTok did not return a media URL. The link may be private, removed or age restricted.")
+        }
+
         val dlHeaders = mapOf("User-Agent" to UA_MOBILE, "Referer" to "https://www.tiktok.com/", "Accept" to "*/*")
         var picked: Probe? = null
+        var pickedMusic = false
         for (u in ordered) {
-            picked = probeCandidate(u, dlHeaders)
-            if (picked != null) break
+            val p = probeCandidate(u, dlHeaders)
+            if (p != null) {
+                picked = p
+                pickedMusic = u in musicUrls
+                break
+            }
         }
         if (picked == null) throw ResolveException("A TikTok media URL was found, but its server refused the download.")
-        val (t, a) = FormatPicker.cleanTitle(title.ifBlank { "TikTok audio" }, artist)
+
+        // For a music download, the post's own sound track is used when it is available;
+        // otherwise the clean (no-watermark) video stream is saved and plays as audio.
+        val rawTitle: String
+        val rawArtist: String
+        if (musicTitle.isNotBlank() && !musicTitle.equals("original sound", true)) {
+            rawTitle = musicTitle
+            rawArtist = musicAuthor.ifBlank { authorName }
+        } else if (titleText.isNotBlank()) {
+            rawTitle = titleText.take(90)
+            rawArtist = authorName
+        } else {
+            rawTitle = "TikTok sound"
+            rawArtist = authorName
+        }
+        val (t, a) = FormatPicker.cleanTitle(rawTitle, rawArtist)
         val ext = FormatPicker.extForMime(picked.mime, picked.url)
         val mime = if (picked.mime.startsWith("audio/")) picked.mime else FormatPicker.mimeForExt(ext)
         return ResolvedAudio(
             url = picked.url, mime = mime, ext = ext,
-            title = t, artist = a.ifBlank { "TikTok" },
-            site = Site.TIKTOK, headers = dlHeaders, sizeBytes = picked.size, bitrate = 0, note = "post audio"
+            title = t, artist = a,
+            site = Site.TIKTOK, headers = dlHeaders, sizeBytes = picked.size, bitrate = 0,
+            note = if (pickedMusic) "original sound" else "video audio"
         )
     }
 
@@ -676,12 +851,15 @@ object DownloadEngine {
 
         var clientId = Regex("\"client_id\"\\s*:\\s*\"([A-Za-z0-9]{16,})\"").find(html)?.groupValues?.get(1) ?: ""
         if (clientId.isBlank()) {
-            val scripts = Regex("src=\"(https://a-v2\\.sndcdn\\.com/assets/[^\"]+\\.js)\"").findAll(html)
-                .map { it.groupValues[1] }.take(4).toList()
+            // SoundCloud keeps its public web API key inside one of the JavaScript bundles.
+            // Scan the asset list (usually found in the first 5-10 files).
+            val scripts = Regex("https://a-v2\\.sndcdn\\.com/assets/[^\"']+\\.js").findAll(html)
+                .map { it.value }.distinct().take(18).toList()
             for (script in scripts) {
+                onStage("Reading the SoundCloud player…")
                 try {
-                    val js = request(script, headers = pageHeaders, timeoutMs = 15_000, maxBytes = 2_000_000).text()
-                    val m = Regex("client_id\\s*[=:]\\s*\"([A-Za-z0-9]{16,})\"").find(js)
+                    val js = request(script, headers = pageHeaders, timeoutMs = 12_000, maxBytes = 1_500_000).text()
+                    val m = Regex("client_id\\s*[=:]\\s*\"?([A-Za-z0-9]{20,})").find(js)
                     if (m != null) {
                         clientId = m.groupValues[1]
                         break
@@ -706,9 +884,8 @@ object DownloadEngine {
         if (json.optBoolean("streamable", true) == false) throw ResolveException("This SoundCloud track is not streamable.")
         val transcodings = json.optJSONObject("media")?.optJSONArray("transcodings")
         var transcodingUrl = ""
-        var ext = "mp3"
-        var mime = "audio/mpeg"
-        val preferred = listOf("progressive", "audio/mpeg", "audio/ogg; codecs=\"opus\"")
+        var ext = "m4a"
+        var mime = "audio/mp4"
         if (transcodings != null) {
             var bestScore = -1
             for (i in 0 until transcodings.length()) {
@@ -721,12 +898,14 @@ object DownloadEngine {
                 var score = 0
                 if (proto == "progressive") score += 10
                 if (m.startsWith("audio/mpeg")) score += 6
+                if (m.startsWith("audio/mp4")) score += 7
                 if (m.startsWith("audio/ogg")) score += 3
-                if (quality == AudioQuality.SMALL && proto == "hls") score += 0
                 if (score > bestScore) {
                     bestScore = score
                     transcodingUrl = t.optString("url")
-                    if (m.startsWith("audio/ogg")) { ext = "ogg"; mime = "audio/ogg" } else { ext = "mp3"; mime = "audio/mpeg" }
+                    if (m.startsWith("audio/ogg")) { ext = "ogg"; mime = "audio/ogg" }
+                    else if (m.startsWith("audio/mpeg")) { ext = "mp3"; mime = "audio/mpeg" }
+                    else { ext = "m4a"; mime = "audio/mp4" }
                 }
             }
         }
@@ -740,11 +919,28 @@ object DownloadEngine {
         }
         if (directUrl.isBlank()) throw ResolveException("SoundCloud did not return a direct audio URL.")
         val dlHeaders = mapOf("User-Agent" to UA_DESKTOP, "Accept" to "*/*")
+        val (t2, a2) = FormatPicker.cleanTitle(title, artist)
+
+        // SoundCloud now serves most tracks as an HLS playlist of fMP4 AAC segments.
+        if (directUrl.contains(".m3u8", true) || transcodingUrl.contains("/hls", true)) {
+            val pl = request(directUrl, headers = dlHeaders, timeoutMs = 20_000, maxBytes = 600_000)
+            if (pl.code !in 200..299) throw ResolveException("SoundCloud refused the stream playlist (HTTP ${pl.code}).")
+            val playlist = pl.text()
+            val segs = playlist.lines().count { it.trim().startsWith("http") && !it.contains(".m3u8", true) }
+            if (!playlist.contains("#EXTM3U") || segs == 0) {
+                throw ResolveException("SoundCloud returned an empty stream playlist. Try again in a moment.")
+            }
+            return ResolvedAudio(
+                url = directUrl, mime = "audio/mp4", ext = "m4a", title = t2, artist = a2,
+                site = Site.SOUNDCLOUD, headers = dlHeaders, sizeBytes = -1L, bitrate = 0,
+                note = "track stream", hlsPlaylist = directUrl
+            )
+        }
+
         val probe = probeCandidate(directUrl, dlHeaders)
             ?: throw ResolveException("SoundCloud returned a stream URL, but the CDN refused the download.")
         val finalMime = if (probe.mime.startsWith("audio/")) probe.mime else mime
         val finalExt = if (probe.mime.startsWith("audio/")) FormatPicker.extForMime(probe.mime) else ext
-        val (t2, a2) = FormatPicker.cleanTitle(title, artist)
         return ResolvedAudio(
             url = directUrl, mime = finalMime, ext = finalExt, title = t2, artist = a2,
             site = Site.SOUNDCLOUD, headers = dlHeaders, sizeBytes = probe.size, bitrate = 0, note = "track stream"
@@ -760,7 +956,6 @@ object DownloadEngine {
         val headers = mapOf("User-Agent" to UA_DESKTOP, "Accept" to "application/json,text/html;q=0.9")
         val urls = ArrayList<String>()
         var title = ""
-        // Public syndication JSON used by embedded tweets.
         try {
             val res = request("https://cdn.syndication.twimg.com/tweet-result?id=$id&lang=en&token=a", headers = headers, timeoutMs = 15_000, maxBytes = 1_500_000)
             if (res.code in 200..299) {
@@ -802,7 +997,7 @@ object DownloadEngine {
         val ext = FormatPicker.extForMime(picked.mime, picked.url)
         val mime = if (picked.mime.startsWith("audio/")) picked.mime else FormatPicker.mimeForExt(ext)
         return ResolvedAudio(
-            url = picked.url, mime = mime, ext = ext, title = t, artist = a0.ifBlank { "X" },
+            url = picked.url, mime = mime, ext = ext, title = t, artist = a0,
             site = Site.X, headers = dlHeaders, sizeBytes = picked.size, bitrate = 0, note = "post media"
         )
     }

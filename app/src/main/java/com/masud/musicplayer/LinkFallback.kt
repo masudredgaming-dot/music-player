@@ -36,6 +36,21 @@ object LinkFallback {
         return shareExternal(context, clean)
     }
 
+    /** Opens the link in the phone's browser. Falls back to the app chooser. */
+    fun openBrowser(context: Context, url: String): Boolean {
+        val clean = url.trim()
+        if (clean.isEmpty()) return false
+        return try {
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(clean))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(view)
+            true
+        } catch (t: Throwable) {
+            CrashLog.handled(context, t, "fallback browser")
+            openExternal(context, clean)
+        }
+    }
+
     /** Shares the raw link text through the system share sheet. */
     fun shareExternal(context: Context, url: String): Boolean {
         val clean = url.trim()

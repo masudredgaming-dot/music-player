@@ -786,3 +786,166 @@ NOT TESTED ON A DEVICE (no device or emulator in this environment)
 - Update banner with a real newer release (v2.0.1+), the Android installer
   hand-off and the "install unknown apps" permission prompt.
 - Haptics, transitions and the fade-out sleep timer on real hardware.
+
+
+================================================================================
+VERSION 2.1.0 - FIX ROUND AFTER THE OWNER INSTALLED 2.0.0
+================================================================================
+
+VERSION
+  versionName 2.1.0, versionCode 17, package com.masud.musicplayer.
+  Framework-only Kotlin, dependencies { } still empty, Gradle 8.2, compileSdk 34,
+  build-tools 34.0.0, minSdk 24. build.sh unchanged and still works in Termux.
+
+1. DOWNLOADER (DownloadEngine.kt, LinkDetector.kt, Downloads.kt, LinkFallback.kt,
+   DownloadActivity.kt)
+- Research: read the public yt-dlp source (yt_dlp/extractor/youtube/_base.py,
+  _video.py, tiktok.py, facebook.py) and NewPipeExtractor for current protocol
+  details and client versions.
+- YouTube: 8 InnerTube clients: ANDROID_VR 1.60.19 and 1.61.48, ANDROID 20.10.35,
+  IOS 20.49.6, VISIONOS 1.02, ANDROID_VR 1.65.10, IOS 20.10.4, WEB. Each client
+  sends its matching User-Agent and X-YouTube-Client-Name/Version. The picked
+  audio URL is probed with Range bytes=0-15 on the CDN; a refused URL (403/410)
+  skips to the next client instead of failing later. 2 tries per client for
+  429/5xx/network drops.
+- Facebook: follows short links (fb.watch, /share/, m.facebook.com), extracts the
+  numeric video id from /videos/, /reel/, watch?v=, video.php, story_fbid, then
+  reads the public embed player (facebook.com/video/embed?video_id=...) with a
+  desktop User-Agent. Reads browser_native_hd_url, browser_native_sd_url,
+  hd_src, sd_src, playable_url, playable_url_quality_hd, audio_playable_url.
+  The mobile User-Agent gets HTTP 400 and is only a fallback.
+- TikTok: reads the universal data JSON (webapp.reflow.video.detail, then
+  webapp.video-detail) for music.playUrl, video.playAddr, downloadAddr and
+  bitrateInfo, plus desc/author/music title. Falls back to plain HTML keys.
+  Short links are followed first; landing on the home page gives a clear
+  "expired or removed short link" message.
+- Media type sniffing: the first bytes decide mime + extension (ID3 or MPEG sync
+  = .mp3, ftyp = .m4a, OggS = .ogg, fLaC = .flac, RIFF/WAVE = .wav). This fixes
+  TikTok sounds labelled video/mp4 that are really MP3 (saved as .mp3 now).
+- SoundCloud: scans up to 18 asset JS files for the current public client_id
+  (pattern client_id:"..." / client_id=...). SoundCloud now serves HLS only, so
+  Downloads.downloadHls() reads the m3u8, downloads EXT-X-MAP init.mp4 and every
+  .m4s segment in order into one .m4a (fMP4). Verified output has ftyp + moov
+  and 22 moof/mdat pairs.
+- Instagram: public embed attempts kept, header X-IG-App-ID added, clearer
+  login-wall message. From the cloud build machine Instagram now redirects the
+  embed page to login, so live Instagram media could not be proven here.
+- Fallback buttons on FAILED and CANCELED download cards: "Open in browser"
+  (direct ACTION_VIEW) and "Share link" (system share sheet).
+- Downloads.saveToLibrary stores a blank artist when there is none (no forced
+  "Unknown Artist") and cleans title/artist with tidyText.
+
+LIVE END-TO-END TESTS (run on the build machine with the same Kotlin resolver
+and download code compiled on the JVM, real HTTPS, real files saved):
+  YouTube  https://www.youtube.com/watch?v=dQw4w9WgXcQ
+           resolved itag 140, 130 kbps, audio/mp4, 3,449,447 bytes; full file
+           downloaded (HTTP 200, bytes 3,449,447; header 00 00 00 18 ftyp dash).
+  YouTube  URL forms youtu.be, m.youtube.com, music.youtube.com, /shorts/ all
+           resolve to the same 3,449,447-byte audio/mp4 stream and probe 206.
+  YouTube  Other videos (kJQP7kiw5Fk, 9bZkp7q19f0, fJ9rUzIMcZQ, OPf0YbXqDm0,
+           JGwWNGJdvx8, RgKAFK5djSk, 60ItHLz5WEA) were refused from this cloud IP
+           with "Sign in to confirm you are not a bot" on every client; official
+           yt-dlp 2026 release also fails the same way from this IP without
+           cookies. This is a YouTube network/PO-token wall, not a parser bug.
+           On a normal phone/ISP network the same clients return URLs; the app
+           tries all 8, probes the CDN and then shows the clear reason plus the
+           browser/share fallback if the network is blocked.
+  Facebook https://www.facebook.com/100064704067355/videos/1036180239524657/
+           embed hd stream, video/mp4 2,908,662 bytes; full file downloaded
+           (HTTP 200, 2,908,662 bytes, header ftyp isom). Title cleaned from
+           "19M views ... | Added a sliding gate..." to "BIG DECK Construction".
+  Facebook https://www.facebook.com/reel/1499592832196970
+           video/mp4 1,300,884 bytes; full file downloaded (HTTP 200, 1,300,884
+           bytes, ftyp isom).
+  TikTok   https://www.tiktok.com/@tiktok/video/7106594312292453675
+           original sound m4a, 385,403 bytes; full file downloaded (HTTP 200,
+           385,403 bytes, header ftyp M4A).
+  TikTok   https://www.tiktok.com/@tatemcrae/video/7107337212743830830
+           original sound detected as MP3 by header; saved as .mp3, 2,402,056
+           bytes; full file downloaded (HTTP 200, header ID3).
+  SoundCloud https://soundcloud.com/forss/flickermood
+           HLS 22 segments + init, joined file 4,320,403 bytes; box scan:
+           ftyp x1, moov x1, 22x (styp, sidx, moof, mdat).
+  Direct   https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3
+           audio/mpeg, 8,945,229 bytes total; Range probe HTTP 206, header ID3.
+  Link detection: 15 URL forms tested (youtu.be, m.youtube.com,
+           music.youtube.com, shorts, live, facebook watch/reel/share/fb.watch,
+           vm.tiktok.com, vt.tiktok.com, tiktok video, instagram reel,
+           soundcloud, direct mp3) - all 15 detected with the right site and id.
+
+2. UI / UX POLISH
+- Active bottom-nav icon + label are white and the active label is bold; the
+  ThemeManager repaint no longer turns selected nav labels pink on the pink pill.
+  Inactive tabs are clean secondary colour. All four tabs keep the same 7dp inset.
+- Lists (Home, Library, Playlists, Song list, Queue) have bottom padding and
+  clipToPadding=false, so the last card/row scrolls clear of the Sound bar and
+  mini player. Home header is tighter (hero 108dp ring, top padding 14dp) so the
+  Quick access grid fits better.
+- Playlist rows have their own icons in a pink circle: Favorites heart, Recently
+  Played clock, Recently Added plus, Most Played star, Never Played moon,
+  Unfav block/ban, user playlists playlist note.
+- Mini player rebuilt: 54dp artwork ring frame, 42dp round cover, aligned play
+  button, blank artist hidden. Hero and mini artwork are clipped to circles.
+- Every screen that calls ThemeManager.apply on its window gets a fade + 14dp
+  rise on first open; tab switches already use ClayMotion.pageTransition; list
+  rows fade in with a small stagger; mini/Sound bars slide up (ClayMotion.show).
+  Press scale + ripple + haptics remain from ClayMotion.
+
+3. TITLES AND LIBRARY DATA
+- FormatPicker.tidyText(): URL decode (up to 3 passes), underscores -> spaces,
+  collapse spaces, strip emoji surrogates, variation selectors, zero-width marks
+  and symbol blocks so no tofu box can show.
+- FormatPicker.cleanTitle(): strips (Official Video), [Lyrics], etc. and splits
+  "Artist - Title" into artist and title. "Anuv_Jain_-_HUSN_(Official_Video)"
+  -> title "HUSN", artist "Anuv Jain", file "HUSN - Anuv Jain.m4a".
+  "%F0%9F%94%A5+ALL+TRENDING+PAKIST..." -> "ALL TRENDING PAKIST" (no % codes, no
+  emoji box).
+- LibraryRepository.queryAudio(): tag first; if tag is blank/download/<unknown>
+  it uses the file name pattern. Artist blank instead of "Unknown Artist".
+  Album blank/download -> "Music+". Subtitle in song rows joins only non-blank
+  parts (album alone when artist is blank). Now Playing, Home hero and mini
+  player hide an empty artist line.
+- De-duplication: by MediaStore id, by lower-case file path, and by
+  title + (duration / 1500 ms). A song listed twice with the same name and
+  length is now shown once.
+
+4. ROTATING PLAYING-TIME COLOUR RING
+- New GlowRingView.kt: SweepGradient pink -> purple -> orange -> gold -> pink,
+  drawn as 3 cheap circles (halo + glow + core, no bitmap blur). A ValueAnimator
+  rotates it 360 degrees in 12,000 ms, linearly.
+- Shown around the Now Playing vinyl (286dp portrait / 248dp landscape),
+  the Home hero disc (108dp) and the mini-player artwork (54dp).
+- setPlaying(true) starts the turn; pause pauses the animator in place and dims
+  the ring, stop hides it. Detached views cancel the animator. The background
+  stays static.
+
+FILES ADDED (v2.1.0)
+  java/com/masud/musicplayer/GlowRingView.kt
+  res/drawable/ic_star.xml, res/drawable/ic_moon.xml
+
+FILES CHANGED (v2.1.0)
+  app/build.gradle.kts (versionCode 17, versionName 2.1.0)
+  DownloadEngine.kt, LinkDetector.kt, Downloads.kt, LinkFallback.kt,
+  DownloadActivity.kt, LibraryRepository.kt, Adapters.kt, Tabs.kt,
+  MainActivity.kt, NowPlayingActivity.kt, ThemeManager.kt,
+  activity_main.xml, activity_now_playing.xml + layout-land, home_header.xml,
+  view_mini_player.xml, fragment_home.xml, fragment_library.xml,
+  fragment_playlist.xml, activity_song_list.xml, activity_queue.xml,
+  README.md, BUILD-REPORT.txt.
+
+BUILD RESULT
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0): BUILD SUCCESSFUL.
+- aapt2 dump badging: com.masud.musicplayer, versionCode 17, versionName 2.1.0,
+  sdkVersion 24, targetSdkVersion 34.
+- APK: MUSIC-PLAYER-2.1.0-debug.apk (see md5 in final report).
+- Project ZIP: MUSIC-PLAYER-v2.1.0.zip (flat root, no build output, no
+  local.properties).
+
+NOT TESTED ON A REAL PHONE (no device or emulator here)
+- APK install and launch, the visual polish (nav label, padding, icons, glow
+  ring rotation), and the actual in-app download on the owner's phone.
+- YouTube from a phone/ISP network for videos that the cloud IP refused.
+- Instagram live download (login wall from the cloud IP).
+- Update banner with v2.1.0 while v2.0.0 is installed, and the Android installer
+  prompt.

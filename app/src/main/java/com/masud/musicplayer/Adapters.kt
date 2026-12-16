@@ -25,13 +25,15 @@ data class Row(
     val art: Uri? = null,
     val songId: Long? = null,
     val songIds: List<Long> = emptyList(),
-    val playlistId: String? = null
+    val playlistId: String? = null,
+    /** Collection icon (heart, clock, star...) shown in a pink circle instead of artwork. */
+    val iconRes: Int? = null
 )
 
 fun songRow(song: Song, contextIds: List<Long>): Row = Row(
     key = "s:${song.id}",
     title = song.title,
-    subtitle = "${song.artist} • ${song.album}",
+    subtitle = listOf(song.artist, song.album).filter { it.isNotBlank() }.joinToString(" • "),
     trailing = formatTime(song.durationMs),
     art = song.artworkUri,
     songId = song.id,
@@ -103,7 +105,24 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
 
         val art = v.findViewById<ImageView>(R.id.row_art)
         art.visibility = if (isHeader) View.GONE else View.VISIBLE
-        if (isHeader) Artwork.clear(art) else Artwork.load(appContext, row.art, art)
+        if (isHeader) {
+            Artwork.clear(art)
+        } else if (row.iconRes != null) {
+            // Collections keep their own icon (heart, clock, plus, star, moon, ban...).
+            Artwork.clear(art)
+            art.setImageResource(row.iconRes)
+            art.imageTintList = ColorStateList.valueOf(android.graphics.Color.WHITE)
+            art.setBackgroundResource(R.drawable.bg_accent_circle)
+            val pad = (10 * appContext.resources.displayMetrics.density).toInt()
+            art.setPadding(pad, pad, pad, pad)
+            art.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        } else {
+            art.background = null
+            art.setPadding(0, 0, 0, 0)
+            art.imageTintList = null
+            art.scaleType = ImageView.ScaleType.CENTER_CROP
+            Artwork.load(appContext, row.art, art)
+        }
 
         val palette = paletteNow()
         val songId = row.songId

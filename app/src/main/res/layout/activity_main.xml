@@ -126,7 +126,8 @@
             style="@style/NavItem"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:gravity="center">
             <ImageView
                 android:layout_width="24dp"
                 android:layout_height="24dp"
@@ -137,7 +138,7 @@
                 android:layout_height="wrap_content"
                 android:text="Home"
                 android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -145,7 +146,8 @@
             style="@style/NavItem"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:gravity="center">
             <ImageView
                 android:layout_width="24dp"
                 android:layout_height="24dp"
@@ -156,7 +158,7 @@
                 android:layout_height="wrap_content"
                 android:text="Library"
                 android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -164,7 +166,8 @@
             style="@style/NavItem"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:gravity="center">
             <ImageView
                 android:layout_width="24dp"
                 android:layout_height="24dp"
@@ -175,7 +178,7 @@
                 android:layout_height="wrap_content"
                 android:text="Playlist"
                 android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -183,7 +186,8 @@
             style="@style/NavItem"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:gravity="center">
             <ImageView
                 android:layout_width="24dp"
                 android:layout_height="24dp"
@@ -194,7 +198,7 @@
                 android:layout_height="wrap_content"
                 android:text="Settings"
                 android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
     </LinearLayout>

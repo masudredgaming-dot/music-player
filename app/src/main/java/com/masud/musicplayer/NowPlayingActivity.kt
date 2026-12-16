@@ -39,6 +39,7 @@ class NowPlayingActivity : Activity() {
     private lateinit var favBtn: ImageButton
     private lateinit var unfavBtn: TextView
     private lateinit var eqBars: EqBarsView
+    private lateinit var glow: GlowRingView
 
     private val listener: () -> Unit = { render() }
 
@@ -79,6 +80,7 @@ class NowPlayingActivity : Activity() {
         favBtn = findViewById(R.id.btn_favorite)
         unfavBtn = findViewById(R.id.btn_unfav)
         eqBars = findViewById(R.id.np_eq_bars)
+        glow = findViewById(R.id.np_glow)
 
         art.clipToOutline = true
         art.outlineProvider = object : ViewOutlineProvider() {
@@ -223,6 +225,7 @@ class NowPlayingActivity : Activity() {
         Player.removeListener(listener)
         stopTicker()
         setSpinning(false)
+        glow.setPlaying(false)
         ClayMotion.breathe(playBtn, false)
         ClayMotion.float(disc, false)
         seek.setGlowActive(false)
@@ -252,8 +255,10 @@ class NowPlayingActivity : Activity() {
         val p = ThemeManager.palette(this)
         val song = Player.current
         titleView.text = song?.title ?: "Nothing playing"
-        artistView.text = song?.artist ?: "Pick a song from your library"
-        albumView.text = song?.album ?: ""
+        artistView.text = if (song != null) song.artist else "Pick a song from your library"
+        artistView.visibility = if (song != null && song.artist.isBlank()) View.GONE else View.VISIBLE
+        albumView.text = song?.album.orEmpty()
+        albumView.visibility = if (albumView.text.isBlank()) View.GONE else View.VISIBLE
         val songId = song?.id
         if (songId != renderedSongId) {
             renderedSongId = songId
@@ -291,6 +296,7 @@ class NowPlayingActivity : Activity() {
         totalTime.text = formatTime(duration.toLong())
         updateProgress()
         setSpinning(playing)
+        glow.setPlaying(playing)
         ClayMotion.breathe(playBtn, playing)
         ClayMotion.float(disc, !playing)
         seek.setGlowActive(playing)

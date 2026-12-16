@@ -211,8 +211,9 @@ object ThemeManager {
         val dark = isDark(activity)
         val p = paletteFor(design, dark)
         val decor = activity.window.decorView
+        val firstApply = root.getTag(R.id.tag_theme_version) == null
         if (root === decor) {
-            val first = root.getTag(R.id.tag_theme_version) == null
+            val first = firstApply
             applyBackdrop(decor, p, animate = !first)
         } else {
             // A screen root was passed (fragment or Design Studio). Keep the live window
@@ -223,6 +224,11 @@ object ThemeManager {
         if (root !== decor) paint(decor, p)
         applySystemBars(activity.window, p)
         root.setTag(R.id.tag_theme_version, tagOf(design, dark))
+        // Subtle fade + rise when a screen opens for the first time.
+        if (root === decor && firstApply && !activity.isFinishing) {
+            val content = activity.findViewById<View>(android.R.id.content)
+            content.post { if (!activity.isFinishing) ClayMotion.pageTransition(content) }
+        }
     }
 
     /** Repaints only when the design, mode or runtime accent actually changed. */
@@ -636,8 +642,13 @@ object ThemeManager {
         }
         view.setTextSize(TypedValue.COMPLEX_UNIT_PX, base * p.textScale)
         val sp = view.textSize / view.resources.displayMetrics.scaledDensity
+        // Active bottom-nav label sits on a bright pink pill: always keep it white.
+        val navItem = (view.parent as? View)?.let { idName(it) }?.startsWith("nav_") == true
+        val navSelected = navItem && view.isSelected
         view.setTextColor(
             when {
+                navSelected -> Color.WHITE
+                navItem -> p.textSecondary
                 view.isSelected -> p.accent
                 sp <= 11.9f -> p.textMuted
                 sp <= 14.4f -> p.textSecondary

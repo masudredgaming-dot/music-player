@@ -41,6 +41,14 @@ class MainActivity : Activity() {
         aurora.refresh()
 
         TABS.forEach { id -> findViewById<View>(id).setOnClickListener { selectTab(id) } }
+        // Mini player artwork is a small disc so the glow ring fits around it.
+        val miniArt = findViewById<ImageView>(R.id.mini_artwork)
+        miniArt.clipToOutline = true
+        miniArt.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
         findViewById<View>(R.id.mini).setOnClickListener {
             startActivity(Intent(this, NowPlayingActivity::class.java))
             @Suppress("DEPRECATION")
@@ -167,21 +175,26 @@ class MainActivity : Activity() {
             if (active) {
                 item.background = ThemeManager.navPillDrawable(this)
                 item.elevation = 6f * density
-                val m = item.layoutParams as? ViewGroup.MarginLayoutParams
-                if (m != null && m.topMargin == 0) {
-                    m.topMargin = (7f * density).toInt()
-                    m.bottomMargin = (7f * density).toInt()
-                    item.requestLayout()
-                }
             } else {
                 item.background = null
                 item.elevation = 0f
+            }
+            // Every tab keeps the same inset, so the icon + label line up across the bar.
+            val inset = (7f * density).toInt()
+            val m = item.layoutParams as? ViewGroup.MarginLayoutParams
+            if (m != null && (m.topMargin != inset || m.bottomMargin != inset)) {
+                m.topMargin = inset
+                m.bottomMargin = inset
+                item.requestLayout()
             }
             val icon = (item as? ViewGroup)?.getChildAt(0) as? ImageView
             val label = (item as? ViewGroup)?.getChildAt(1) as? TextView
             val target = if (active) android.graphics.Color.WHITE else palette.textSecondary
             if (icon != null) icon.imageTintList = ColorStateList.valueOf(target)
-            if (label != null) label.setTextColor(target)
+            if (label != null) {
+                label.setTextColor(target)
+                label.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
             if (active) ClayMotion.pulse(item)
         }
     }
@@ -258,13 +271,17 @@ class MainActivity : Activity() {
         val song = Player.current
         val mini = findViewById<View>(R.id.mini)
         if (song == null) {
+            findViewById<GlowRingView>(R.id.mini_glow).setPlaying(false)
             ClayMotion.hide(mini)
             renderAudioBar()
             return
         }
         if (mini.visibility != View.VISIBLE) ClayMotion.show(mini)
         findViewById<TextView>(R.id.mini_title).text = song.title
-        findViewById<TextView>(R.id.mini_artist).text = song.artist
+        val miniArtist = findViewById<TextView>(R.id.mini_artist)
+        miniArtist.text = song.artist
+        miniArtist.visibility = if (song.artist.isBlank()) View.GONE else View.VISIBLE
+        findViewById<GlowRingView>(R.id.mini_glow).setPlaying(Player.wantsPlay)
         Artwork.load(this, song.artworkUri, findViewById<ImageView>(R.id.mini_artwork))
         findViewById<ImageButton>(R.id.mini_play_pause).setImageResource(
             if (Player.wantsPlay) R.drawable.ic_pause else R.drawable.ic_play

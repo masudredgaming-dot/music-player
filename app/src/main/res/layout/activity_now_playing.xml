@@ -55,22 +55,33 @@
         </LinearLayout>
 
         <FrameLayout
-            android:id="@+id/disc"
-            android:layout_width="260dp"
-            android:layout_height="260dp"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/bg_vinyl"
-            android:clickable="true"
-            android:focusable="true"
-            android:elevation="9dp">
+            android:layout_width="286dp"
+            android:layout_height="286dp"
+            android:layout_marginTop="10dp">
 
-            <ImageView
-                android:id="@+id/artwork"
-                android:layout_width="180dp"
-                android:layout_height="180dp"
+            <com.masud.musicplayer.GlowRingView
+                android:id="@+id/np_glow"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <FrameLayout
+                android:id="@+id/disc"
+                android:layout_width="260dp"
+                android:layout_height="260dp"
                 android:layout_gravity="center"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_music" />
+                android:background="@drawable/bg_vinyl"
+                android:clickable="true"
+                android:focusable="true"
+                android:elevation="9dp">
+
+                <ImageView
+                    android:id="@+id/artwork"
+                    android:layout_width="176dp"
+                    android:layout_height="176dp"
+                    android:layout_gravity="center"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_music" />
+            </FrameLayout>
         </FrameLayout>
 
         <TextView

@@ -13,5 +13,6 @@
         android:dividerHeight="0dp"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
+        android:paddingBottom="28dp"
         android:clipToPadding="false" />
 </LinearLayout>

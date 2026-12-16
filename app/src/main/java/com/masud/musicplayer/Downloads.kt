@@ -393,6 +393,10 @@ object Downloads {
         onProgress: (written: Long, total: Long) -> Unit
     ) {
         var freshRetry = false
+        if (resolved.hlsPlaylist.isNotBlank()) {
+            downloadHls(item, resolved, temp, onProgress)
+            return
+        }
         while (true) {
             val existing = if (temp.exists()) temp.length() else 0L
             val conn = (URL(resolved.url).openConnection() as HttpURLConnection)
@@ -458,6 +462,46 @@ object Downloads {
     }
 
     /**
+     * Downloads an HLS audio playlist (fMP4 AAC): the EXT-X-MAP init file and every segment
+     * are written in order into one .m4a file. Used by SoundCloud tracks.
+     */
+    private fun downloadHls(
+        item: WorkItem,
+        resolved: ResolvedAudio,
+        temp: File,
+        onProgress: (written: Long, total: Long) -> Unit
+    ) {
+        val pl = DownloadEngine.request(
+            resolved.hlsPlaylist, headers = resolved.headers, timeoutMs = 20_000, maxBytes = 1_000_000
+        )
+        if (pl.code !in 200..299) throw IOException("playlist returned HTTP ${pl.code}")
+        val base = resolved.hlsPlaylist
+        val lines = pl.text().lines().map { it.trim() }
+        val count = lines.count { it.isNotBlank() && !it.startsWith("#") }
+        if (count == 0) throw IOException("the playlist had no audio segments")
+        FileOutputStream(temp, false).use { out ->
+            for (line in lines) {
+                if (cancelFlags[item.id] == true) throw CancelledException()
+                if (line.startsWith("#EXT-X-MAP:")) {
+                    val uri = Regex("URI=\"([^\"]+)\"").find(line)?.groupValues?.get(1) ?: continue
+                    val u = URL(URL(base), uri).toString()
+                    val r = DownloadEngine.request(u, headers = resolved.headers, timeoutMs = 25_000, maxBytes = 8_000_000)
+                    if (r.code !in 200..299) throw IOException("audio init returned HTTP ${r.code}")
+                    out.write(r.body)
+                } else if (line.isNotBlank() && !line.startsWith("#")) {
+                    val u = URL(URL(base), line).toString()
+                    val r = DownloadEngine.request(u, headers = resolved.headers, timeoutMs = 25_000, maxBytes = 16_000_000)
+                    if (r.code !in 200..299) throw IOException("audio part returned HTTP ${r.code}")
+                    out.write(r.body)
+                    out.flush()
+                    onProgress(out.channel.size(), -1L)
+                }
+            }
+        }
+        if (temp.length() <= 0L) throw IOException("the file was empty")
+    }
+
+    /**
      * Copies the complete temp file into the Music+ folder and MediaStore, then returns
      * (songId, saved display name). On API 29+ the row stays hidden (IS_PENDING=1) until the
      * copy is done, so no half file can appear in the library.
@@ -480,8 +524,8 @@ object Downloads {
                 put(MediaStore.Audio.Media.MIME_TYPE, mime)
                 put(MediaStore.Audio.Media.RELATIVE_PATH, "Music+/")
                 put(MediaStore.Audio.Media.IS_PENDING, 1)
-                put(MediaStore.Audio.Media.TITLE, FormatPicker.decodeTitle(resolved.title).ifBlank { "Audio" })
-                put(MediaStore.Audio.Media.ARTIST, FormatPicker.decodeTitle(resolved.artist).ifBlank { "Unknown Artist" })
+                put(MediaStore.Audio.Media.TITLE, FormatPicker.tidyText(resolved.title).ifBlank { "Audio" })
+                put(MediaStore.Audio.Media.ARTIST, FormatPicker.tidyText(resolved.artist))
                 put(MediaStore.Audio.Media.ALBUM, "Music+")
             }
             val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)

@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.0.0 (versionCode 16)  
+**Version:** 2.1.0 (versionCode 17)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,24 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 2.1.0
+
+- **Downloader rebuilt and tested live:** YouTube InnerTube clients with CDN probing,
+  Facebook embed-player MP4 fields, TikTok web data JSON, SoundCloud HLS (fMP4) joining,
+  header-based extension detection, and clear "Open in browser" / "Share link" fallback
+  buttons on every failed download card.
+- **UI polish:** active bottom-nav label and icon are pure white on the pink pill; lists
+  have bottom padding so the last rows scroll clear; every collection in Playlists has its
+  own icon (heart, clock, plus, star, moon, ban, playlist note) in a pink circle; screens
+  fade + rise on first open and the mini player slides up.
+- **Library text fixes:** underscores become spaces, "Artist - Title" is split into artist
+  and title, junk tags like (Official Video) / (Lyrics) are removed, emoji and unsupported
+  symbols are stripped so no empty boxes appear, missing artist is left blank instead of
+  "Unknown Artist", and duplicates are removed by file path and by title + duration.
+- **Playing-time colour ring:** a pink -> purple -> orange -> gold glow ring turns 360°
+  around the Now Playing vinyl, the mini-player artwork and the Home hero disc once every
+  12 seconds, only while music plays. The background stays calm and static.
 
 Screenshots are not included in this repository.
 
@@ -203,19 +221,26 @@ sent only to the site you paste.
   their pages and protection from time to time. The downloader uses plain HTTPS without a
   JavaScript engine. When a site returns something it cannot read, the card shows the real
   reason and nothing is faked.
-  - YouTube: uses the InnerTube player endpoint with the ANDROID_VR client first, then the
-    ANDROID app, the IOS app and WEB, with 2 tries per client. ANDROID_VR usually returns
-    direct M4A audio without a signature step. If YouTube stops giving direct URLs to all
-    clients, downloads fail with a clear message and the "Open in another app" button.
-    Streams that need a signature the app cannot decode are skipped, not faked.
-  - Facebook: reads public post pages for progressive or DASH audio/video URLs. Private,
-    login-only, photo or region-locked posts cannot be fetched.
+  - YouTube: tries 8 InnerTube app clients (ANDROID_VR 1.60.19 / 1.61.48 / 1.65.10,
+    ANDROID 20.10.35, IOS 20.49.6 / 20.10.4, VISIONOS 1.02 and WEB), with 2 tries per
+    client. Every chosen audio URL is probed with a real Range request before it is
+    returned, so a URL refused by the CDN moves on to the next client. YouTube may still
+    answer "Sign in to confirm you are not a bot" for some networks; then the card shows
+    that reason and the Open in browser / Share link buttons.
+  - Facebook: follows short links, finds the video id, opens the public embed player and
+    reads the hd_src / sd_src / browser_native_*_url MP4 fields. A desktop User-Agent is
+    used (the mobile page returns HTTP 400). Private, login-only, photo or age-restricted
+    posts cannot be fetched.
+  - TikTok: reads the post's web data JSON (webapp.reflow.video.detail / webapp.video-detail)
+    for the original sound (music.playUrl), the clean video stream (playAddr) and
+    downloadAddr, plus the description and author. The real file header decides the saved
+    extension, so an MP3 sound is saved as .mp3 and an M4A sound as .m4a. Short links are
+    followed first; expired short links get a clear message.
   - Instagram: reads the public embed page. Private or login-only posts cannot be fetched.
     Posts without audio-only streams save the post's media (m4a).
-  - TikTok: reads the public page and oEmbed for the post music / video URL. Protected or
-    removed posts fail with a message.
-  - SoundCloud: resolves through SoundCloud's public API with the key taken from its own
-    page. Go+ only and private tracks cannot be fetched.
+  - SoundCloud: takes the public API key from SoundCloud's own JavaScript bundle, resolves
+    the track, and downloads its HLS stream (init.mp4 + all .m4s segments joined into one
+    .m4a). Go+ only and private tracks cannot be fetched.
   - X (Twitter): best effort through the public embed data. Login-only posts cannot be
     fetched.
   - Direct links: any public `http/https` audio or video file URL. Your link can expire if

@@ -241,8 +241,8 @@ class DownloadActivity : Activity() {
         hintCard.addView(body("• Files are saved to the Music+ folder and added to your library at once.\n" +
             "• Downloads run in the background with a progress notification.\n" +
             "• A failed or cancelled download never leaves a half file in your library.\n" +
-            "• YouTube is tried with 6 different app clients, with a retry on each.\n" +
-            "• If a link still cannot be read, the card shows the reason and an 'Open in another app' button to hand the link to a browser or another downloader."))
+            "• YouTube is tried with 8 app clients, Facebook with its embed player and TikTok with its web data.\n" +
+            "• If a link still cannot be read, the card shows the reason and buttons to open the link in your browser or share it to another app."))
         hintCard.addView(riskNote())
         root.addView(hintCard)
     }
@@ -575,11 +575,18 @@ class DownloadActivity : Activity() {
             card.actions.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
         fun fallbackRow() {
-            row("Open in another app" to (true to {
-                if (!LinkFallback.openExternal(this, t.url)) {
-                    ClaySnack.show(this, "No app found to open this link")
-                }
-            }))
+            row(
+                "Open in browser" to (true to {
+                    if (!LinkFallback.openBrowser(this, t.url)) {
+                        ClaySnack.show(this, "No browser found to open this link")
+                    }
+                }),
+                "Share link" to (false to {
+                    if (!LinkFallback.shareExternal(this, t.url)) {
+                        ClaySnack.show(this, "No app found to share this link")
+                    }
+                })
+            )
         }
         when (t.status) {
             DlTask.QUEUED, DlTask.RESOLVING, DlTask.DOWNLOADING -> row("Cancel" to (false to {

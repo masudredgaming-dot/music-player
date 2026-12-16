@@ -116,6 +116,39 @@ object LinkDetector {
         val m = Regex("/status(?:es)?/(\\d+)").find(url) ?: return null
         return m.groupValues[1]
     }
+
+    /** Numeric Facebook video ids from /videos/, /reel/, watch?v=, video.php and story links. */
+    fun facebookIds(url: String): List<String> {
+        val out = ArrayList<String>()
+        val patterns = listOf(
+            Regex("/videos/(?:[^/?#]+/)?(\\d{6,})"),
+            Regex("/reel/(\\d{6,})"),
+            Regex("[?&]v=(\\d{6,})"),
+            Regex("[?&]video_id=(\\d{6,})"),
+            Regex("video_id=(\\d{6,})"),
+            Regex("[?&]story_fbid=(\\d{6,})")
+        )
+        for (p in patterns) {
+            p.findAll(url).forEach { m ->
+                val id = m.groupValues[1]
+                if (id !in out) out.add(id)
+            }
+        }
+        return out
+    }
+
+    /** Numeric TikTok aweme id from /video/<id>, /photo/<id> or ?item_id=. */
+    fun tiktokId(url: String): String? {
+        val patterns = listOf(
+            Regex("/(?:video|photo)/(\\d{8,})"),
+            Regex("[?&](?:item_id|aweme_id)=(\\d{8,})")
+        )
+        for (p in patterns) {
+            val m = p.find(url)
+            if (m != null) return m.groupValues[1]
+        }
+        return null
+    }
 }
 
 object FormatPicker {
@@ -199,14 +232,51 @@ object FormatPicker {
         // Leftover codes and encoded plus signs never reach the screen.
         s = s.replace(Regex("%[0-9A-Fa-f]{2}"), " ")
         if (hadPercent) s = s.replace('+', ' ')
-        return s.replace(Regex("\\s+"), " ").trim()
+        return sanitizeText(s.replace(Regex("\\s+"), " ").trim())
+    }
+
+    /**
+     * Removes characters that many phones draw as empty boxes (emoji surrogates, variation
+     * selectors, zero-width marks, dingbats and control characters). Normal letters in any
+     * language, digits and normal punctuation stay.
+     */
+    fun sanitizeText(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            val code = c.code
+            when {
+                Character.isHighSurrogate(c) -> {
+                    // Emoji and other astral symbols are dropped completely (no half pair).
+                    i += if (i + 1 < raw.length && Character.isLowSurrogate(raw[i + 1])) 2 else 1
+                    continue
+                }
+                Character.isLowSurrogate(c) -> { i++; continue }
+                code < 0x20 || code == 0x7F -> { sb.append(' ') }
+                code in 0x200B..0x200F || code in 0x202A..0x202E || code in 0x2060..0x206F ||
+                    code == 0xFEFF || code == 0x061C || code == 0x00AD -> { }
+                code in 0xFE00..0xFE0F || code == 0x20E3 -> { }
+                code in 0x2300..0x23FF || code in 0x25A0..0x25FF || code in 0x2600..0x27BF ||
+                    code in 0x2B00..0x2BFF || code == 0x3030 || code == 0x303D || code == 0x3297 ||
+                    code == 0x3299 -> { }
+                else -> sb.append(c)
+            }
+            i++
+        }
+        return sb.toString().replace(Regex("[ \t]{2,}"), " ").trim()
+    }
+
+    /** Title/artist text for the library: underscores become spaces, spaces collapse. */
+    fun tidyText(raw: String): String {
+        return sanitizeText(decodeTitle(raw).replace('_', ' ').replace(Regex("\\s+"), " ").trim())
     }
 
     /** Cleans "Artist - Title (Official Video) [4K]" into a title and an artist. */
     fun cleanTitle(raw: String, fallbackArtist: String = ""): Pair<String, String> {
-        val cleanRaw = decodeTitle(raw)
-        val cleanArtist = decodeTitle(fallbackArtist)
-        var s = cleanRaw.replace(Regex("\\s+"), " ").trim()
+        val cleanRaw = tidyText(raw)
+        val cleanArtist = tidyText(fallbackArtist)
+        var s = cleanRaw.replace('_', ' ').replace(Regex("\\s+"), " ").trim()
         val junk = listOf(
             "official music video", "official video", "official audio", "official lyric video",
             "lyric video", "lyrics video", "lyrics", "lyric", "audio", "visualizer", "visualiser",
@@ -265,8 +335,8 @@ object FormatPicker {
 
     /** Safe "Title - Artist" file name with the extension. */
     fun fileName(title: String, artist: String, ext: String): String {
-        val t = cleanPart(decodeTitle(title)).ifBlank { "Audio" }
-        val a = cleanPart(decodeTitle(artist))
+        val t = cleanPart(tidyText(title)).ifBlank { "Audio" }
+        val a = cleanPart(tidyText(artist))
         var base = if (a.isBlank() || a.equals("Unknown artist", true)) t else "$t - $a"
         if (base.length > 80) base = base.take(80).trim()
         return "$base.$ext"
