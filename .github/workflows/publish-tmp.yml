@@ -1,0 +1,59 @@
+name: publish-v19-tmp
+on:
+  workflow_dispatch:
+    inputs:
+      zip_url:
+        description: Source zip direct URL
+        required: true
+      apk_url:
+        description: APK direct URL
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch files
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --retry-delay 3 -o /tmp/MUSIC-PLAYER-v1.9.0.zip "${{ github.event.inputs.zip_url }}"
+          curl -fsSL --retry 4 --retry-delay 3 -o /tmp/MUSIC-PLAYER-1.9.0-debug.apk "${{ github.event.inputs.apk_url }}"
+          ls -l /tmp/MUSIC-PLAYER-v1.9.0.zip /tmp/MUSIC-PLAYER-1.9.0-debug.apk
+          md5sum /tmp/MUSIC-PLAYER-v1.9.0.zip /tmp/MUSIC-PLAYER-1.9.0-debug.apk
+      - name: Unpack source into repo root
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/MUSIC-PLAYER-v1.9.0.zip -d /tmp/src
+          cp -a /tmp/src/. ./
+          git status --short | head -40
+      - name: Commit source
+        run: |
+          set -euo pipefail
+          git config user.name "masudredgaming-dot"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v1.9.0 source"
+          git push origin HEAD:main
+      - name: Move tag v1.9.0 to source commit
+        run: |
+          set -euo pipefail
+          git tag -f v1.9.0 HEAD
+          git push -f origin refs/tags/v1.9.0
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.9.0 /tmp/MUSIC-PLAYER-1.9.0-debug.apk /tmp/MUSIC-PLAYER-v1.9.0.zip --clobber --repo "${{ github.repository }}"
+      - name: Remove temporary workflow
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/publish-tmp.yml
+          git commit -m "Remove temporary publish workflow"
+          git push origin HEAD:main
