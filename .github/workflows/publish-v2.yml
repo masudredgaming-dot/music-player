@@ -1,0 +1,75 @@
+name: publish-v2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download release files
+        run: |
+          set -e
+          curl -sL -o /tmp/MUSIC-PLAYER-2.0.0-debug.apk https://api.pastes.dev/RQhjCfHNyR
+          curl -sL -o /tmp/MUSIC-PLAYER-v2.0.0.zip https://api.pastes.dev/EZehw0MGeB
+          md5sum /tmp/MUSIC-PLAYER-2.0.0-debug.apk /tmp/MUSIC-PLAYER-v2.0.0.zip
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/MUSIC-PLAYER-v2.0.0.zip -d /tmp/src
+          ls /tmp/src
+      - name: Commit source
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+          cp -a /tmp/src/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v2.0.0 source"
+          git push origin HEAD:main
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          cat > /tmp/notes.md <<'NOTES'
+          Music Player v2.0.0 (versionCode 16) - premium black + neon pink redesign and bug fix release.
+
+          Fixes
+          - Tap to play works on every song list and on the Now Playing disc.
+          - No moving background colours. Deep black + neon pink glass theme.
+          - "Custom" EQ chip no longer wraps. One spelling: Normalizer.
+          - EQ OFF turns all effects OFF; every switch turns on and off.
+          - Favourite heart and Block/Blocked button are clear.
+          - URL-encoded song titles are decoded; album is Music+ (never "Downloads").
+          - Downloader: 6 YouTube InnerTube clients + retries, M4A first, "Open in another app" fallback.
+
+          New
+          - In-app update banner and Settings > Check for updates (GitHub Releases).
+          - Live equalizer bars, tap haptics, light screen transitions.
+
+          Assets
+          - MUSIC-PLAYER-2.0.0-debug.apk  (debug signed, install on phone)
+          - MUSIC-PLAYER-v2.0.0.zip      (full project source, build.sh included)
+
+          Notes
+          - YouTube / Facebook / TikTok downloads use public endpoints and can break when a site changes.
+          - To install an update, allow installs from MUSIC PLAYER once when Android asks.
+          - Read BUILD-REPORT.txt for checks and what was not tested on a device.
+          NOTES
+          gh release create v2.0.0 --title "Music Player v2.0.0" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-2.0.0-debug.apk /tmp/MUSIC-PLAYER-v2.0.0.zip
+          gh release view v2.0.0 --json assets,tagName
+      - name: Remove publish workflow and clean tag
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          git rm -q .github/workflows/publish-v2.yml
+          git commit -m "Music Player v2.0.0 source"
+          git push origin HEAD:main
+          git tag -f v2.0.0
+          git push -f origin v2.0.0
+          git log --oneline -3
