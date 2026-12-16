@@ -241,7 +241,8 @@ class DownloadActivity : Activity() {
         hintCard.addView(body("• Files are saved to the Music+ folder and added to your library at once.\n" +
             "• Downloads run in the background with a progress notification.\n" +
             "• A failed or cancelled download never leaves a half file in your library.\n" +
-            "• Sites can change their protection at any time. If a link cannot be read, the card shows the real reason."))
+            "• YouTube is tried with 6 different app clients, with a retry on each.\n" +
+            "• If a link still cannot be read, the card shows the reason and an 'Open in another app' button to hand the link to a browser or another downloader."))
         hintCard.addView(riskNote())
         root.addView(hintCard)
     }
@@ -471,7 +472,7 @@ class DownloadActivity : Activity() {
         root.addView(card.meta, matchWrap())
 
         card.actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             setPadding(0, dp(10), 0, 0)
         }
         root.addView(card.actions, matchWrap())
@@ -560,44 +561,66 @@ class DownloadActivity : Activity() {
 
     private fun buildActions(card: TaskCard, t: DlTask, p: ThemeManager.Palette) {
         card.actions.removeAllViews()
-        fun add(label: String, primary: Boolean, weight: Float, onClick: () -> Unit) {
-            val v = chipButton(label, primary, onClick)
-            card.actions.addView(v, LinearLayout.LayoutParams(0, dp(42), weight).apply { marginEnd = dp(6) })
+        fun row(vararg buttons: Pair<String, Pair<Boolean, () -> Unit>>) {
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(0) }
+            }
+            buttons.forEachIndexed { index, (label, spec) ->
+                val v = chipButton(label, spec.first, spec.second)
+                val lp = LinearLayout.LayoutParams(0, dp(42), 1f)
+                if (index > 0) lp.marginStart = dp(6)
+                r.addView(v, lp)
+            }
+            card.actions.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
+        fun fallbackRow() {
+            row("Open in another app" to (true to {
+                if (!LinkFallback.openExternal(this, t.url)) {
+                    ClaySnack.show(this, "No app found to open this link")
+                }
+            }))
         }
         when (t.status) {
-            DlTask.QUEUED, DlTask.RESOLVING, DlTask.DOWNLOADING -> add("Cancel", false, 1f) {
+            DlTask.QUEUED, DlTask.RESOLVING, DlTask.DOWNLOADING -> row("Cancel" to (false to {
                 Downloads.cancel(this, t.id)
                 render()
-            }
+            }))
             DlTask.FAILED -> {
-                add("Retry", true, 1f) {
-                    Downloads.retry(this, t.id)
-                    ClaySnack.show(this, "Retrying…")
-                    render()
-                }
-                add("Remove", false, 1f) {
-                    Downloads.remove(this, t.id)
-                    render()
-                }
+                fallbackRow()
+                row(
+                    "Retry" to (false to {
+                        Downloads.retry(this, t.id)
+                        ClaySnack.show(this, "Retrying…")
+                        render()
+                    }),
+                    "Remove" to (false to {
+                        Downloads.remove(this, t.id)
+                        render()
+                    })
+                )
             }
             DlTask.CANCELED -> {
-                add("Retry", true, 1f) {
-                    Downloads.retry(this, t.id)
-                    render()
-                }
-                add("Remove", false, 1f) {
+                fallbackRow()
+                row(
+                    "Retry" to (false to {
+                        Downloads.retry(this, t.id)
+                        render()
+                    }),
+                    "Remove" to (false to {
+                        Downloads.remove(this, t.id)
+                        render()
+                    })
+                )
+            }
+            DlTask.DONE -> row(
+                "Play now" to (true to { playTask(t) }),
+                "Add to playlist" to (false to { addTaskToPlaylist(t) }),
+                "Remove" to (false to {
                     Downloads.remove(this, t.id)
                     render()
-                }
-            }
-            DlTask.DONE -> {
-                add("Play now", true, 1.1f) { playTask(t) }
-                add("Add to playlist", false, 1.3f) { addTaskToPlaylist(t) }
-                add("Remove", false, 0.8f) {
-                    Downloads.remove(this, t.id)
-                    render()
-                }
-            }
+                })
+            )
         }
     }
 

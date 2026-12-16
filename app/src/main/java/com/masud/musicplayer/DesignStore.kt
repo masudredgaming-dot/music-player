@@ -28,20 +28,21 @@ data class Design(
  */
 object DesignStore {
 
-    private const val PREFS = "design_studio_v17"
+    private const val PREFS = "design_studio_v20"
 
-    private const val LIGHT_ACCENT = 0xFF7C5CCD.toInt()
-    private const val DARK_ACCENT = 0xFFBEA6FF.toInt()
+    private const val LIGHT_ACCENT = 0xFFE91E63.toInt()
+    private const val DARK_ACCENT = 0xFFFF2D8A.toInt()
 
+    // v2.0 neon family: pink, rose, magenta, coral, violet, amber, mint, sky.
     val presetAccents = intArrayOf(
-        0xFFBEA6FF.toInt(), // lavender
-        0xFF7C5CCD.toInt(), // violet
-        0xFFE9A9D2.toInt(), // pink
-        0xFFFF8A80.toInt(), // coral
-        0xFFFFC46B.toInt(), // amber
-        0xFF7FD8BE.toInt(), // mint
-        0xFF7FB8F2.toInt(), // sky
-        0xFFF27FAD.toInt()  // rose
+        0xFFFF2D8A.toInt(), // neon pink
+        0xFFFF5CA8.toInt(), // hot pink
+        0xFFFF7AB8.toInt(), // rose pink
+        0xFFE91E63.toInt(), // deep pink
+        0xFFC2185B.toInt(), // cherry
+        0xFFD946EF.toInt(), // magenta
+        0xFFFF4D6D.toInt(), // coral
+        0xFFFF8FB3.toInt()  // blush
     )
 
     fun defaults(dark: Boolean): Design = Design(

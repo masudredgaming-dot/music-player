@@ -192,13 +192,30 @@ object Downloads {
             val id = pending.removeFirst()
             val task = tasks.firstOrNull { it.id == id } ?: continue
             if (!task.isActive) continue
-            val link = LinkDetector.detect(task.url) ?: continue
+            val link = LinkDetector.detect(task.url)
+            if (link == null) {
+                // Never leave a task stuck in the queue when its link cannot be read.
+                task.status = DlTask.FAILED
+                task.error = "This is not a link the app can read. Paste a full https:// link."
+                task.stage = ""
+                task.speedBps = 0
+                task.finishedAt = System.currentTimeMillis()
+                persist(ctx)
+                notifyChanged()
+                DownloadService.syncFromManager(ctx)
+                continue
+            }
             active.incrementAndGet()
             val item = WorkItem(id, link, task.quality)
             try {
                 pool.execute { runWork(ctx, item) }
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
                 active.decrementAndGet()
+                task.status = DlTask.FAILED
+                task.error = "Could not start this download. Tap Retry."
+                task.stage = ""
+                persist(ctx)
+                notifyChanged()
             }
         }
     }
@@ -463,9 +480,9 @@ object Downloads {
                 put(MediaStore.Audio.Media.MIME_TYPE, mime)
                 put(MediaStore.Audio.Media.RELATIVE_PATH, "Music+/")
                 put(MediaStore.Audio.Media.IS_PENDING, 1)
-                put(MediaStore.Audio.Media.TITLE, resolved.title)
-                put(MediaStore.Audio.Media.ARTIST, resolved.artist.ifBlank { "Unknown artist" })
-                put(MediaStore.Audio.Media.ALBUM, "Downloads")
+                put(MediaStore.Audio.Media.TITLE, FormatPicker.decodeTitle(resolved.title).ifBlank { "Audio" })
+                put(MediaStore.Audio.Media.ARTIST, FormatPicker.decodeTitle(resolved.artist).ifBlank { "Unknown Artist" })
+                put(MediaStore.Audio.Media.ALBUM, "Music+")
             }
             val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IOException("could not create the file in Music+")

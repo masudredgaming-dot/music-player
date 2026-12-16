@@ -3,6 +3,7 @@ package com.masud.musicplayer
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
@@ -48,6 +49,32 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
     /** Optional callback after a row's Unfav icon was tapped. */
     var onUnfavToggled: ((Long, Boolean) -> Unit)? = null
 
+    /**
+     * Row tap and long-press callbacks. The row view itself handles the touch through a real
+     * OnClickListener, so a tap works even when the row holds a clickable child icon
+     * (the Unfav button) and works on the very first tap.
+     */
+    var onRowClick: ((Row) -> Unit)? = null
+    var onRowLongClick: ((Row, View) -> Boolean)? = null
+
+    // Clay card background and palette are cached per design, so scrolling does not build
+    // new gradient drawables for every row bind.
+    private var cachedDesignKey: Int = 0
+    private var cachedPanel: Drawable? = null
+    private var cachedPalette: ThemeManager.Palette? = null
+
+    private fun paletteNow(): ThemeManager.Palette {
+        val p = ThemeManager.palette(appContext)
+        val key = 31 * (31 * (31 * (31 * p.accent + if (p.dark) 1 else 0) + p.radiusDp.toInt()) +
+            p.elevation.toInt()) + p.cardTop * 31 + p.cardBottom
+        if (key != cachedDesignKey || cachedPanel == null || cachedPalette == null) {
+            cachedDesignKey = key
+            cachedPanel = ThemeManager.clayPanelDrawable(appContext)
+            cachedPalette = p
+        }
+        return cachedPalette ?: p
+    }
+
     override fun getCount(): Int = rows.size
 
     override fun getItem(position: Int): Row = rows[position]
@@ -57,7 +84,7 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
         val recycled = convertView != null
         val v = convertView ?: inflater.inflate(R.layout.item_row, parent, false)
-        val row = rows[position]
+        val row = rows.getOrNull(position) ?: Row(key = "", title = "")
         val isHeader = row.key.startsWith("h:")
 
         val title = v.findViewById<TextView>(R.id.row_title)
@@ -65,11 +92,8 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
         title.setTypeface(null, if (isHeader) Typeface.BOLD else Typeface.NORMAL)
         // Section headers are accent text on a transparent strip, not a clay card.
         title.isSelected = isHeader
-        if (isHeader) {
-            title.textSize = 17f
-            v.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            v.elevation = 0f
-        }
+        title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (isHeader) 17f else 15f)
+        title.setTag(R.id.tag_text_base, title.textSize)
 
         val subtitle = v.findViewById<TextView>(R.id.row_subtitle)
         subtitle.text = row.subtitle
@@ -81,26 +105,46 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
         art.visibility = if (isHeader) View.GONE else View.VISIBLE
         if (isHeader) Artwork.clear(art) else Artwork.load(appContext, row.art, art)
 
+        val palette = paletteNow()
         val songId = row.songId
         val isSelected = songId != null && selected.contains(songId)
         v.isSelected = isSelected
-        if (!isHeader) {
-            val p0 = ThemeManager.palette(appContext)
-            v.background = ThemeManager.clayPanelDrawable(appContext)
+        if (isHeader) {
+            v.background = null
+            v.elevation = 0f
+            ClayMotion.release(v)
+        } else {
+            v.background = cachedPanel
             v.alpha = if (isSelected) 1f else 0.97f
-            v.elevation = p0.elevation * (if (isSelected) 0.55f else 0.28f) * appContext.resources.displayMetrics.density
+            v.elevation = palette.elevation * (if (isSelected) 0.55f else 0.28f) * appContext.resources.displayMetrics.density
+        }
+        // Tap and long-press are bound on the row view itself, never on the ListView item
+        // listener, so the row opens every time even with the Unfav icon inside it.
+        v.isClickable = true
+        v.isFocusable = false
+        v.setOnClickListener {
+            if (!isHeader) onRowClick?.invoke(row)
+        }
+        val longPress = onRowLongClick
+        if (longPress != null) {
+            v.isLongClickable = true
+            v.setOnLongClickListener { longPress(row, v) }
+        } else {
+            v.isLongClickable = false
+            v.setOnLongClickListener(null)
         }
         // Recycled rows follow the user's text size and accent rules.
-        ThemeManager.styleText(v)
+        ThemeManager.styleText(v, palette)
 
         // Unfav (block from autoplay) toggle on every song row.
         val unfavBtn = v.findViewById<ImageButton>(R.id.row_unfav)
-        val palette = ThemeManager.palette(appContext)
         if (isHeader || songId == null) {
             unfavBtn.visibility = View.GONE
             unfavBtn.setOnClickListener(null)
         } else {
             unfavBtn.visibility = View.VISIBLE
+            unfavBtn.isFocusable = false
+            unfavBtn.isFocusableInTouchMode = false
             val blocked = try {
                 UserData.isUnfav(appContext, songId)
             } catch (_: Throwable) {
@@ -130,8 +174,8 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
             ClayMotion.rowIn(v, position)
         } else {
             v.animate().cancel()
-            v.alpha = 0.94f
             v.translationY = 0f
+            if (!isHeader) v.alpha = if (isSelected) 1f else 0.97f
         }
         return v
     }

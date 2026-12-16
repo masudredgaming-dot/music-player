@@ -206,12 +206,19 @@ object DownloadEngine {
         val extras: JSONObject
     )
 
+    /**
+     * InnerTube clients tried in order, one after another, until one returns a direct audio
+     * URL. ANDROID_VR is the most reliable without a sign-in or a web player, then the
+     * ANDROID app, the IOS app and finally the plain WEB page as a last try.
+     * Versions are checked and kept current: an old version is refused with HTTP 400.
+     */
     private fun ytClients(): List<YtClient> {
-        val vr1 = YtClient(
-            28, "ANDROID_VR", "1.60.19", UA_VR,
+        fun vr(version: String) = YtClient(
+            28, "ANDROID_VR", version,
+            VR_APP + version + VR_SYS,
             JSONObject()
                 .put("clientName", "ANDROID_VR")
-                .put("clientVersion", "1.60.19")
+                .put("clientVersion", version)
                 .put("deviceMake", "Oculus")
                 .put("deviceModel", "Quest 3")
                 .put("androidSdkVersion", 32)
@@ -221,29 +228,56 @@ object DownloadEngine {
                 .put("gl", "US")
                 .put("utcOffsetMinutes", 0)
         )
-        val vr2 = YtClient(
-            28, "ANDROID_VR", "1.61.48",
-            VR_APP + "1.61.48" + VR_SYS,
+        fun android(version: String) = YtClient(
+            3, "ANDROID", version,
+            "com.google.android.youtube/$version (Linux; U; Android 14) gzip",
             JSONObject()
-                .put("clientName", "ANDROID_VR")
-                .put("clientVersion", "1.61.48")
-                .put("deviceMake", "Oculus")
-                .put("deviceModel", "Quest 3")
-                .put("androidSdkVersion", 32)
+                .put("clientName", "ANDROID")
+                .put("clientVersion", version)
+                .put("androidSdkVersion", 34)
                 .put("osName", "Android")
-                .put("osVersion", "12")
+                .put("osVersion", "14")
+                .put("deviceMake", "Google")
+                .put("deviceModel", "Pixel 8")
                 .put("hl", "en")
                 .put("gl", "US")
-                .put("utcOffsetMinutes", 0)
         )
-        return listOf(vr1, vr2)
+        fun ios(version: String, osVersion: String) = YtClient(
+            5, "IOS", version,
+            "com.google.ios.youtube/$version (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X; )",
+            JSONObject()
+                .put("clientName", "IOS")
+                .put("clientVersion", version)
+                .put("deviceMake", "Apple")
+                .put("deviceModel", "iPhone16,2")
+                .put("osName", "iPhone")
+                .put("osVersion", osVersion)
+                .put("hl", "en")
+                .put("gl", "US")
+        )
+        val web = YtClient(
+            1, "WEB", "2.20260115.01.00", UA_DESKTOP,
+            JSONObject()
+                .put("clientName", "WEB")
+                .put("clientVersion", "2.20260115.01.00")
+                .put("hl", "en")
+                .put("gl", "US")
+        )
+        return listOf(
+            vr("1.60.19"),
+            vr("1.65.10"),
+            android("20.10.35"),
+            ios("20.49.6", "18.0"),
+            ios("20.10.4", "18.3.2.22D82"),
+            web
+        )
     }
 
     private fun resolveYouTube(link: LinkInfo, quality: AudioQuality, onStage: (String) -> Unit): ResolvedAudio {
-        val videoId = link.videoId ?: throw ResolveException("This YouTube link has no video id.")
-        onStage("Asking YouTube for audio streams...")
+        val videoId = link.videoId ?: throw ResolveException("This YouTube link has no video id. Use a video link.")
+        val clients = ytClients()
         var lastReason = ""
-        for (client in ytClients()) {
+        for ((index, client) in clients.withIndex()) {
             val body = JSONObject()
                 .put("context", JSONObject().put("client", client.extras))
                 .put("videoId", videoId)
@@ -259,75 +293,109 @@ object DownloadEngine {
                 "Referer" to "https://www.youtube.com/",
                 "Accept-Language" to "en-US,en;q=0.9"
             )
-            val res = try {
-                request(
-                    "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-                    method = "POST", headers = headers, body = body, timeoutMs = 25_000, maxBytes = 6_000_000
+            // Two tries per client: a short network drop or a busy server gets one retry
+            // before the app moves on to the next client.
+            var attempt = 0
+            while (attempt < 2) {
+                attempt++
+                onStage(
+                    if (attempt == 1) "Asking YouTube (${client.name})…"
+                    else "Trying YouTube again (${client.name})…"
                 )
-            } catch (e: ResolveException) {
-                lastReason = e.message ?: "network error"
-                continue
-            }
-            if (res.code != 200) {
-                lastReason = "YouTube returned HTTP ${res.code}"
-                continue
-            }
-            val json = try {
-                JSONObject(res.text())
-            } catch (_: Exception) {
-                lastReason = "YouTube returned an unreadable answer"
-                continue
-            }
-            val status = json.optJSONObject("playabilityStatus")
-            val st = status?.optString("status").orEmpty()
-            if (st.isNotEmpty() && st != "OK") {
-                val reason = status?.optString("reason").orEmpty()
-                lastReason = when (st) {
-                    "LOGIN_REQUIRED" -> "YouTube wants a sign-in for this video (${reason.ifBlank { "age or region restricted" }})"
-                    "UNPLAYABLE" -> "This YouTube video is not playable (${reason.ifBlank { "private or removed" }})"
-                    "ERROR" -> "YouTube says: ${reason.ifBlank { "this video is not available" }}"
-                    else -> "YouTube status $st ${reason}".trim()
+                val res = try {
+                    request(
+                        "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                        method = "POST", headers = headers, body = body, timeoutMs = 15_000, maxBytes = 6_000_000
+                    )
+                } catch (e: ResolveException) {
+                    lastReason = e.message ?: "network error"
+                    if (attempt < 2) {
+                        try { Thread.sleep(450L) } catch (_: InterruptedException) {}
+                        continue
+                    }
+                    break
                 }
-                continue
-            }
-            val streaming = json.optJSONObject("streamingData")
-            val formats = collectYtFormats(streaming)
-            val picked = FormatPicker.pick(formats, quality)
-            if (picked == null) {
-                lastReason = if (formats.any { it.url.isBlank() }) {
-                    "YouTube protects this stream with a signature this app cannot decode right now"
-                } else {
-                    "YouTube returned no audio stream for this video"
+                if (res.code != 200) {
+                    lastReason = if (res.code == 400 || res.code == 403) {
+                        "YouTube refused this connection (HTTP ${res.code})"
+                    } else {
+                        "YouTube returned HTTP ${res.code}"
+                    }
+                    if (attempt < 2 && (res.code == 429 || res.code >= 500)) {
+                        try { Thread.sleep(450L) } catch (_: InterruptedException) {}
+                        continue
+                    }
+                    break
                 }
-                continue
+                val json = try {
+                    JSONObject(res.text())
+                } catch (_: Exception) {
+                    lastReason = "YouTube returned an unreadable answer"
+                    if (attempt < 2) {
+                        try { Thread.sleep(350L) } catch (_: InterruptedException) {}
+                        continue
+                    }
+                    break
+                }
+                val status = json.optJSONObject("playabilityStatus")
+                val st = status?.optString("status").orEmpty()
+                if (st.isNotEmpty() && st != "OK") {
+                    val reason = status?.optString("reason").orEmpty()
+                    lastReason = when (st) {
+                        "LOGIN_REQUIRED" -> "YouTube wants a sign-in for this video (${reason.ifBlank { "age or region restricted" }})"
+                        "UNPLAYABLE" -> "This video is not playable on YouTube (${reason.ifBlank { "private or removed" }})"
+                        "ERROR" -> "YouTube says: ${reason.ifBlank { "this video is not available" }}"
+                        else -> "YouTube status $st ${reason}".trim()
+                    }
+                    // A playability answer will not change on a retry: go to the next client.
+                    break
+                }
+                val streaming = json.optJSONObject("streamingData")
+                val formats = collectYtFormats(streaming)
+                val picked = FormatPicker.pick(formats, quality)
+                if (picked == null) {
+                    lastReason = if (formats.any { it.url.isBlank() }) {
+                        "YouTube only offered a protected stream to ${client.name}"
+                    } else {
+                        "YouTube returned no audio stream to ${client.name}"
+                    }
+                    break
+                }
+                val details = json.optJSONObject("videoDetails")
+                val rawTitle = details?.optString("title").orEmpty().ifBlank { "YouTube audio" }
+                val author = details?.optString("author").orEmpty()
+                val (title, artist) = FormatPicker.cleanTitle(rawTitle, author)
+                val mime = picked.mime.substringBefore(';').trim().lowercase()
+                val ext = FormatPicker.extForMime(mime)
+                val size = picked.sizeBytes.takeIf { it > 0 }
+                    ?: (details?.optString("lengthSeconds")?.toLongOrNull()?.let { (it * picked.bitrate / 8) } ?: -1L)
+                return ResolvedAudio(
+                    url = picked.url,
+                    mime = mime,
+                    ext = ext,
+                    title = title,
+                    artist = artist,
+                    site = Site.YOUTUBE,
+                    headers = mapOf(
+                        "User-Agent" to client.userAgent,
+                        "Referer" to "https://www.youtube.com/",
+                        "Origin" to "https://www.youtube.com",
+                        "Accept" to "*/*"
+                    ),
+                    sizeBytes = size,
+                    bitrate = picked.bitrate,
+                    note = "itag ${picked.itag} • ${picked.bitrate / 1000} kbps"
+                )
             }
-            val details = json.optJSONObject("videoDetails")
-            val rawTitle = details?.optString("title").orEmpty().ifBlank { "YouTube audio" }
-            val author = details?.optString("author").orEmpty()
-            val (title, artist) = FormatPicker.cleanTitle(rawTitle, author)
-            val mime = picked.mime.substringBefore(';').trim().lowercase()
-            val ext = FormatPicker.extForMime(mime)
-            val size = picked.sizeBytes.takeIf { it > 0 }
-                ?: (details?.optString("lengthSeconds")?.toLongOrNull()?.let { (it * picked.bitrate / 8) } ?: -1L)
-            return ResolvedAudio(
-                url = picked.url,
-                mime = mime,
-                ext = ext,
-                title = title,
-                artist = artist,
-                site = Site.YOUTUBE,
-                headers = mapOf(
-                    "User-Agent" to client.userAgent,
-                    "Referer" to "https://www.youtube.com/",
-                    "Origin" to "https://www.youtube.com",
-                    "Accept" to "*/*"
-                ),
-                sizeBytes = size,
-                bitrate = picked.bitrate,
-                note = "itag ${picked.itag} • ${picked.bitrate / 1000} kbps"
-            )
+            if (index < clients.lastIndex) {
+                onStage("Trying the next YouTube client…")
+            }
         }
-        throw ResolveException(lastReason.ifBlank { "YouTube did not return a playable audio stream. YouTube may have changed its protection." })
+        val why = if (lastReason.isBlank()) "" else " Reason: $lastReason."
+        throw ResolveException(
+            "YouTube did not give an audio link.$why Check your internet and tap Retry. " +
+                "If it still fails, tap 'Open in another app' to use a different downloader."
+        )
     }
 
     private fun collectYtFormats(streaming: JSONObject?): List<MediaFormat> {

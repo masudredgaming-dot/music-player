@@ -27,6 +27,10 @@ class MainActivity : Activity() {
     private var currentTab = -1
     private lateinit var aurora: AuroraView
     private val stateListener: () -> Unit = { renderMini() }
+    private var updateInfo: UpdateInfo? = null
+    private var updateBusy = false
+    private var updateDismissed = false
+    private var updateShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
@@ -39,7 +43,10 @@ class MainActivity : Activity() {
         TABS.forEach { id -> findViewById<View>(id).setOnClickListener { selectTab(id) } }
         findViewById<View>(R.id.mini).setOnClickListener {
             startActivity(Intent(this, NowPlayingActivity::class.java))
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.clay_enter, R.anim.clay_exit)
         }
+        setupUpdateBanner()
         findViewById<ImageButton>(R.id.mini_play_pause).setOnClickListener { Player.toggle() }
         // Live sound bar above the mini player: opens the bottom sound sheet.
         findViewById<View>(R.id.audio_bar).setOnClickListener {
@@ -150,26 +157,100 @@ class MainActivity : Activity() {
 
     private fun highlight(activeId: Int) {
         val palette = ThemeManager.palette(this)
+        val density = resources.displayMetrics.density
         TABS.forEach { id ->
             val item = findViewById<View>(id)
             val active = id == activeId
-            item.alpha = if (active) 1f else 0.74f
+            item.alpha = if (active) 1f else 0.70f
             item.isSelected = active
+            // Active tab gets a glowing neon pink rounded pill behind icon and label.
+            if (active) {
+                item.background = ThemeManager.navPillDrawable(this)
+                item.elevation = 6f * density
+                val m = item.layoutParams as? ViewGroup.MarginLayoutParams
+                if (m != null && m.topMargin == 0) {
+                    m.topMargin = (7f * density).toInt()
+                    m.bottomMargin = (7f * density).toInt()
+                    item.requestLayout()
+                }
+            } else {
+                item.background = null
+                item.elevation = 0f
+            }
             val icon = (item as? ViewGroup)?.getChildAt(0) as? ImageView
             val label = (item as? ViewGroup)?.getChildAt(1) as? TextView
-            val target = if (active) palette.accent else palette.textSecondary
+            val target = if (active) android.graphics.Color.WHITE else palette.textSecondary
             if (icon != null) icon.imageTintList = ColorStateList.valueOf(target)
-            if (label != null) {
-                // Smooth tab colour morph from the current colour to the new one.
-                val from = label.currentTextColor
-                if (from != target) {
-                    ClayMotion.animateColor(from, target, 220L) { c -> label.setTextColor(c) }
-                } else {
-                    label.setTextColor(target)
-                }
-            }
+            if (label != null) label.setTextColor(target)
             if (active) ClayMotion.pulse(item)
         }
+    }
+
+    // ---- in-app update banner ----
+
+    private fun setupUpdateBanner() {
+        val btn = findViewById<TextView>(R.id.update_banner_btn)
+        btn.background = ThemeManager.clayButtonDrawable(this, primary = true)
+        btn.setOnClickListener { startUpdateDownload() }
+        findViewById<View>(R.id.update_banner_close).setOnClickListener {
+            updateDismissed = true
+            ClayMotion.hide(findViewById(R.id.update_banner))
+        }
+        UpdateChecker.check(this) { info, reachable ->
+            if (!reachable || info == null || updateDismissed || isFinishing) return@check
+            updateInfo = info
+            val size = info.sizeText()
+            findViewById<TextView>(R.id.update_banner_title).text = "New version available"
+            findViewById<TextView>(R.id.update_banner_sub).text =
+                "v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "")
+            btn.text = "Download"
+            val banner = findViewById<View>(R.id.update_banner)
+            if (banner.visibility != View.VISIBLE) {
+                ClayMotion.show(banner)
+                updateShown = true
+            }
+        }
+    }
+
+    private fun startUpdateDownload() {
+        val info = updateInfo ?: return
+        if (updateBusy) return
+        val btn = findViewById<TextView>(R.id.update_banner_btn)
+        val cached = java.io.File(java.io.File(cacheDir, "updates"), "update.apk")
+        if (cached.exists() && cached.length() > 0L) {
+            val opened = UpdateChecker.install(this, cached)
+            if (!opened) ClaySnack.show(this, "Allow installs from Music Player, then tap Install again.")
+            return
+        }
+        updateBusy = true
+        btn.isEnabled = false
+        btn.text = "0%"
+        UpdateChecker.download(this, info, object : UpdateChecker.DownloadCallback {
+            override fun onProgress(percent: Int, done: Long, total: Long) {
+                if (isFinishing) return
+                btn.text = if (percent >= 0) "$percent%" else "…"
+            }
+
+            override fun onDone(file: java.io.File) {
+                updateBusy = false
+                btn.isEnabled = true
+                btn.text = "Install"
+                if (isFinishing) return
+                val opened = UpdateChecker.install(this@MainActivity, file)
+                if (!opened) {
+                    ClaySnack.show(this@MainActivity, "Allow installs from Music Player, then tap Install.")
+                }
+            }
+
+            override fun onError(message: String) {
+                updateBusy = false
+                btn.isEnabled = true
+                btn.text = "Download"
+                if (!isFinishing) {
+                    ClaySnack.show(this@MainActivity, "Update not downloaded. Check your internet and try again.")
+                }
+            }
+        })
     }
 
     private fun renderMini() {

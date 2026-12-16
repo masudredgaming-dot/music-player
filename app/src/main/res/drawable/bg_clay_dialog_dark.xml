@@ -2,15 +2,15 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:left="10dp" android:top="10dp" android:right="10dp" android:bottom="2dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="315" android:startColor="#CC000000" android:endColor="#66000000" />
+            <gradient android:angle="315" android:startColor="#99FF2D8A" android:endColor="#00FF2D8A" />
             <corners android:radius="30dp" />
         </shape>
     </item>
     <item android:left="8dp" android:top="4dp" android:right="8dp" android:bottom="10dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="315" android:startColor="#4A4678" android:centerColor="#34315C" android:endColor="#1F1E3A" />
+            <gradient android:angle="315" android:startColor="#FF22141F" android:centerColor="#FF160D16" android:endColor="#FF0C0710" />
             <corners android:radius="28dp" />
-            <stroke android:width="1.5dp" android:color="#7A70AE" />
+            <stroke android:width="1.5dp" android:color="#80FF4D8A" />
         </shape>
     </item>
 </layer-list>

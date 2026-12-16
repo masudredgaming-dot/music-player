@@ -28,19 +28,23 @@ class QueueActivity : Activity() {
         ThemeManager.apply(this)
         emptyView = findViewById(R.id.queue_empty)
         adapter = RowAdapter(this, rows)
-        val list = findViewById<ListView>(R.id.list)
-        list.adapter = adapter
-        list.setOnItemClickListener { _, _, position, _ ->
-            val row = rows.getOrNull(position) ?: return@setOnItemClickListener
-            val song = row.songId?.let { id -> Player.queueSnapshot().indexOfFirst { it.id == id } } ?: -1
-            if (song >= 0) Player.jumpTo(song)
+        adapter.onRowClick = click@{ row ->
+            val rowIndex = rows.indexOfFirst { it.key == row.key }
+            val song = row.songId ?: return@click
+            val queueIndex = Player.queueSnapshot().indexOfFirst { it.id == song }
+            if (queueIndex >= 0) {
+                Player.jumpTo(queueIndex)
+            } else if (rowIndex >= 0) {
+                reload()
+            }
         }
         // Long-press starts a drag; moving the finger reorders the queue live.
-        list.setOnItemLongClickListener { _, view, position, _ ->
-            if (rows.getOrNull(position)?.songId == null) return@setOnItemLongClickListener false
-            dragFrom = position
+        adapter.onRowLongClick = longClick@{ row, view ->
+            if (row.songId == null) return@longClick false
+            dragFrom = rows.indexOfFirst { it.key == row.key }
+            if (dragFrom < 0) return@longClick false
             try {
-                val data = ClipData.newPlainText("queue", position.toString())
+                val data = ClipData.newPlainText("queue", dragFrom.toString())
                 @Suppress("DEPRECATION")
                 view.startDragAndDrop(data, View.DragShadowBuilder(view), null, 0)
                 view.alpha = 0.35f
@@ -51,6 +55,8 @@ class QueueActivity : Activity() {
                 false
             }
         }
+        val list = findViewById<ListView>(R.id.list)
+        list.adapter = adapter
         list.setOnDragListener { _, event ->
             when (event.action) {
                 DragEvent.ACTION_DRAG_LOCATION -> {

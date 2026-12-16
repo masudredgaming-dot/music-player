@@ -204,21 +204,34 @@ class SoundSheetActivity : Activity() {
             curve = cv
             content.addView(cv, LinearLayout.LayoutParams(-1, dp(92)).apply { topMargin = dp(4) })
 
+            // Frequency labels under the curve (5 bands: 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz).
+            val freqRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz").forEach { f ->
+                val tv = label(f, 10f, false).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    isSingleLine = true
+                    alpha = 0.85f
+                }
+                freqRow.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            content.addView(freqRow, matchWrap())
+
             val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             chipsRow = chips
             content.addView(chips, matchWrap())
         }
 
         if (fxReady) {
-            addSwitchSlider(content, "Bass boost", AudioFx.bassSupported, AudioFx.bassOn, AudioFx.bassStrength,
+            addSwitchSlider(content, "Bass boost", AudioFx.bassSupported, { AudioFx.bassOn }, AudioFx.bassStrength,
                 { on -> AudioFx.setBassOn(on); refreshUi() },
                 { v -> AudioFx.setBassStrength(v) },
                 { t -> bassToggle = t })
-            addSwitchSlider(content, "Virtualizer", AudioFx.virtualizerSupported, AudioFx.virtualizerOn, AudioFx.virtualizerStrength,
+            addSwitchSlider(content, "Virtualizer", AudioFx.virtualizerSupported, { AudioFx.virtualizerOn }, AudioFx.virtualizerStrength,
                 { on -> AudioFx.setVirtualizerOn(on); refreshUi() },
                 { v -> AudioFx.setVirtualizerStrength(v) },
                 { t -> virtToggle = t })
-            addSwitchSlider(content, "Loudness", AudioFx.loudnessSupported, AudioFx.loudOn, AudioFx.loudGainMb,
+            addSwitchSlider(content, "Loudness", AudioFx.loudnessSupported, { AudioFx.loudOn }, AudioFx.loudGainMb,
                 { on -> AudioFx.setLoudOn(on); refreshUi() },
                 { v -> AudioFx.setLoudGainMb(v) },
                 { t -> loudToggle = t })
@@ -227,7 +240,7 @@ class SoundSheetActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(8), 0, 0)
             }
-            normRow.addView(label("Normaliser", 13f, true), LinearLayout.LayoutParams(0, -2, 1f))
+            normRow.addView(label("Normalizer", 13f, true), LinearLayout.LayoutParams(0, -2, 1f))
             val nt = toggle(AudioFx.normaliseOn) { safe { AudioFx.setNormaliseOn(!AudioFx.normaliseOn); refreshUi() } }
             normalToggle = nt
             normRow.addView(nt)
@@ -267,7 +280,7 @@ class SoundSheetActivity : Activity() {
         parent: LinearLayout,
         title: String,
         supported: Boolean,
-        on: Boolean,
+        isOn: () -> Boolean,
         start: Int,
         onToggle: (Boolean) -> Unit,
         onChange: (Int) -> Unit,
@@ -287,7 +300,8 @@ class SoundSheetActivity : Activity() {
             parent.addView(row, matchWrap())
             return
         }
-        val t = toggle(on) { safe { onToggle(!on) } }
+        // Read the live state on every tap so the switch turns off as well as on.
+        val t = toggle(isOn()) { safe { onToggle(!isOn()) } }
         setToggle(t)
         row.addView(t)
         parent.addView(row, matchWrap())
@@ -378,7 +392,9 @@ class SoundSheetActivity : Activity() {
                 text = name
                 textSize = 11f
                 gravity = Gravity.CENTER
-                setPadding(dp(11), dp(6), dp(11), dp(6))
+                maxLines = 1
+                isSingleLine = true
+                setPadding(dp(10), dp(6), dp(10), dp(6))
                 isSelected = selected
                 setTextColor(if (selected) Color.WHITE else p.textSecondary)
                 background = GradientDrawable().apply {
@@ -400,6 +416,9 @@ class SoundSheetActivity : Activity() {
     private fun styleToggle(view: TextView, on: Boolean) {
         val p = ThemeManager.palette(this)
         view.text = if (on) "ON" else "OFF"
+        view.maxLines = 1
+        view.isSingleLine = true
+        view.gravity = Gravity.CENTER
         view.isSelected = false
         view.setTextColor(if (on) Color.WHITE else p.textSecondary)
         view.background = GradientDrawable().apply {

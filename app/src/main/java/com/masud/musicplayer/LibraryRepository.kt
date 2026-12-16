@@ -285,13 +285,21 @@ object LibraryRepository {
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 if (out.containsKey(id)) continue
+                val rawTitle = FormatPicker.decodeTitle(c.getString(iTitle).orEmpty())
+                val rawArtist = FormatPicker.decodeTitle(c.getString(iArtist).orEmpty())
+                val rawAlbum = FormatPicker.decodeTitle(c.getString(iAlbum).orEmpty())
+                val cleanTitle = if (rawTitle.isBlank() || rawTitle.equals("download", true)) "Unknown title" else rawTitle
+                val cleanArtist = if (rawArtist.isBlank() || rawArtist == "<unknown>" ||
+                    rawArtist.equals("download", true) || rawArtist.equals("downloads", true)
+                ) "Unknown Artist" else rawArtist
+                val cleanAlbum = if (rawAlbum.isBlank() || rawAlbum == "<unknown>" ||
+                    rawAlbum.equals("download", true) || rawAlbum.equals("downloads", true)
+                ) "Music+" else rawAlbum
                 out[id] = Song(
                     id = id,
-                    title = c.getString(iTitle)?.takeIf { it.isNotBlank() } ?: "Unknown title",
-                    artist = c.getString(iArtist)?.takeIf { it.isNotBlank() && it != "<unknown>" }
-                        ?: "Unknown artist",
-                    album = c.getString(iAlbum)?.takeIf { it.isNotBlank() && it != "<unknown>" }
-                        ?: "Unknown album",
+                    title = cleanTitle,
+                    artist = cleanArtist,
+                    album = cleanAlbum,
                     albumId = c.getLong(iAlbumId),
                     durationMs = c.getLong(iDuration),
                     path = c.getString(iData),

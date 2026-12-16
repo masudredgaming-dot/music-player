@@ -5,6 +5,7 @@
     android:layout_marginTop="3dp"
     android:layout_marginBottom="3dp"
     android:background="@drawable/bg_card"
+    android:descendantFocusability="blocksDescendants"
     android:elevation="3dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
@@ -61,6 +62,8 @@
         android:layout_height="40dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="Unfav: block from autoplay"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
         android:scaleType="centerInside"
         android:src="@drawable/ic_unfav"
         android:tint="@color/text_secondary" />

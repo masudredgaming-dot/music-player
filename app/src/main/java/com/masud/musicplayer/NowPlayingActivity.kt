@@ -37,7 +37,8 @@ class NowPlayingActivity : Activity() {
     private lateinit var repeatBtn: ImageButton
     private lateinit var playBtn: ImageButton
     private lateinit var favBtn: ImageButton
-    private lateinit var unfavBtn: ImageButton
+    private lateinit var unfavBtn: TextView
+    private lateinit var eqBars: EqBarsView
 
     private val listener: () -> Unit = { render() }
 
@@ -77,6 +78,7 @@ class NowPlayingActivity : Activity() {
         playBtn = findViewById(R.id.btn_play_pause)
         favBtn = findViewById(R.id.btn_favorite)
         unfavBtn = findViewById(R.id.btn_unfav)
+        eqBars = findViewById(R.id.np_eq_bars)
 
         art.clipToOutline = true
         art.outlineProvider = object : ViewOutlineProvider() {
@@ -158,6 +160,8 @@ class NowPlayingActivity : Activity() {
     }
 
     private fun installDiscGestures() {
+        // Keep ClayMotion.install() from replacing this touch listener later in onCreate.
+        disc.setTag(R.id.tag_clay_motion, true)
         val slop = resources.displayMetrics.density * 56f
         val tapSlop = resources.displayMetrics.density * 18f
         var downX = 0f
@@ -222,6 +226,7 @@ class NowPlayingActivity : Activity() {
         ClayMotion.breathe(playBtn, false)
         ClayMotion.float(disc, false)
         seek.setGlowActive(false)
+        eqBars.setPlaying(false)
         aurora.setActive(false)
         super.onStop()
     }
@@ -273,9 +278,13 @@ class NowPlayingActivity : Activity() {
 
         val fav = song != null && UserData.isFavorite(this, song.id)
         tint(favBtn, fav, p)
+        favBtn.contentDescription = if (fav) "Favorite: on" else "Favorite: off"
+        // Clear word instead of a second heart: Block / Blocked.
         val blocked = song != null && UserData.isUnfav(this, song.id)
-        tint(unfavBtn, blocked, p)
-        unfavBtn.alpha = if (blocked) 1f else 0.75f
+        unfavBtn.text = if (blocked) "Blocked" else "Block"
+        unfavBtn.setTextColor(if (blocked) p.accent else p.textSecondary)
+        unfavBtn.alpha = if (blocked) 1f else 0.85f
+        eqBars.setPlaying(playing)
 
         val duration = Player.duration
         seek.max = duration

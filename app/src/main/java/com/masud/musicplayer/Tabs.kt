@@ -42,11 +42,8 @@ class HomeTab : Fragment() {
         val head = inflater.inflate(R.layout.home_header, list, false)
         list.addHeaderView(head, null, false)
         val ad = RowAdapter(inflater.context, rows)
+        ad.onRowClick = { row -> playRow(row) }
         list.adapter = ad
-        list.setOnItemClickListener { parent, _, position, _ ->
-            val row = parent.getItemAtPosition(position) as? Row
-            playRow(row)
-        }
 
         head.findViewById<View>(R.id.hero_play).setOnClickListener { togglePlayFromHero() }
         head.findViewById<View>(R.id.hero_card).setOnClickListener {
@@ -229,22 +226,22 @@ class LibraryTab : Fragment() {
         adapter = ad
         rootView = root
 
-        lv.setOnItemClickListener { parent, _, position, _ ->
-            val row = parent.getItemAtPosition(position) as? Row ?: return@setOnItemClickListener
+        ad.onRowClick = { row ->
             if (tabIndex == 0) {
                 if (selected.isNotEmpty()) {
                     row.songId?.let { toggleSelect(it) }
                 } else {
                     val song = visible.firstOrNull { it.id == row.songId }
-                    if (song != null) Player.playManual(ctx, song, visible)
+                    if (song != null) {
+                        Player.init(ctx)
+                        Player.playManual(ctx, song, visible)
+                    }
                 }
             } else {
                 SongListActivity.start(ctx, row.title, row.songIds, null)
             }
         }
-        lv.setOnItemLongClickListener { parent, _, position, _ ->
-            val row = parent.getItemAtPosition(position) as? Row
-            if (row == null) return@setOnItemLongClickListener true
+        ad.onRowLongClick = { row, _ ->
             if (tabIndex == 0) {
                 row.songId?.let { toggleSelect(it) }
             } else if (tabIndex == 3 && row.subtitle.startsWith("/")) {
@@ -572,21 +569,21 @@ class PlaylistTab : Fragment() {
         val ctx = inflater.context
         val lv = root.findViewById<ListView>(R.id.list)
         val ad = RowAdapter(ctx, rows)
-        lv.adapter = ad
-        lv.setOnItemClickListener { parent, _, position, _ ->
-            val row = parent.getItemAtPosition(position) as? Row ?: return@setOnItemClickListener
+        ad.onRowClick = { row ->
             if (row.key == "smart:unfav") {
                 ctx.startActivity(Intent(ctx, UnfavActivity::class.java))
             } else {
                 SongListActivity.start(ctx, row.title, row.songIds, row.playlistId)
             }
         }
-        lv.setOnItemLongClickListener { parent, _, position, _ ->
-            val row = parent.getItemAtPosition(position) as? Row ?: return@setOnItemLongClickListener false
-            val pid = row.playlistId ?: return@setOnItemLongClickListener false
-            playlistMenu(row, pid)
-            true
+        ad.onRowLongClick = { row, _ ->
+            val pid = row.playlistId
+            if (pid != null) {
+                playlistMenu(row, pid)
+                true
+            } else false
         }
+        lv.adapter = ad
         root.findViewById<View>(R.id.btn_new_playlist).setOnClickListener {
             showNewPlaylistDialog(ctx) { refresh() }
         }
@@ -1022,6 +1019,58 @@ class SettingsTab : Fragment() {
         root.findViewById<View>(R.id.row_download).setOnClickListener {
             DownloadActivity.open(ctx)
         }
+        val updateState = root.findViewById<TextView>(R.id.row_update_state)
+        root.findViewById<View>(R.id.row_update).setOnClickListener {
+            val host = activity ?: return@setOnClickListener
+            updateState.text = "Checking GitHub for the latest version…"
+            UpdateChecker.check(ctx) { info, reachable ->
+                if (rootView == null || host.isFinishing) return@check
+                val current = UpdateChecker.installedVersion(ctx)
+                if (!reachable) {
+                    updateState.text = "Could not check for updates. Check your internet."
+                    ctx.toast("Offline. Check your internet and try again.")
+                } else if (info == null) {
+                    updateState.text = "You are on the latest version (v$current)"
+                    ctx.toast("You are on the latest version (v$current)")
+                } else {
+                    val size = info.sizeText()
+                    updateState.text = "New version ${info.versionName} is available"
+                    val dialog = AlertDialog.Builder(ctx)
+                        .setTitle("New version available")
+                        .setMessage("MUSIC PLAYER v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "") + "\n\nDownload and install the update?")
+                        .setPositiveButton("Download", null)
+                        .setNegativeButton("Later", null)
+                        .create()
+                    dialog.show()
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
+                        dialog.setMessage("Downloading update… 0%")
+                        UpdateChecker.download(ctx, info, object : UpdateChecker.DownloadCallback {
+                            override fun onProgress(percent: Int, done: Long, total: Long) {
+                                try {
+                                    dialog.setMessage("Downloading update… " + (if (percent >= 0) "$percent%" else "…"))
+                                } catch (_: Throwable) {
+                                }
+                            }
+
+                            override fun onDone(file: java.io.File) {
+                                try { dialog.dismiss() } catch (_: Throwable) {}
+                                val opened = UpdateChecker.install(host, file)
+                                if (!opened) ctx.toast("Allow installs from Music Player, then tap Download again.")
+                            }
+
+                            override fun onError(message: String) {
+                                try {
+                                    dialog.dismiss()
+                                } catch (_: Throwable) {
+                                }
+                                ctx.toast("Update not downloaded. Check your internet and try again.")
+                            }
+                        })
+                    }
+                }
+            }
+        }
         root.findViewById<View>(R.id.row_permissions).setOnClickListener {
             startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
@@ -1029,9 +1078,9 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.9.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.0.0"
             } catch (e: Exception) {
-                "1.9.0"
+                "2.0.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")

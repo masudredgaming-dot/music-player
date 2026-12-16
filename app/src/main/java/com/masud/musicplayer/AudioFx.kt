@@ -392,9 +392,22 @@ object AudioFx {
     @Volatile var eqOn: Boolean = false
         private set
 
+    /**
+     * Master sound switch. Off turns off every effect too, so the Equalizer switch and the
+     * effect rows always show the same state. On enables the equalizer.
+     */
     @Synchronized
     fun setEqOn(enabled: Boolean) {
         eqOn = enabled
+        if (!enabled) {
+            bassOn = false
+            virtualizerOn = false
+            loudOn = false
+            normaliseOn = false
+            try { bassBoost?.enabled = false } catch (_: Throwable) {}
+            try { virtualizer?.enabled = false } catch (_: Throwable) {}
+            try { loudness?.enabled = false } catch (_: Throwable) {}
+        }
         try {
             if (equalizerSupported && equalizer != null) equalizer?.enabled = enabled else if (enabled && equalizer != null) {
                 // Try to re-enable a previously failed effect once.
@@ -409,6 +422,16 @@ object AudioFx {
         notifyChanged()
     }
 
+    /** Any effect row turned ON also switches the master equalizer ON so states match. */
+    private fun wakeEqualToOn() {
+        if (eqOn || !equalizerSupported || equalizer == null) return
+        try {
+            equalizer?.enabled = true
+            eqOn = true
+        } catch (_: Throwable) {
+        }
+    }
+
     // ---- bass boost ----
 
     @Volatile var bassOn: Boolean = false
@@ -419,6 +442,7 @@ object AudioFx {
     @Synchronized
     fun setBassOn(enabled: Boolean) {
         bassOn = enabled
+        if (enabled) wakeEqualToOn()
         try {
             bassBoost?.setStrength(strengthBassMb())
             bassBoost?.enabled = enabled
@@ -454,6 +478,7 @@ object AudioFx {
     @Synchronized
     fun setVirtualizerOn(enabled: Boolean) {
         virtualizerOn = enabled
+        if (enabled) wakeEqualToOn()
         try {
             virtualizer?.setStrength(strengthVirtualMb())
             virtualizer?.enabled = enabled
@@ -489,6 +514,7 @@ object AudioFx {
     @Synchronized
     fun setLoudOn(enabled: Boolean) {
         loudOn = enabled
+        if (enabled) wakeEqualToOn()
         try {
             loudness?.setTargetGain(effectiveLoudGainMb())
             loudness?.enabled = enabled || (normaliseOn && replayGainDb != 0f)
@@ -517,6 +543,7 @@ object AudioFx {
     @Synchronized
     fun setNormaliseOn(enabled: Boolean) {
         normaliseOn = enabled
+        if (enabled) wakeEqualToOn()
         applyAll()
         save()
         notifyChanged()

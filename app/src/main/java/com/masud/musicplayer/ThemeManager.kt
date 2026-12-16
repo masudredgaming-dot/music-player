@@ -104,63 +104,65 @@ object ThemeManager {
             else -> 5.5f
         }
         return if (dark) {
-            val bgTop = shiftColor(rgb(12, 13, 28), shift)
-            val bgBottom = shiftColor(rgb(27, 22, 50), shift / 2)
-            val cardTop = shiftColor(rgb(60, 57, 98), shift / 2)
-            val cardBottom = shiftColor(rgb(29, 28, 54), shift / 3)
+            // v2.0 premium look: deep black, glass cards with a thin neon pink edge.
+            val bgTop = shiftColor(rgb(8, 6, 12), shift)
+            val bgBottom = shiftColor(rgb(22, 10, 18), shift / 2)
+            val cardTop = withAlpha(shiftColor(rgb(32, 18, 30), shift / 2), 0.92f)
+            val cardBottom = withAlpha(shiftColor(rgb(15, 9, 16), shift / 3), 0.88f)
             Palette(
                 dark = true,
                 bgTop = bgTop, bgBottom = bgBottom,
                 cardTop = cardTop, cardBottom = cardBottom,
-                cardStroke = blend(shiftColor(rgb(94, 86, 142), shift / 3), accent, 0.35f),
-                raisedTop = shiftColor(rgb(80, 74, 124), shift / 2),
-                raisedBottom = shiftColor(rgb(40, 37, 72), shift / 3),
-                textPrimary = rgb(250, 248, 255), textSecondary = rgb(207, 200, 234), textMuted = rgb(152, 146, 186),
+                cardStroke = withAlpha(blend(shiftColor(rgb(255, 77, 138), shift / 3), accent, 0.40f), 0.55f),
+                raisedTop = shiftColor(rgb(46, 24, 40), shift / 2),
+                raisedBottom = shiftColor(rgb(24, 14, 22), shift / 3),
+                textPrimary = rgb(255, 255, 255), textSecondary = rgb(232, 207, 221), textMuted = rgb(179, 150, 168),
                 accent = accent,
-                accentDeep = blend(accent, Color.BLACK, 0.50f),
-                accentSoft = blend(accent, bgTop, 0.64f),
-                iconSecondary = rgb(186, 178, 220),
+                accentDeep = blend(accent, Color.BLACK, 0.45f),
+                accentSoft = blend(accent, bgTop, 0.72f),
+                iconSecondary = rgb(214, 176, 200),
                 ripple = withAlpha(accent, 0.30f),
-                inputBg = shiftColor(rgb(30, 29, 56), shift / 2),
-                vinylTop = shiftColor(rgb(64, 60, 104), shift / 2),
-                vinylBottom = rgb(16, 16, 34),
-                vinylRing = blend(accent, rgb(40, 38, 72), 0.38f),
+                inputBg = withAlpha(shiftColor(rgb(30, 18, 28), shift / 2), 0.88f),
+                vinylTop = shiftColor(rgb(46, 28, 42), shift / 2),
+                vinylBottom = rgb(8, 6, 10),
+                vinylRing = withAlpha(accent, 0.80f),
                 lightBars = false,
                 radiusDp = design.radiusDp.toFloat(),
                 elevation = elevation,
                 textScale = textScale,
-                highlight = withAlpha(lighten(cardTop, 0.58f), 0.62f),
-                shadow = withAlpha(Color.BLACK, 0.70f),
-                glow = withAlpha(accent, 0.58f)
+                highlight = withAlpha(lighten(withAlpha(cardTop, 1f), 0.50f), 0.34f),
+                shadow = withAlpha(Color.BLACK, 0.72f),
+                glow = withAlpha(accent, 0.66f)
             )
         } else {
-            val bgTop = shiftColor(rgb(248, 245, 255), shift)
-            val bgBottom = shiftColor(rgb(225, 218, 250), shift / 2)
+            // Light mode: soft rose white with a deep pink accent.
+            val bgTop = shiftColor(rgb(255, 248, 252), shift)
+            val bgBottom = shiftColor(rgb(251, 228, 240), shift / 2)
             val cardTop = shiftColor(rgb(255, 255, 255), shift / 3)
-            val cardBottom = shiftColor(rgb(236, 230, 252), shift / 2)
+            val cardBottom = shiftColor(rgb(250, 232, 242), shift / 2)
             Palette(
                 dark = false,
                 bgTop = bgTop, bgBottom = bgBottom,
                 cardTop = cardTop, cardBottom = cardBottom,
-                cardStroke = blend(shiftColor(rgb(208, 200, 236), shift / 3), accent, 0.32f),
+                cardStroke = blend(shiftColor(rgb(244, 184, 210), shift / 3), accent, 0.35f),
                 raisedTop = shiftColor(rgb(255, 255, 255), shift / 3),
-                raisedBottom = shiftColor(rgb(229, 222, 249), shift / 2),
-                textPrimary = rgb(40, 33, 68), textSecondary = rgb(98, 89, 132), textMuted = rgb(138, 130, 166),
+                raisedBottom = shiftColor(rgb(248, 230, 240), shift / 2),
+                textPrimary = rgb(42, 15, 28), textSecondary = rgb(110, 74, 92), textMuted = rgb(154, 122, 138),
                 accent = accent,
-                accentDeep = blend(accent, Color.BLACK, 0.42f),
-                accentSoft = blend(accent, bgTop, 0.74f),
-                iconSecondary = rgb(116, 106, 150),
-                ripple = withAlpha(accent, 0.24f),
-                inputBg = shiftColor(rgb(242, 238, 253), shift / 2),
-                vinylTop = shiftColor(rgb(252, 249, 255), shift / 2),
-                vinylBottom = shiftColor(rgb(222, 214, 244), shift / 2),
-                vinylRing = blend(accent, rgb(226, 218, 246), 0.36f),
+                accentDeep = blend(accent, Color.BLACK, 0.40f),
+                accentSoft = blend(accent, bgTop, 0.78f),
+                iconSecondary = rgb(154, 122, 138),
+                ripple = withAlpha(accent, 0.22f),
+                inputBg = shiftColor(rgb(252, 240, 247), shift / 2),
+                vinylTop = shiftColor(rgb(255, 245, 250), shift / 2),
+                vinylBottom = shiftColor(rgb(236, 214, 226), shift / 2),
+                vinylRing = blend(accent, rgb(250, 230, 240), 0.35f),
                 lightBars = true,
                 radiusDp = design.radiusDp.toFloat(),
                 elevation = elevation,
                 textScale = textScale,
                 highlight = withAlpha(Color.WHITE, 0.90f),
-                shadow = withAlpha(blend(accent, Color.BLACK, 0.55f), 0.32f),
+                shadow = withAlpha(blend(accent, Color.BLACK, 0.55f), 0.28f),
                 glow = withAlpha(accent, 0.45f)
             )
         }
@@ -404,6 +406,20 @@ object ThemeManager {
     }
 
     private fun mixTo(a: Int, b: Int): Int = blend(a, b, 0.55f)
+
+    /** Glowing neon pink pill used behind the active bottom navigation tab. */
+    fun navPillDrawable(context: Context): Drawable {
+        val p = palette(context)
+        val d = context.resources.displayMetrics.density
+        val body = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(lighten(p.accent, 0.26f), p.accent, p.accentDeep)
+        ).apply {
+            cornerRadius = 20f * d
+            setStroke(dp(d, 1.2f), withAlpha(Color.WHITE, 0.45f))
+        }
+        return ripple(p, body)
+    }
 
     /** Round clay icon button. */
     fun clayIconDrawable(context: Context): Drawable {
@@ -653,7 +669,8 @@ object ThemeManager {
 
     fun blend(a: Int, b: Int, t: Float): Int {
         val f = t.coerceIn(0f, 1f)
-        return Color.rgb(
+        return Color.argb(
+            (Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f).toInt(),
             (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(),
             (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(),
             (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt()
@@ -677,6 +694,11 @@ object ThemeManager {
      */
     fun styleText(view: View) {
         val p = palette(view.context)
+        styleTextRecursive(view, p)
+    }
+
+    /** Same as [styleText] with a palette that is already known (list rows). */
+    fun styleText(view: View, p: Palette) {
         styleTextRecursive(view, p)
     }
 

@@ -54,6 +54,10 @@ object ClayMotion {
             root.setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        try {
+                            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        } catch (_: Throwable) {
+                        }
                         view.animate().cancel()
                         view.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
                             .setDuration(PRESS_MS).setInterpolator(softDecel).start()

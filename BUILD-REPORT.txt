@@ -646,3 +646,143 @@ NOT TESTED ON A DEVICE (no device or emulator in this environment)
   share sheet entry from another app, predictive back, and all earlier v1.8 audio /
   effects / widgets / Auto behaviour. Please install and test; crashes still write
   Download/appcrash.txt.
+
+================================================================================
+BUILD REPORT - VERSION 2.0.0 (versionCode 16)
+================================================================================
+
+WHAT CHANGED IN 2.0.0
+1. Tap to play fixed on every list.
+   Root cause: item_row.xml had a focusable row_unfav ImageButton, so ListView
+   OnItemClickListener never fired. Fix: root uses descendantFocusability=
+   blocksDescendants, the button is not focusable, and every list (Home, Library,
+   Albums/Artists/Folders, Search, Favourites, Playlist, Unfav, Queue) now plays
+   from a row click callback set inside RowAdapter (onRowClick / onRowLongClick).
+   Unfav songs still never auto-play; they play only from a manual tap.
+   Now Playing disc tap was blocked because ClayMotion overwrote its touch
+   listener; the disc is now tagged tag_clay_motion and keeps its own gesture
+   listener (tap = play/pause, swipe = next/previous).
+
+2. New premium black + neon pink design, no moving background colours.
+   ClayBackdropDrawable and AuroraView are static (no ticker, no animator):
+   deep black, soft pink ribbon / wave shapes and a soft pink top glow.
+   ThemeManager palette, colors.xml and all bg_*.xml drawables restyled: dark
+   glass cards with thin pink border, neon pink gradient pills and buttons.
+   DesignStore prefs bumped to design_studio_v20 so old saved lavender accent
+   does not override the new look. Home keeps "MUSIC PLAYER" + "Feel the music",
+   hero card, Quick Access cards and Recent Songs.
+   Bottom navigation: active tab gets navPillDrawable() pink glowing pill with
+   white icon/text; other tabs use textSecondary.
+   Light motion only: tap scale, fades, colour blend, screen transitions.
+   No premium / pro / subscription / purchase screens anywhere.
+
+3. Downloader rebuilt.
+   DownloadEngine.kt: 6 InnerTube clients tried in order - ANDROID_VR 1.60.19,
+   ANDROID_VR 1.65.10, ANDROID 20.10.35, IOS 20.49.6, IOS 20.10.4, WEB
+   2.20260115.01.00 - 2 attempts per client with a short pause, clear stage
+   messages and a simple final error. FormatPicker.pick prefers audio/mp4 (m4a)
+   so files save as clean .m4a in Music+ with a decoded "Title - Artist" name.
+   Downloads.pump marks unreadable links FAILED instead of hanging.
+   New LinkFallback.kt: "Open in another app" on every failed/cancelled card
+   opens the system chooser (view the link, or share it to a browser / other
+   downloader). DownloadActivity actions are now vertical rows.
+
+4. Encoded titles and album/artist cleaning.
+   LinkDetector FormatPicker.decodeTitle(): URL-decodes up to 3 passes (handles
+   double encoding), turns '+' into a space when the name was encoded, removes
+   leftover %XX codes and tidies spaces. Used in cleanTitle, fileName,
+   LibraryRepository.queryAudio (title, artist, album) and Downloads.saveToLibrary.
+   Downloads save album "Music+" (never "Downloads"); "download"/"downloads" or
+   '<unknown>' artist/album values are replaced. LibraryRepository keeps cached
+   songs; a rescan updates existing rows.
+
+5. No wrapped labels.
+   SoundSheet and AudioTune "Custom" and preset chips: maxLines=1, isSingleLine.
+   ON/OFF toggles: maxLines=1, single line, centered. SoundSheet now shows the
+   band frequency labels 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz under the curve.
+
+6. Sound state consistency and working toggles.
+   AudioFx.setEqOn(false) turns off Equalizer + Bass boost + Virtualizer +
+   Loudness + Normalizer; enabling any effect turns the master EQ on, so "EQ OFF"
+   with effects ON can no longer happen. SoundSheet addSwitchSlider and AudioTune
+   effectHeader used a captured `on` value, so switches could not turn off; both
+   now read the live AudioFx state on every tap. One spelling: "Normalizer".
+
+7. Clear favourite / block buttons.
+   Now Playing second heart button replaced by a text chip "Block" / "Blocked"
+   (both portrait and landscape layouts); favourite heart keeps its own tint and
+   content description.
+
+8. Toggle audit.
+   Checked every switch row: Equalizer master, Bass boost, Virtualizer, Loudness,
+   Normalizer, crossfade, gapless, dynamic accent, auto-rescan, instant filter;
+   each one reads live state and toggles both ways. Queue reorder, sleep timer
+   fade, recently played and mini player stay as before.
+
+9. NEW in-app update banner.
+   UpdateChecker.kt: framework-only HttpURLConnection + org.json check of
+   https://api.github.com/repos/masudredgaming-dot/music-player/releases/latest.
+   Compares release tag numbers with the installed version name. On app open,
+   MainActivity shows a banner only when a newer APK exists: "New version
+   available", version name, APK size (MB/KB) and a Download button. The button
+   downloads the APK to cache with live % progress and opens the Android
+   installer (or the "install unknown apps" page the first time). Offline or no
+   update: banner stays hidden and nothing crashes. Settings has a new "Check
+   for updates" card that runs the same check with a dialog and progress.
+   UpdateFileProvider.kt (framework ContentProvider, authority
+   com.masud.musicplayer.updates) shares the APK with the installer.
+   AndroidManifest.xml: added REQUEST_INSTALL_PACKAGES and the provider.
+   New drawable bg_update_banner.xml.
+
+10. Extra touches.
+   ClayMotion.install() gives light haptic feedback on ACTION_DOWN.
+   New EqBarsView.kt: light equalizer bars drawn with Canvas, shown in Now
+   Playing and animated only while music plays. Mini player opens Now Playing
+   with the light clay transition.
+
+FILES ADDED
+  java/com/masud/musicplayer/UpdateChecker.kt
+  java/com/masud/musicplayer/UpdateFileProvider.kt
+  java/com/masud/musicplayer/EqBarsView.kt
+  java/com/masud/musicplayer/LinkFallback.kt
+  res/drawable/bg_update_banner.xml
+
+FILES CHANGED
+  app/build.gradle.kts (versionCode 16, versionName 2.0.0, dependencies { } still empty)
+  AndroidManifest.xml, Adapters.kt, item_row.xml, Tabs.kt, fragment_settings.xml,
+  activity_main.xml, MainActivity.kt, NowPlayingActivity.kt, activity_now_playing.xml
+  (portrait + landscape), SongListActivity.kt, QueueActivity.kt, UnfavActivity.kt,
+  ClayBackdropDrawable.kt, AuroraView.kt, ThemeManager.kt, DesignStore.kt, colors.xml,
+  bg_card.xml, bg_hero.xml, bg_vinyl.xml, bg_accent_circle.xml, bg_clay_dialog*.xml,
+  bg_mini.xml, bg_row_selected.xml, widget_bg.xml, AudioFx.kt, SoundSheetActivity.kt,
+  AudioTuneActivity.kt, DownloadEngine.kt, LinkDetector.kt, Downloads.kt,
+  DownloadActivity.kt, LibraryRepository.kt, ClayMotion.kt, README.md, BUILD-REPORT.txt.
+  build.sh is unchanged from 1.7/1.9 and still builds in Termux.
+
+VERIFICATION DONE IN THIS BUILD
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0): BUILD SUCCESSFUL.
+- aapt2 dump badging: package com.masud.musicplayer, versionCode 16,
+  versionName 2.0.0, sdkVersion 24, targetSdkVersion 34.
+- APK: MUSIC-PLAYER-2.0.0-debug.apk, 1243888 bytes, md5
+  d127bb0b76b0e2439698bc271fdbb417.
+- Project ZIP: MUSIC-PLAYER-v2.0.0.zip (flat root, README + BUILD-REPORT included,
+  no build folder or local.properties).
+- No androidx or com.google.android in source or Gradle files; dependencies { }
+  block empty.
+- GitHub release download URL for an APK asset was fetched live: HTTP 302 ->
+  HTTP 200 with matching content length, so the update banner download path is
+  valid.
+- Latest release API returned tag v1.9.0 for the repo before this release; the
+  version compare (2.0.0 vs 1.9.0) hides the banner on the new build.
+
+NOT TESTED ON A DEVICE (no device or emulator in this environment)
+- APK install and launch, new black/pink visuals, nav pill, glass cards, tap to
+  play on each list, Now Playing disc gestures and EqBarsView, SoundSheet /
+  AudioTune toggles on a real phone.
+- End-to-end in-app downloads for YouTube, Facebook, TikTok, Instagram,
+  SoundCloud and X on a phone (InnerTube clients were tested live from the
+  build machine in the 1.9.0 cycle; site pages can change at any time).
+- Update banner with a real newer release (v2.0.1+), the Android installer
+  hand-off and the "install unknown apps" permission prompt.
+- Haptics, transitions and the fade-out sleep timer on real hardware.

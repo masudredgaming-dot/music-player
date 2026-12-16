@@ -116,7 +116,13 @@
                 android:textColor="@color/text_hint"
                 android:textSize="12sp" />
 
-            <com.masud.musicplayer.GlowSeekBar
+            <com.masud.musicplayer.EqBarsView
+            android:id="@+id/np_eq_bars"
+            android:layout_width="120dp"
+            android:layout_height="20dp"
+            android:layout_marginTop="8dp" />
+
+        <com.masud.musicplayer.GlowSeekBar
                 android:id="@+id/seek"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -221,15 +227,20 @@
                     android:src="@drawable/ic_heart"
                     android:tint="@color/text_secondary" />
 
-                <ImageButton
-                    android:id="@+id/btn_unfav"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Unfav: block from autoplay"
-                    android:src="@drawable/ic_unfav"
-                    android:tint="@color/text_secondary" />
+                <TextView
+                android:id="@+id/btn_unfav"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="Block"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btn_tune"

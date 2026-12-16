@@ -75,16 +75,14 @@ class SongListActivity : Activity() {
         }
 
         adapter = RowAdapter(this, rows)
-        val list = findViewById<ListView>(R.id.list)
-        list.adapter = adapter
-        list.setOnItemClickListener { _, _, position, _ ->
-            val songId = rows.getOrNull(position)?.songId ?: return@setOnItemClickListener
-            val song = songs.firstOrNull { it.id == songId } ?: return@setOnItemClickListener
+        adapter.onRowClick = click@{ row ->
+            val songId = row.songId ?: return@click
+            val song = songs.firstOrNull { it.id == songId } ?: return@click
             // Manual tap: an Unfav song plays once, then allowed songs follow.
             Player.playManual(this, song, songs)
         }
-        list.setOnItemLongClickListener { _, _, position, _ ->
-            val song = songs.getOrNull(position)
+        adapter.onRowLongClick = longClick@{ row, _ ->
+            val song = row.songId?.let { id -> songs.firstOrNull { it.id == id } }
             if (song != null) {
                 val extras = mutableListOf<Pair<String, () -> Unit>>()
                 if (editable) {
@@ -93,9 +91,11 @@ class SongListActivity : Activity() {
                     extras.add("Remove from playlist" to { removeSong(song.id) })
                 }
                 showSongMenu(this, song, extras)
-            }
-            true
+                true
+            } else false
         }
+        val list = findViewById<ListView>(R.id.list)
+        list.adapter = adapter
         ClayMotion.install(window.decorView)
     }
 

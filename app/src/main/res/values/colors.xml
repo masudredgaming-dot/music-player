@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Night clay defaults; runtime palette also applies the matching day palette. -->
-    <color name="bg_black">#121320</color>
-    <color name="surface">#1D1E31</color>
-    <color name="surface_alt">#2B2B43</color>
-    <color name="stroke">#4B4569</color>
-    <color name="accent_purple">#BEA6FF</color>
-    <color name="accent_pink">#E9A9D2</color>
-    <color name="accent_blue">#9CCEF2</color>
-    <color name="text_primary">#F7F4FF</color>
-    <color name="text_secondary">#C5BEDC</color>
-    <color name="text_hint">#948FAE</color>
-    <color name="clay_shadow">#080912</color>
-    <color name="clay_highlight">#5B537E</color>
+    <!-- v2.0 premium neon pink on deep black. Runtime palette overrides these. -->
+    <color name="bg_black">#08060C</color>
+    <color name="surface">#140C12</color>
+    <color name="surface_alt">#26131E</color>
+    <color name="stroke">#66FF4D8A</color>
+    <color name="accent_purple">#FF2D8A</color>
+    <color name="accent_pink">#FF7AB8</color>
+    <color name="accent_blue">#FF5CA8</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#E8CFDD</color>
+    <color name="text_hint">#B396A8</color>
+    <color name="clay_shadow">#050406</color>
+    <color name="clay_highlight">#FF6FAE</color>
 </resources>

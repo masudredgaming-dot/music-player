@@ -245,7 +245,7 @@ class AudioTuneActivity : Activity() {
         // Bass boost
         if (fxReady) {
             val bass = card()
-            bassToggle = effectHeader(bass, "Bass boost", AudioFx.bassSupported, AudioFx.bassOn) { on ->
+            bassToggle = effectHeader(bass, "Bass boost", AudioFx.bassSupported, { AudioFx.bassOn }) { on ->
                 AudioFx.setBassOn(on)
                 refreshUi()
             }
@@ -259,7 +259,7 @@ class AudioTuneActivity : Activity() {
             root.addView(bass, cardLp())
 
             val virt = card()
-            virtualizerToggle = effectHeader(virt, "Virtualizer (wider sound)", AudioFx.virtualizerSupported, AudioFx.virtualizerOn) { on ->
+            virtualizerToggle = effectHeader(virt, "Virtualizer (wider sound)", AudioFx.virtualizerSupported, { AudioFx.virtualizerOn }) { on ->
                 AudioFx.setVirtualizerOn(on)
                 refreshUi()
             }
@@ -273,7 +273,7 @@ class AudioTuneActivity : Activity() {
             root.addView(virt, cardLp())
 
             val loud = card()
-            loudnessToggle = effectHeader(loud, "Loudness (gain)", AudioFx.loudnessSupported, AudioFx.loudOn) { on ->
+            loudnessToggle = effectHeader(loud, "Loudness (gain)", AudioFx.loudnessSupported, { AudioFx.loudOn }) { on ->
                 AudioFx.setLoudOn(on)
                 refreshUi()
             }
@@ -290,7 +290,7 @@ class AudioTuneActivity : Activity() {
                 setPadding(0, dp(10), 0, 0)
             }
             normaliseRow.addView(
-                label("Volume normaliser (ReplayGain)", 13f, true),
+                label("Volume normalizer (ReplayGain)", 13f, true),
                 LinearLayout.LayoutParams(0, -2, 1f)
             )
             val nt = toggle(AudioFx.normaliseOn) {
@@ -375,7 +375,7 @@ class AudioTuneActivity : Activity() {
         parent: LinearLayout,
         title: String,
         supported: Boolean,
-        on: Boolean,
+        isOn: () -> Boolean,
         onToggle: (Boolean) -> Unit
     ): TextView? {
         val row = LinearLayout(this).apply {
@@ -388,7 +388,8 @@ class AudioTuneActivity : Activity() {
         )
         val toggleView: TextView?
         if (supported) {
-            toggleView = toggle(on) { safe { onToggle(!on) } }
+            // Read the live state on every tap so the switch turns off as well as on.
+            toggleView = toggle(isOn()) { safe { onToggle(!isOn()) } }
             row.addView(toggleView)
         } else {
             row.addView(label("Not supported", 12f, false).apply { alpha = 0.6f })
@@ -577,6 +578,8 @@ class AudioTuneActivity : Activity() {
                 text = name
                 textSize = 12f
                 gravity = Gravity.CENTER
+                maxLines = 1
+                isSingleLine = true
                 setPadding(dp(12), dp(7), dp(12), dp(7))
                 isSelected = selected
                 setTextColor(if (selected) Color.WHITE else p.textSecondary)
@@ -610,6 +613,9 @@ class AudioTuneActivity : Activity() {
     private fun styleToggle(view: TextView, on: Boolean) {
         val p = ThemeManager.palette(this)
         view.text = if (on) "ON" else "OFF"
+        view.maxLines = 1
+        view.isSingleLine = true
+        view.gravity = Gravity.CENTER
         view.isSelected = false
         view.setTextColor(if (on) Color.WHITE else p.textSecondary)
         view.background = GradientDrawable().apply {

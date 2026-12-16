@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 1.9.0 (versionCode 15)  
+**Version:** 2.0.0 (versionCode 16)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -25,7 +25,7 @@ Screenshots are not included in this repository.
 - Play all / shuffle by song, album, artist, folder or playlist.
 - Queue screen with long-press drag reorder and "Play next".
 - Fade in / fade out, crossfade (two players), gapless (`setNextMediaPlayer`), sleep timer
-  with fade out, ReplayGain normaliser for tagged files.
+  with fade out, ReplayGain normalizer for tagged files.
 - Per-song speed and pitch (0.5x to 2.0x) and balance.
 - Lyrics: `.lrc` sidecar or embedded USLT / FLAC LYRICS tags, with synced line highlight.
 - Tag editor: title, artist, album and cover (saved as an app override for every format and
@@ -38,13 +38,22 @@ Screenshots are not included in this repository.
 - Sound bottom sheet from the mini player bar (slide up, dim, back or tap outside to close)
   plus the full sound screen.
 
-### Download music from links (new in 1.9.0)
+### Download music from links (rebuilt in 2.0.0)
 - Paste a link or share one to the app from any app.
 - Recognises **YouTube** (`youtube.com`, `youtu.be`, `music.youtube.com`), **Facebook**
   (`facebook.com`, `m.facebook.com`, `fb.watch`), **Instagram**, **TikTok**, **SoundCloud**,
   **X / Twitter**, and direct audio/video links (`.mp3`, `.m4a`, `.webm`, `.opus`, `.mp4`,
   `.aac`, `.ogg`, `.wav`, `.flac`).
-- Resolves a real direct audio stream with plain HTTPS (no external app, no server).
+- Resolves a real direct audio stream with plain HTTPS (no external app, no Python, no server).
+- YouTube uses **6 InnerTube clients in order**: ANDROID_VR (two versions), ANDROID app,
+  IOS app (two versions) and WEB as the last try. Every client gets **2 attempts** with a
+  short pause, so a dropped connection or a busy server is retried before moving on.
+- Progress text shows the current step, for example "Asking YouTube (ANDROID_VR)…" and
+  "Trying the next YouTube client…".
+- M4A (audio/mp4) streams are picked first, so a saved file is a normal `.m4a` with a clean
+  `Title - Artist.m4a` name in **Music+**.
+- If a link still fails, the failed card shows **Open in another app**: it opens the system
+  chooser so you can hand the link to a browser or another downloader (view + share intent).
 - Quality choice: **Best**, **AAC ~128k**, **Small ~64k** where the site offers them.
 - Real download queue: progress bar and big %, downloaded MB / total MB, speed, ETA, Cancel,
   Retry with HTTP Range resume.
@@ -57,24 +66,48 @@ Screenshots are not included in this repository.
 - Clear one-line error messages for unsupported sites, private links, network errors and
   streams that are protected.
 
-### Design
-- Claymorphism theme engine with separate Light and Dark designs: accent colour (presets or
-  custom hue), background depth, clay roundness, clay depth and text size.
-- **Design Studio** with live preview; every change applies at once.
-- Live layered page background on every screen: multi-colour gradient, drifting colour
-  blobs, dot texture and a soft vignette that follow the accent and depth sliders.
-- Real clay cards (dark lower shadow, light top rim, gradient body, inner gloss), primary
-  and secondary gradient pill buttons with pressed states, round clay icon buttons, hero
-  play button with halo, ring and gloss, clay chips, seek bars, switches and dialogs.
-- Subtle 3D parallax tilt on cards while touched.
-- Light animations only: scale, alpha, translation, rotation, colour and gradient; cached
-  paints and shaders; tickers stop when a screen is hidden.
+### Design (v2.0: premium black + neon pink)
+- Deep black page with static soft pink ribbon waves and a soft pink top glow. **No moving
+  or spinning background colours.**
+- Dark glass cards: rounded, translucent dark fill, thin neon pink border and a soft inner
+  highlight. Primary buttons and the active nav tab use a neon pink gradient pill.
+- Bottom navigation (Home, Library, Playlist, Settings) with a glowing pink rounded pill on
+  the active tab.
+- Home: "MUSIC PLAYER" title + "Feel the music" subtitle, hero card with artwork and play
+  button, Quick Access cards (Favorites, All Songs, Recently Played, Playlists), Recently
+  Played / Recently Added lists, mini player above the bottom navigation.
+- Now Playing: big circular vinyl disc with a neon pink ring and the cover in the centre,
+  title / artist / album, progress bar with time, glowing pink play button, circular
+  controls (shuffle, previous, play, next, repeat), second row (favorite, Block, sound,
+  queue, add to playlist), live equalizer bars and light spin/float while playing.
+- Sound screen: "Sound" title, Equalizer ON/OFF master switch, equalizer curve with band
+  frequency labels (60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz), preset chips (Flat, Bass, Vocal,
+  Rock, Night, Custom) that never wrap, Bass boost, Virtualizer, Loudness and Normalizer
+  rows, playback speed, pitch and balance.
+- Settings: glass list cards with rescan, download, check for updates, permissions, about,
+  sleep timer, Design Studio, sound, appearance, Unfav, hidden folders, duplicates,
+  dynamic accent, crossfade, gapless, backup and restore.
+- Light animations only: tap scale, fades, screen transitions, equalizer bars and the
+  vinyl spin; bring-up shaded cards, cached paints and shaders, tickers stop when hidden.
+- Light haptic feedback on tap.
 - Live opening animation drawn at runtime with Canvas (vinyl, clay mark, bars, particles,
   glow), tap to skip, short when music is already playing.
-- Now Playing: spinning vinyl with shadow, idle float when paused, breathing play button,
-  gestures (tap = play/pause, swipe left = next, swipe right = previous), landscape layout.
-- Optional accent colour from the current album cover, with a smooth colour transition.
+- Optional accent colour from the current album cover.
 - In-app clay snackbar messages instead of plain system toasts.
+- No premium, pro, trial, subscription or purchase screens: every feature is free and open.
+
+### In-app update banner (new in 2.0.0)
+- On app open the app asks the public GitHub Releases API for the latest release of
+  `masudredgaming-dot/music-player` (plain `HttpURLConnection` + `org.json`).
+- If a newer version exists, a banner shows **"New version available"**, the version name,
+  the APK size in MB and a **Download** button. The button downloads the APK with real
+  progress (%) and opens the Android installer.
+- The banner stays hidden when there is no update. Offline or a failed check stays silent
+  and never crashes.
+- **Settings → Check for updates** runs the same check on demand and shows a dialog with
+  download progress and the installer.
+- Uses the `REQUEST_INSTALL_PACKAGES` permission and a small framework `ContentProvider`
+  (`UpdateFileProvider`) to hand the APK to the installer (no AndroidX FileProvider).
 
 ### Widgets and system
 - Small (4x1) and large (4x2) home screen widgets with real controls.
@@ -119,7 +152,7 @@ README.md
 .gitignore
 BUILD-REPORT.txt              Build report for every version
 app/
-  build.gradle.kts            versionCode 15, versionName 1.9.0, empty dependencies
+  build.gradle.kts            versionCode 16, versionName 2.0.0, empty dependencies
   src/main/
     AndroidManifest.xml
     java/com/masud/musicplayer/
@@ -134,6 +167,10 @@ app/
       Downloads.kt            Download queue, resume, MediaStore save
       DownloadService.kt      Foreground dataSync service with progress notification
       DownloadActivity.kt     Download screen and history
+      UpdateChecker.kt        GitHub release check, APK download and installer hand-off
+      UpdateFileProvider.kt   Framework provider that shares the update APK
+      EqBarsView.kt           Light live equalizer bars
+      LinkFallback.kt         Open / share a failed link in another app
       ThemeManager.kt         Clay theme engine
       ClayBackdropDrawable.kt Live layered page background
       AuroraView.kt           Accent aurora
@@ -155,6 +192,7 @@ app/
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keep music playing with the screen off. |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Keep a download running while the app is in the background. |
 | `WAKE_LOCK` | Keep playback alive with the screen locked. |
+| `REQUEST_INSTALL_PACKAGES` | Install a downloaded update APK after you tap Download in the update banner. |
 
 The app has no analytics, no ads, no accounts and no server of its own. Download links are
 sent only to the site you paste.
@@ -165,10 +203,11 @@ sent only to the site you paste.
   their pages and protection from time to time. The downloader uses plain HTTPS without a
   JavaScript engine. When a site returns something it cannot read, the card shows the real
   reason and nothing is faked.
-  - YouTube: uses the InnerTube player endpoint with the Android VR client, which returns
-    direct audio formats (AAC m4a / Opus webm) without a signature step. If YouTube stops
-    giving direct URLs to that client, downloads fail with a clear message until the app is
-    updated. Streams that need a signature the app cannot decode are skipped, not faked.
+  - YouTube: uses the InnerTube player endpoint with the ANDROID_VR client first, then the
+    ANDROID app, the IOS app and WEB, with 2 tries per client. ANDROID_VR usually returns
+    direct M4A audio without a signature step. If YouTube stops giving direct URLs to all
+    clients, downloads fail with a clear message and the "Open in another app" button.
+    Streams that need a signature the app cannot decode are skipped, not faked.
   - Facebook: reads public post pages for progressive or DASH audio/video URLs. Private,
     login-only, photo or region-locked posts cannot be fetched.
   - Instagram: reads the public embed page. Private or login-only posts cannot be fetched.
@@ -186,6 +225,10 @@ sent only to the site you paste.
   app.
 - Downloaded files get their title and artist from the file name and MediaStore tags; the
   app does not rewrite tags inside the audio bytes.
+- URL-encoded names (`%F0%9F...`) are decoded into readable text for downloads and for
+  MediaStore titles, and the album of a downloaded file is `Music+` (never "Downloads").
+- The update check needs the phone to be online. Android asks once for permission to
+  install apps from MUSIC PLAYER the first time you install an update.
 - ReplayGain only changes files that already carry ReplayGain tags. Loudness is not measured.
 - `.lrc` lyric files next to songs can be blocked by Android 13+ storage rules; embedded
   lyrics are read when the file path is readable. No online lyrics lookup.

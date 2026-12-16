@@ -15,6 +15,7 @@ import android.widget.TextView
 class UnfavActivity : Activity() {
 
     private val rows = mutableListOf<Row>()
+    private var songs: List<Song> = emptyList()
     private lateinit var adapter: RowAdapter
     private lateinit var emptyView: TextView
 
@@ -30,13 +31,16 @@ class UnfavActivity : Activity() {
         emptyView.text = "No blocked songs.\nTap the crossed-heart icon on a song to block it from autoplay."
         adapter = RowAdapter(this, rows)
         adapter.onUnfavToggled = { _, _ -> reload() }
-        val list = findViewById<ListView>(R.id.list)
-        list.adapter = adapter
-        list.setOnItemClickListener { _, _, position, _ ->
-            val song = rows.getOrNull(position)?.songId?.let { LibraryRepository.songById(it) } ?: return@setOnItemClickListener
+        adapter.onRowClick = click@{ row ->
+            val songId = row.songId ?: return@click
+            val song = songs.firstOrNull { it.id == songId }
+                ?: LibraryRepository.songById(songId)
+                ?: return@click
             val allowed = LibraryRepository.songs.filter { !UserData.isUnfav(this, it.id) }
             Player.playManual(this, song, allowed)
         }
+        val list = findViewById<ListView>(R.id.list)
+        list.adapter = adapter
         ClayMotion.install(window.decorView)
     }
 
@@ -48,7 +52,7 @@ class UnfavActivity : Activity() {
 
     private fun reload() {
         val ids = UserData.unfavIds(this)
-        val songs = LibraryRepository.songsFor(ids)
+        songs = LibraryRepository.songsFor(ids)
         rows.clear()
         rows.addAll(songs.map { songRow(it, ids) })
         adapter.notifyDataSetChanged()

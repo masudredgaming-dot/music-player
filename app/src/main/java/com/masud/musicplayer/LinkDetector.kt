@@ -120,21 +120,26 @@ object LinkDetector {
 
 object FormatPicker {
 
-    /** Picks the best audio stream for [quality]. Streams without a direct URL are ignored. */
+    /**
+     * Picks the best audio stream for [quality]. Streams without a direct URL are ignored.
+     * An M4A (audio/mp4) stream is preferred when one is offered, so the saved file is a
+     * normal .m4a that every music app and the Music+ folder understand.
+     */
     fun pick(formats: List<MediaFormat>, quality: AudioQuality): MediaFormat? {
         val audio = formats.filter { it.url.isNotBlank() && it.mime.lowercase().startsWith("audio/") }
         if (audio.isEmpty()) return null
-        val aac = audio.filter { it.mime.lowercase().startsWith("audio/mp4") }
+        val m4a = audio.filter { it.mime.lowercase().startsWith("audio/mp4") }
+        val pool = if (m4a.isNotEmpty()) m4a else audio
         return when (quality) {
-            AudioQuality.BEST -> audio.maxByOrNull { it.bitrate }
+            AudioQuality.BEST -> pool.maxByOrNull { it.bitrate }
             AudioQuality.AAC -> {
-                val pool = if (aac.isNotEmpty()) aac else audio
                 val near = pool.filter { it.bitrate in 80_000..160_000 }
                 if (near.isNotEmpty()) near.maxByOrNull { it.bitrate } else pool.maxByOrNull { it.bitrate }
             }
             AudioQuality.SMALL -> {
-                val low = audio.filter { it.bitrate <= 80_000 }
-                if (low.isNotEmpty()) low.minByOrNull { it.bitrate } else audio.minByOrNull { it.bitrate }
+                val lowPool = if (pool.any { it.bitrate in 1..80_000 }) pool else audio
+                val low = lowPool.filter { it.bitrate in 1..80_000 }
+                if (low.isNotEmpty()) low.minByOrNull { it.bitrate } else lowPool.minByOrNull { it.bitrate }
             }
         }
     }
@@ -172,9 +177,36 @@ object FormatPicker {
         else -> "audio/mp4"
     }
 
+    /**
+     * Turns URL-encoded text such as "%F0%9F%94%A5+Song%20Name" into readable text.
+     * Handles double encoding, turns '+' into a space and removes leftover % codes.
+     */
+    fun decodeTitle(raw: String): String {
+        if (raw.isEmpty()) return ""
+        var s = raw
+        val hadPercent = s.contains('%')
+        var loops = 0
+        while (loops < 3 && s.contains('%')) {
+            val d = try {
+                java.net.URLDecoder.decode(s, "UTF-8")
+            } catch (_: Throwable) {
+                s
+            }
+            if (d == s) break
+            s = d
+            loops++
+        }
+        // Leftover codes and encoded plus signs never reach the screen.
+        s = s.replace(Regex("%[0-9A-Fa-f]{2}"), " ")
+        if (hadPercent) s = s.replace('+', ' ')
+        return s.replace(Regex("\\s+"), " ").trim()
+    }
+
     /** Cleans "Artist - Title (Official Video) [4K]" into a title and an artist. */
     fun cleanTitle(raw: String, fallbackArtist: String = ""): Pair<String, String> {
-        var s = raw.replace(Regex("\\s+"), " ").trim()
+        val cleanRaw = decodeTitle(raw)
+        val cleanArtist = decodeTitle(fallbackArtist)
+        var s = cleanRaw.replace(Regex("\\s+"), " ").trim()
         val junk = listOf(
             "official music video", "official video", "official audio", "official lyric video",
             "lyric video", "lyrics video", "lyrics", "lyric", "audio", "visualizer", "visualiser",
@@ -215,7 +247,7 @@ object FormatPicker {
             }
         }
         s = s.trim(' ', '-', '–', '—', '|')
-        var artist = fallbackArtist.trim()
+        var artist = cleanArtist.trim()
         var title = s
         val sep = Regex("\\s+[-–—]\\s+")
         val dash = sep.find(s)
@@ -227,14 +259,14 @@ object FormatPicker {
                 title = right
             }
         }
-        if (title.isBlank()) title = raw.ifBlank { "Audio" }
+        if (title.isBlank()) title = cleanRaw.ifBlank { "Audio" }
         return title to artist
     }
 
     /** Safe "Title - Artist" file name with the extension. */
     fun fileName(title: String, artist: String, ext: String): String {
-        val t = cleanPart(title).ifBlank { "Audio" }
-        val a = cleanPart(artist)
+        val t = cleanPart(decodeTitle(title)).ifBlank { "Audio" }
+        val a = cleanPart(decodeTitle(artist))
         var base = if (a.isBlank() || a.equals("Unknown artist", true)) t else "$t - $a"
         if (base.length > 80) base = base.take(80).trim()
         return "$base.$ext"
