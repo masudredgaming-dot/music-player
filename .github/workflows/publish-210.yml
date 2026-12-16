@@ -1,0 +1,69 @@
+name: publish-210
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download assets
+        run: |
+          set -e
+          curl -fsSL -o /tmp/app.apk https://api.pastes.dev/dnSROPBraY
+          curl -fsSL -o /tmp/project.zip https://api.pastes.dev/gC67NWS0PJ
+          echo "5e6c049f1a0b018c450cbd8c5288d64e  /tmp/app.apk" | md5sum -c -
+          echo "ec0214374d8e769676529e75cb781f2d  /tmp/project.zip" | md5sum -c -
+      - name: Unpack source
+        run: |
+          set -e
+          rm -rf app build.gradle.kts settings.gradle.kts gradle.properties build.sh README.md BUILD-REPORT.txt CRASH-REPORT-INFO.txt
+          unzip -q /tmp/project.zip -d .
+          ls -la
+      - name: Commit source
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Release Music Player v2.1.0 [skip ci]" || true
+          git tag -f v2.1.0
+          git push origin main
+          git push -f origin v2.1.0
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release delete v2.1.0 --yes 2>/dev/null || true
+          cat > /tmp/notes.md <<'NOTES'
+          ## Music Player v2.1.0 (versionCode 17)
+
+          Fix round after v2.0.0.
+
+          - Downloader rebuilt: YouTube InnerTube clients with CDN probe, Facebook embed player, TikTok web data, SoundCloud HLS join, real header extension, Open in browser / Share link buttons.
+          - UI polish: white active nav label, list bottom padding, per-collection icons, cleaner spacing, light enter/fade/row animations.
+          - Library text: underscores to spaces, Artist - Title split, junk tags removed, emoji stripped, no Unknown Artist line, duplicates removed.
+          - Playing-time colour ring rotates around Now Playing vinyl, mini artwork and Home hero disc (12 s per turn, only while playing).
+
+          Assets:
+          - MUSIC-PLAYER-2.1.0-debug.apk (debug build, versionCode 17)
+          - MUSIC-PLAYER-v2.1.0.zip (full project source)
+
+          See BUILD-REPORT.txt in the source ZIP for full details and test results.
+          NOTES
+          gh release create v2.1.0 MUSIC-PLAYER-2.1.0-debug.apk MUSIC-PLAYER-v2.1.0.zip --title "Music Player v2.1.0" --notes-file /tmp/notes.md --latest
+      - name: Remove temp workflow
+        run: |
+          set -e
+          git rm -f .github/workflows/publish-210.yml
+          git commit -m "Remove temporary publish workflow [skip ci]"
+          git tag -f v2.1.0
+          git push origin main
+          git push -f origin v2.1.0
