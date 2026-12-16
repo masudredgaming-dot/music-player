@@ -1,0 +1,256 @@
+package com.masud.musicplayer
+
+/**
+ * Pure Kotlin helpers for the in-app audio downloader: link recognition, audio format
+ * selection and file-name cleaning. Nothing here touches Android, so the logic can be
+ * checked on a plain JVM.
+ */
+
+enum class Site(val label: String) {
+    YOUTUBE("YouTube"),
+    FACEBOOK("Facebook"),
+    INSTAGRAM("Instagram"),
+    TIKTOK("TikTok"),
+    SOUNDCLOUD("SoundCloud"),
+    X("X (Twitter)"),
+    DIRECT("Direct media link"),
+    UNKNOWN("Unknown site")
+}
+
+enum class AudioQuality(val label: String) {
+    BEST("Best"),
+    AAC("AAC ~128k"),
+    SMALL("Small ~64k")
+}
+
+data class LinkInfo(
+    val site: Site,
+    val url: String,
+    val videoId: String? = null,
+    val directExt: String? = null
+)
+
+/** One selectable audio stream returned by a resolver. */
+data class MediaFormat(
+    val itag: Int,
+    val mime: String,
+    val bitrate: Int,
+    val url: String,
+    val sizeBytes: Long
+)
+
+object LinkDetector {
+    private val URL_RE = Regex("https?://[^\\s<>\"']+", RegexOption.IGNORE_CASE)
+    val DIRECT_EXTENSIONS = setOf("mp3", "m4a", "aac", "mp4", "webm", "opus", "ogg", "wav", "flac", "m4b", "3gp")
+
+    /** Pulls the first http/https URL out of shared text and trims trailing punctuation. */
+    fun extractUrl(text: String): String {
+        val match = URL_RE.find(text.trim()) ?: return ""
+        return match.value.trimEnd('.', ',', ')', ']', '}', '!', ';', '\'')
+    }
+
+    fun hostOf(url: String): String {
+        val afterScheme = url.substringAfter("://", "")
+        val authority = afterScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+        return authority.substringAfterLast('@').substringBefore(':').lowercase()
+    }
+
+    /** Recognises the site of [raw] (a URL or text that contains one). Null if not a link. */
+    fun detect(raw: String): LinkInfo? {
+        val url = extractUrl(raw)
+        if (url.isEmpty()) return null
+        val h = hostOf(url)
+        if (h.isEmpty()) return null
+        val bare = h.removePrefix("www.").removePrefix("m.").removePrefix("mobile.").removePrefix("music.")
+
+        if (bare == "youtu.be" || bare == "youtube.com" || bare.endsWith(".youtube.com")) {
+            return LinkInfo(Site.YOUTUBE, url, videoId = youtubeId(url))
+        }
+        if (bare == "fb.watch" || bare == "fb.com" || bare == "facebook.com" || bare.endsWith(".facebook.com")) {
+            return LinkInfo(Site.FACEBOOK, url)
+        }
+        if (bare == "instagram.com" || bare.endsWith(".instagram.com")) {
+            return LinkInfo(Site.INSTAGRAM, url)
+        }
+        if (bare == "tiktok.com" || bare.endsWith(".tiktok.com")) {
+            return LinkInfo(Site.TIKTOK, url)
+        }
+        if (bare == "soundcloud.com" || bare.endsWith(".soundcloud.com")) {
+            return LinkInfo(Site.SOUNDCLOUD, url)
+        }
+        if (bare == "x.com" || bare == "twitter.com" || bare.endsWith(".twitter.com") || bare.endsWith(".x.com")) {
+            return LinkInfo(Site.X, url)
+        }
+        val ext = pathExtension(url)
+        if (ext in DIRECT_EXTENSIONS) return LinkInfo(Site.DIRECT, url, directExt = ext)
+        return LinkInfo(Site.UNKNOWN, url)
+    }
+
+    fun pathExtension(url: String): String {
+        val path = url.substringAfter("://", "").substringBefore('#').substringBefore('?')
+            .substringAfter('/', "").substringBefore('?')
+        val last = path.substringAfterLast('/')
+        return if (last.contains('.')) last.substringAfterLast('.').lowercase() else ""
+    }
+
+    /** Extracts the 11-character YouTube video id from any common YouTube URL form. */
+    fun youtubeId(url: String): String? {
+        val patterns = listOf(
+            Regex("[?&]v=([A-Za-z0-9_-]{11})"),
+            Regex("youtu\\.be/([A-Za-z0-9_-]{11})"),
+            Regex("/(?:shorts|live|embed|v)/([A-Za-z0-9_-]{11})")
+        )
+        for (p in patterns) {
+            val m = p.find(url)
+            if (m != null) return m.groupValues[1]
+        }
+        return null
+    }
+
+    fun instagramShortcode(url: String): String? {
+        val m = Regex("/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)").find(url) ?: return null
+        return m.groupValues[1]
+    }
+
+    fun tweetId(url: String): String? {
+        val m = Regex("/status(?:es)?/(\\d+)").find(url) ?: return null
+        return m.groupValues[1]
+    }
+}
+
+object FormatPicker {
+
+    /** Picks the best audio stream for [quality]. Streams without a direct URL are ignored. */
+    fun pick(formats: List<MediaFormat>, quality: AudioQuality): MediaFormat? {
+        val audio = formats.filter { it.url.isNotBlank() && it.mime.lowercase().startsWith("audio/") }
+        if (audio.isEmpty()) return null
+        val aac = audio.filter { it.mime.lowercase().startsWith("audio/mp4") }
+        return when (quality) {
+            AudioQuality.BEST -> audio.maxByOrNull { it.bitrate }
+            AudioQuality.AAC -> {
+                val pool = if (aac.isNotEmpty()) aac else audio
+                val near = pool.filter { it.bitrate in 80_000..160_000 }
+                if (near.isNotEmpty()) near.maxByOrNull { it.bitrate } else pool.maxByOrNull { it.bitrate }
+            }
+            AudioQuality.SMALL -> {
+                val low = audio.filter { it.bitrate <= 80_000 }
+                if (low.isNotEmpty()) low.minByOrNull { it.bitrate } else audio.minByOrNull { it.bitrate }
+            }
+        }
+    }
+
+    fun extForMime(mime: String, fallbackUrl: String = ""): String {
+        val m = mime.lowercase().substringBefore(';').trim()
+        return when {
+            m == "audio/mp4" || m == "audio/x-m4a" || m == "audio/m4a" -> "m4a"
+            m == "audio/webm" -> "webm"
+            m == "audio/mpeg" || m == "audio/mp3" -> "mp3"
+            m == "audio/ogg" || m == "audio/opus" -> "ogg"
+            m == "audio/aac" || m == "audio/aacp" -> "aac"
+            m == "audio/flac" || m == "audio/x-flac" -> "flac"
+            m == "audio/wav" || m == "audio/x-wav" -> "wav"
+            m == "video/mp4" || m == "video/x-m4v" -> "m4a"
+            m == "video/webm" -> "webm"
+            m == "video/3gpp" -> "m4a"
+            else -> {
+                val u = LinkDetector.pathExtension(fallbackUrl)
+                if (u in LinkDetector.DIRECT_EXTENSIONS) {
+                    if (u == "mp4" || u == "3gpp") "m4a" else u
+                } else "m4a"
+            }
+        }
+    }
+
+    fun mimeForExt(ext: String): String = when (ext.lowercase()) {
+        "m4a" -> "audio/mp4"
+        "mp3" -> "audio/mpeg"
+        "webm" -> "audio/webm"
+        "ogg", "opus" -> "audio/ogg"
+        "aac" -> "audio/aac"
+        "flac" -> "audio/flac"
+        "wav" -> "audio/wav"
+        else -> "audio/mp4"
+    }
+
+    /** Cleans "Artist - Title (Official Video) [4K]" into a title and an artist. */
+    fun cleanTitle(raw: String, fallbackArtist: String = ""): Pair<String, String> {
+        var s = raw.replace(Regex("\\s+"), " ").trim()
+        val junk = listOf(
+            "official music video", "official video", "official audio", "official lyric video",
+            "lyric video", "lyrics video", "lyrics", "lyric", "audio", "visualizer", "visualiser",
+            "music video", "mv", "m/v", "hd", "hq", "4k", "8k", "remastered", "remaster",
+            "full video", "full song", "video song", "song", "explicit", "clean", "audio only",
+            "official", "video", "full", "version", "edit", "original", "soundtrack"
+        )
+        var changed = true
+        while (changed) {
+            changed = false
+            val m = Regex("\\s*[（(\\[【]([^()\\[\\]（）【】]*)[)）\\]】]").find(s)
+            if (m != null) {
+                val inner = m.groupValues[1].lowercase()
+                val parts = inner.split(' ', ',', '/', '|', ';').filter { it.isNotBlank() }
+                val isJunk = parts.isNotEmpty() && parts.all { it in junk || it.matches(Regex("\\d+")) || it == "k" || it == "p" || it == "fps" || it == "bit" }
+                if (isJunk) {
+                    s = s.removeRange(m.range).trim()
+                    changed = true
+                }
+            }
+        }
+        // Bare trailing words such as "Song Lyrics" or "Song Official Video".
+        val trailing = listOf(
+            "official music video", "official video", "official audio", "official lyric video",
+            "lyric video", "lyrics video", "music video", "full video", "full song", "video song",
+            "lyrics", "lyric", "audio", "video", "hd", "hq", "4k", "mv"
+        )
+        var stripped = true
+        while (stripped) {
+            stripped = false
+            val lower = s.lowercase()
+            for (w in trailing) {
+                if (lower.endsWith(" " + w) && s.length > w.length + 1) {
+                    s = s.dropLast(w.length + 1).trim()
+                    stripped = true
+                    break
+                }
+            }
+        }
+        s = s.trim(' ', '-', '–', '—', '|')
+        var artist = fallbackArtist.trim()
+        var title = s
+        val sep = Regex("\\s+[-–—]\\s+")
+        val dash = sep.find(s)
+        if (dash != null) {
+            val left = s.substring(0, dash.range.first).trim()
+            val right = s.substring(dash.range.last + 1).trim()
+            if (left.length in 1..60 && right.isNotEmpty()) {
+                if (artist.isEmpty() || artist.equals("Unknown artist", true)) artist = left
+                title = right
+            }
+        }
+        if (title.isBlank()) title = raw.ifBlank { "Audio" }
+        return title to artist
+    }
+
+    /** Safe "Title - Artist" file name with the extension. */
+    fun fileName(title: String, artist: String, ext: String): String {
+        val t = cleanPart(title).ifBlank { "Audio" }
+        val a = cleanPart(artist)
+        var base = if (a.isBlank() || a.equals("Unknown artist", true)) t else "$t - $a"
+        if (base.length > 80) base = base.take(80).trim()
+        return "$base.$ext"
+    }
+
+    private fun cleanPart(value: String): String =
+        value.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim(' ', '.', '-')
+            .take(60)
+            .trim()
+
+    /** Parses "bytes 0-0/12345" or "bytes 100-200/300" into the total, or -1. */
+    fun totalFromContentRange(header: String?): Long {
+        val h = header ?: return -1L
+        val total = h.substringAfter('/', "").trim()
+        return total.toLongOrNull() ?: -1L
+    }
+}

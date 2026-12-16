@@ -1,0 +1,315 @@
+package com.masud.musicplayer
+
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.content.res.ColorStateList
+import android.graphics.Outline
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.animation.LinearInterpolator
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.TextView
+
+class NowPlayingActivity : Activity() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var seeking = false
+    private var spinBase = 0f
+    private var renderedSongId: Long? = null
+    private var renderedPlaying: Boolean? = null
+
+    private lateinit var rootView: View
+    private lateinit var aurora: AuroraView
+    private lateinit var disc: View
+    private lateinit var art: ImageView
+    private lateinit var titleView: TextView
+    private lateinit var artistView: TextView
+    private lateinit var albumView: TextView
+    private lateinit var seek: GlowSeekBar
+    private lateinit var currentTime: TextView
+    private lateinit var totalTime: TextView
+    private lateinit var shuffleBtn: ImageButton
+    private lateinit var repeatBtn: ImageButton
+    private lateinit var playBtn: ImageButton
+    private lateinit var favBtn: ImageButton
+    private lateinit var unfavBtn: ImageButton
+
+    private val listener: () -> Unit = { render() }
+
+    /** Disc rotation runs only while playing. It keeps its angle when paused. */
+    private val spin: ValueAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+        duration = 20_000L
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener { disc.rotation = spinBase + (it.animatedValue as Float) }
+    }
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            updateProgress()
+            handler.postDelayed(this, 400L)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.applyActivityTheme(this)
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_now_playing)
+        ThemeManager.apply(this)
+
+        rootView = findViewById(R.id.np_root)
+        aurora = findViewById(R.id.np_aurora)
+        disc = findViewById(R.id.disc)
+        art = findViewById(R.id.artwork)
+        titleView = findViewById(R.id.title)
+        artistView = findViewById(R.id.artist)
+        albumView = findViewById(R.id.album)
+        seek = findViewById(R.id.seek)
+        currentTime = findViewById(R.id.current_time)
+        totalTime = findViewById(R.id.total_time)
+        shuffleBtn = findViewById(R.id.btn_shuffle)
+        repeatBtn = findViewById(R.id.btn_repeat)
+        playBtn = findViewById(R.id.btn_play_pause)
+        favBtn = findViewById(R.id.btn_favorite)
+        unfavBtn = findViewById(R.id.btn_unfav)
+
+        art.clipToOutline = true
+        art.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+
+        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
+        // Gestures on the record: tap = play/pause, swipe left = next, swipe right = previous.
+        installDiscGestures()
+        playBtn.setOnClickListener {
+            ClayMotion.pulse(playBtn)
+            Player.toggle()
+        }
+        findViewById<View>(R.id.btn_prev).setOnClickListener { Player.previous() }
+        findViewById<View>(R.id.btn_next).setOnClickListener { Player.next() }
+        shuffleBtn.setOnClickListener { Player.toggleShuffle() }
+        repeatBtn.setOnClickListener { Player.cycleRepeat() }
+        favBtn.setOnClickListener {
+            Player.current?.let {
+                UserData.toggleFavorite(this, it.id)
+                ClayMotion.pulse(favBtn)
+                render()
+            }
+        }
+        unfavBtn.setOnClickListener {
+            val song = Player.current ?: return@setOnClickListener
+            try {
+                val blocked = UserData.toggleUnfav(this, song.id)
+                Player.onUnfavChanged()
+                ClayMotion.pulse(unfavBtn)
+                toast(
+                    if (blocked) "Added to Unfav. It will only play when you tap it."
+                    else "Removed from Unfav"
+                )
+                render()
+            } catch (t: Throwable) {
+                CrashLog.handled(this, t, "now playing unfav")
+            }
+        }
+        findViewById<View>(R.id.btn_queue).setOnClickListener {
+            startActivity(android.content.Intent(this, QueueActivity::class.java))
+        }
+        findViewById<View>(R.id.btn_tune).setOnClickListener {
+            startActivity(android.content.Intent(this, SoundSheetActivity::class.java))
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.sheet_in, R.anim.sheet_stay)
+        }
+        findViewById<View>(R.id.btn_add_playlist).setOnClickListener {
+            Player.current?.let { showAddToPlaylistDialog(this, it.id) }
+        }
+        findViewById<View>(R.id.btn_more).setOnClickListener {
+            val song = Player.current ?: return@setOnClickListener
+            showSongMenu(
+                this, song,
+                extras = listOf(
+                    "Lyrics" to { LyricsActivity.start(this, song) },
+                    "Edit tags" to { TagEditActivity.start(this, song.id) }
+                )
+            )
+        }
+
+        seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) currentTime.text = formatTime(progress.toLong())
+            }
+
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar) {
+                seeking = true
+            }
+
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
+                seeking = false
+                Player.seekTo(bar.progress)
+            }
+        })
+        ClayMotion.install(window.decorView)
+    }
+
+    private fun installDiscGestures() {
+        val slop = resources.displayMetrics.density * 56f
+        val tapSlop = resources.displayMetrics.density * 18f
+        var downX = 0f
+        var downY = 0f
+        var downTime = 0L
+        disc.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    downTime = System.currentTimeMillis()
+                    v.animate().cancel()
+                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80L).start()
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    ClayMotion.release(v)
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    val dt = System.currentTimeMillis() - downTime
+                    if (event.actionMasked == MotionEvent.ACTION_UP && dt < 700L) {
+                        try {
+                            when {
+                                kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy) -> {
+                                    if (dx < 0) {
+                                        toast("Next")
+                                        Player.next()
+                                    } else {
+                                        toast("Previous")
+                                        Player.previous()
+                                    }
+                                }
+                                kotlin.math.abs(dx) < tapSlop && kotlin.math.abs(dy) < tapSlop -> {
+                                    ClayMotion.pulse(v)
+                                    Player.toggle()
+                                }
+                            }
+                        } catch (t: Throwable) {
+                            CrashLog.handled(this, t, "now playing gesture")
+                        }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        aurora.setActive(true)
+        ThemeManager.apply(this)
+        aurora.refresh()
+        Player.addListener(listener)
+        render()
+    }
+
+    override fun onStop() {
+        Player.removeListener(listener)
+        stopTicker()
+        setSpinning(false)
+        ClayMotion.breathe(playBtn, false)
+        ClayMotion.float(disc, false)
+        seek.setGlowActive(false)
+        aurora.setActive(false)
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (ThemeManager.applyIfChanged(this)) aurora.refresh()
+    }
+
+    private fun startTicker() {
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+    }
+
+    private fun stopTicker() {
+        handler.removeCallbacks(ticker)
+    }
+
+    private fun render() {
+        if (ThemeManager.applyIfChanged(this)) {
+            aurora.refresh()
+        }
+        val p = ThemeManager.palette(this)
+        val song = Player.current
+        titleView.text = song?.title ?: "Nothing playing"
+        artistView.text = song?.artist ?: "Pick a song from your library"
+        albumView.text = song?.album ?: ""
+        val songId = song?.id
+        if (songId != renderedSongId) {
+            renderedSongId = songId
+            art.animate().cancel()
+            art.alpha = 0.72f
+            art.scaleX = 0.97f
+            art.scaleY = 0.97f
+            Artwork.load(this, song?.artworkUri, art)
+            art.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240L)
+                .setInterpolator(ClayMotion.SpringInterpolator()).start()
+        }
+
+        val playing = Player.wantsPlay
+        if (renderedPlaying != null && renderedPlaying != playing) ClayMotion.pulse(playBtn)
+        renderedPlaying = playing
+        playBtn.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+
+        tint(shuffleBtn, Player.shuffle, p)
+        val rep = Player.repeat
+        repeatBtn.setImageResource(if (rep == Player.REPEAT_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
+        tint(repeatBtn, rep != Player.REPEAT_OFF, p)
+
+        val fav = song != null && UserData.isFavorite(this, song.id)
+        tint(favBtn, fav, p)
+        val blocked = song != null && UserData.isUnfav(this, song.id)
+        tint(unfavBtn, blocked, p)
+        unfavBtn.alpha = if (blocked) 1f else 0.75f
+
+        val duration = Player.duration
+        seek.max = duration
+        totalTime.text = formatTime(duration.toLong())
+        updateProgress()
+        setSpinning(playing)
+        ClayMotion.breathe(playBtn, playing)
+        ClayMotion.float(disc, !playing)
+        seek.setGlowActive(playing)
+        // The ticker only runs while sound is playing; a paused screen costs nothing.
+        if (playing) startTicker() else stopTicker()
+    }
+
+    private fun updateProgress() {
+        if (seeking) return
+        val pos = Player.position
+        seek.progress = pos.coerceAtMost(seek.max)
+        currentTime.text = formatTime(pos.toLong())
+    }
+
+    private fun setSpinning(on: Boolean) {
+        if (on) {
+            if (!spin.isRunning) {
+                spinBase = disc.rotation
+                spin.start()
+            }
+        } else if (spin.isRunning) {
+            spin.cancel()
+        }
+    }
+
+    private fun tint(view: ImageButton, active: Boolean, p: ThemeManager.Palette) {
+        view.imageTintList = ColorStateList.valueOf(if (active) p.accent else p.iconSecondary)
+    }
+
+    private fun toast(message: String) = ClaySnack.show(this, message)
+}

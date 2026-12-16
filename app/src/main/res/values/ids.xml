@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tag_clay_motion" type="id" />
+    <item name="tag_artwork_key" type="id" />
+    <item name="tag_text_base" type="id" />
+    <item name="tag_breath" type="id" />
+    <item name="tag_float" type="id" />
+    <item name="tag_theme_version" type="id" />
+    <item name="tag_theme_bg" type="id" />
+    <item name="studio_card" type="id" />
+    <item name="studio_play" type="id" />
+    <item name="fx_card" type="id" />
+    <item name="sheet_panel" type="id" />
+    <item name="tag_theme_bg_drawable" type="id" />
+    <item name="dl_card" type="id" />
+    <item name="dl_input" type="id" />
+</resources>

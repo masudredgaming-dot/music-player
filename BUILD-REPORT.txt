@@ -1,0 +1,648 @@
+MUSIC PLAYER v1.5.0 — CRASH-HARDENING & SLEEP TIMER UPDATE
+
+Input: MUSIC-PLAYER-v1.4.0.zip
+Application: MUSIC PLAYER
+Package / applicationId: com.masud.musicplayer
+Version: 1.5.0 (versionCode 5)
+
+CHANGES
+1. Added a native sleep timer to the existing Player singleton. Presets: 5 minutes, 30 minutes, and 1 hour. Custom duration accepts 1–1440 minutes. Timer expiry pauses the existing MediaPlayer; it does not create another playback engine. Timer can be cancelled.
+2. Added persistent manual Light/Dark appearance selection in Settings. Palette is applied to the app activities and tabs without AppCompat or third-party dependencies. Default remains Light.
+3. Hardened dynamic ACTION_AUDIO_BECOMING_NOISY receiver registration for Android 13+ using RECEIVER_NOT_EXPORTED.
+4. Hardened MediaStore scanning against provider/runtime exceptions so scan failures return an empty library rather than killing the worker thread.
+5. Added guards for zero-sized splash waveform dimensions.
+6. Added defensive MediaPlayer cleanup and guarded foreground-service startup exceptions.
+7. Preserved existing package, applicationId, Kotlin framework architecture, Gradle configuration, and Player/PlaybackService architecture.
+
+FILES MODIFIED
+- app/build.gradle.kts
+- app/src/main/java/com/masud/musicplayer/Player.kt
+- app/src/main/java/com/masud/musicplayer/ThemeManager.kt (new)
+- app/src/main/java/com/masud/musicplayer/Tabs.kt
+- app/src/main/java/com/masud/musicplayer/PlaybackService.kt
+- app/src/main/java/com/masud/musicplayer/LibraryRepository.kt
+- app/src/main/java/com/masud/musicplayer/WaveformView.kt
+- app/src/main/java/com/masud/musicplayer/SplashActivity.kt
+- app/src/main/java/com/masud/musicplayer/MainActivity.kt
+- app/src/main/java/com/masud/musicplayer/NowPlayingActivity.kt
+- app/src/main/java/com/masud/musicplayer/QueueActivity.kt
+- app/src/main/java/com/masud/musicplayer/SongListActivity.kt
+- app/src/main/res/layout/fragment_settings.xml
+
+FEATURES RETAINED / INSPECTED
+MediaStore music scan, MediaPlayer playback, play/pause/previous/next, shuffle/repeat, queue, playlists, favourites/recent lists, mini player, Now Playing, foreground playback service, media session, notification controls, artwork loader, permissions, and navigation source were inspected. Core playback engine and service session design were not replaced.
+
+VALIDATION
+- ZIP integrity: checked after packaging.
+- XML well-formedness: checked with Python XML parser.
+- Static resource ID references: checked against resource declarations.
+- Package/applicationId and version configuration: inspected.
+- Android Gradle compilation: NOT run.
+- APK build: NOT run.
+- Device/runtime launch test: NOT run.
+
+LIMITATIONS / IMPORTANT CRASH NOTE
+The supplied v1.4.0 archive did not include a Logcat crash stack trace, so the exact original launch-crash line cannot be proven from source alone. Defensive startup/service and scan hardening was applied, but a successful device launch is not claimed. If the updated app still crashes, provide the Android Logcat FATAL EXCEPTION block (from the first line through the Caused by section) to identify and fix the exact runtime fault.
+
+FOLLOW-UP COMPILATION ERROR FIX (user-provided Termux log)
+- Fixed all six reported `Unresolved reference: requireActivity` errors in Tabs.kt.
+- Root cause: Tabs.kt uses the platform `android.app.Fragment`, which does not provide AndroidX Fragment's `requireActivity()` API.
+- Replaced those calls with nullable platform `activity` access and guarded ThemeManager application. This keeps the existing platform Fragment architecture and avoids adding AndroidX dependencies.
+- Static scan: no `requireActivity`, `requireContext`, or `requireArguments` references remain in Kotlin source.
+- This source-level correction has not been compiled with Android Gradle in this environment; rerun the user's Termux build to confirm compilation and reveal any further compiler errors.
+
+
+MUSIC PLAYER v1.5.4 — DARK NIGHT / CLAYMORPHISM / PERFORMANCE POLISH
+
+Input: MUSIC-PLAYER-v1.5.3-animator-crash-fix.zip
+
+CHANGES
+1. Updated the default appearance for new installs to a coordinated midnight palette: deep navy-black backgrounds, slate clay surfaces, cool white text, muted secondary text, and restrained violet/ice accents. Existing saved light/dark preference is respected.
+2. Reworked ThemeManager surfaces with soft diagonal clay gradients, subtle borders, restrained elevation, and native ripple feedback. Album-art bitmaps are not tinted.
+3. Reworked card, hero, mini-player, search, selected-row, vinyl, and accent-circle drawable palettes to match the night theme.
+4. Capped the decorative splash waveform invalidation to approximately 30 fps to reduce UI-thread redraw work.
+5. Preserved the existing player engine, service, library, queue, playlists, favorites, permissions, navigation, and Download/appcrash.txt crash logging.
+6. Bumped version to 1.5.4 (versionCode 9).
+
+VALIDATION
+- ZIP integrity: checked after packaging.
+- XML well-formedness: checked with Python XML parser.
+- Resource ID references: checked against declared resource IDs.
+- Kotlin source static review: completed for changed files.
+- Android Gradle compilation: NOT run.
+- APK build and device performance/runtime test: NOT run.
+
+
+VERSION 1.5.6 — REFINED CLAY DAY/NIGHT DESIGN
+- Reworked the paired Day and Night palettes as complete claymorphism systems, not a simple color swap.
+- Night: deep plum/navy base, raised violet-charcoal clay surfaces, soft lavender accent, readable warm-white primary text and muted secondary text.
+- Day: warm lavender-tinted porcelain base, white/lilac raised surfaces, deep plum text, clear purple accent and separate secondary/muted text.
+- Rebuilt ThemeManager so it does not indiscriminately replace every clickable view background or tint album artwork. Buttons, raised cards, inputs and icons receive role-appropriate styling.
+- Updated shared card, mini-player, search, hero, selected-row and accent-button drawable resources to match the clay palette.
+- Appearance row now states the active palette and the available switch action. Existing preference storage and playback code are preserved.
+- Validation: ZIP integrity and XML well-formedness checked. Android Gradle compilation and device visual/runtime testing were not performed in this environment.
+
+
+============================================================
+VERSION 1.5.7 - SHARE LINK INTAKE & DIRECT MEDIA DOWNLOAD
+============================================================
+
+Added:
+- Android ACTION_SEND receiver for text/plain, video/*, audio/* and application/octet-stream shares.
+- MUSIC PLAYER can appear in compatible Android share sheets as a target for shared media links.
+- Shared URL is extracted and opened in the new Import / Download screen.
+- Added a Home screen Import / Download entry for manually pasted URLs.
+- Added URL validation and safe filename handling.
+- Added Android DownloadManager integration for public, directly downloadable media URLs with supported media extensions.
+- Downloads are saved under public Download/MUSIC PLAYER and Android displays its normal download notification.
+- Added an Open original link action for links that should be handled by their source app/browser.
+- Added INTERNET permission.
+
+Important platform limitations (intentional):
+- This is NOT a universal YouTube/TikTok/Facebook downloader. These services commonly share webpage URLs, not direct media-file URLs, and may require login, signed CDN requests, DRM or platform-authorized download flows.
+- Known YouTube, TikTok and Facebook page URLs are detected and are not falsely queued as media downloads. The screen explains that the platform's own permitted download/offline feature must be used, or the user must provide a direct media URL they are authorized to download.
+- Only publicly reachable direct HTTP(S) media file URLs with a recognized media extension are queued. Webpages, private/login-only links, DRM-protected streams and unsupported formats are rejected rather than saved as corrupt HTML files.
+- Shared content:// file attachments are not copied in this release; the receiver is intended for shared link/text URLs.
+
+Validation performed for this source ZIP:
+- AndroidManifest.xml and all resource XML files parsed successfully.
+- ZIP integrity test passed.
+- Static checks confirm the share intent filters, Import / Download entry, URL validation, DownloadManager integration and version metadata.
+- Gradle compilation, install, share-sheet visibility on real YouTube/TikTok/Facebook apps, and actual network downloads were NOT run in this environment. Please verify on-device; do not treat source validation as a successful APK build or runtime test.
+
+
+Version 1.5.8 - Music library access and Music+ import
+- Expanded MediaStore scan to include all indexed audio tracks with a valid duration (not only IS_MUSIC-flagged tracks).
+- Added multi-select audio picker; selected tracks are copied into the top-level Music+ media folder on Android 10+ and legacy shared storage on Android 7-9.
+- Added Music+ folder setup via Storage Access Framework. User chooses Internal Storage root; app creates Music+ and persists access. Files pasted there by the file manager are indexed by Android MediaStore; use Rescan library to refresh.
+- Uses Android scoped storage / SAF; cannot silently scan private app folders or guarantee instant detection before Android indexes a copied file.
+- Static source/ZIP validation only; not built with the user's Termux environment or device-tested.
+
+============================================================
+VERSION 1.6.0 - PREMIUM CLAY LIGHT/DARK, MOTION AND PERFORMANCE
+============================================================
+
+Input: MUSIC-PLAYER-v1.5.8.1 (versionName 1.5.8, versionCode 11)
+Output: versionName 1.6.0, versionCode 12, applicationId com.masud.musicplayer (unchanged)
+Architecture: unchanged. Framework only. No AndroidX, Material, Compose, Glide/Coil, Media3 or
+any new dependency. The app/build.gradle.kts dependencies block is still empty and build.sh is
+unchanged, so the Termux build (Gradle 8.2, compileSdk 34, build-tools 34.0.0, minSdk 24,
+targetSdk 34, aapt2 override) keeps working.
+
+UI / UX
+- Rebuilt ThemeManager as two complete clay systems instead of a colour swap.
+  Light: porcelain white raised cards, soft grey-lavender page, deep plum text, lavender accent.
+  Dark: deep charcoal page, graphite-violet raised cards, warm white text, soft violet accent.
+- Every card is drawn at runtime with a real gradient, a 1 dp clay edge and elevation, so both
+  themes share one geometry and look consistent.
+- Buttons, the round play button, search field, selection bar, mini player and the vinyl disc now
+  get role-based clay styling with ripple feedback instead of one generic background.
+- Seek bar progress, thumb and track now follow the accent colour in both themes.
+- Status and navigation bar colours follow the palette, with dark icons in Light mode.
+- Navigation bar: active tab is tinted with the accent, gets a short pulse, and the shell has its
+  own raised clay surface.
+- Now Playing: the record has elevation, and tapping the record now plays/pauses (real control).
+- Empty states reworded so they say what to do next.
+- Settings: the Appearance row names the active clay palette, and the Sleep timer row shows live
+  state ("Active - stops in N min" / "Off").
+
+MOTION (all ViewPropertyAnimator: scale, alpha, translation only, no layout passes)
+- Page transition when switching Home / Library / Playlist / Settings.
+- Staggered entrance for the hero card and quick tiles.
+- Row entrance fade on first bind, press scale on interactive views, pulse on play/state changes.
+- Splash hand-off shortened from 2.0 s to 1.6 s.
+
+PERFORMANCE
+- Library scan: MainActivity no longer runs a full MediaStore query on every resume. It uses
+  LibraryRepository.refreshIfStale() with a 90 s window; the manual Rescan still forces a scan.
+- Album / artist / folder groups are cached and invalidated only when the library changes, so
+  opening a tab or typing in search no longer re-groups the whole library.
+- Search input is debounced (120 ms) instead of re-filtering on every keystroke.
+- Artwork: decoded as RGB_565 at 256 px (about half the memory), heap-sized LRU, a recycled row
+  that already shows the same cover is not decoded again, and OutOfMemoryError is caught.
+- MediaStore query now excludes pending rows on Android 10+.
+- List rows no longer reinstall touch listeners on every bind, and no longer clear their clay card
+  background when unselected (previous version set background to 0 on unbind).
+- Now Playing position ticker runs only while sound is playing.
+- Playback notification is re-posted only when the song or play state really changes.
+- Crash log stack trace is capped at 80 lines so Download/appcrash.txt cannot grow without limit.
+
+BUG FIXES
+- Player.play() called startService() unguarded; on Android 8+ a refused background start threw
+  and could crash. It is now guarded like the load path.
+- Player.seekTo() now clamps to the track duration (seek bar overshoot).
+- LibraryTab selection wrote the empty background over the clay card (rows lost their surface).
+- LibraryTab called notifyDataSetChanged twice per selection change.
+- Android 7-9 Music+ copy failed silently when the legacy write permission was not granted; it now
+  falls back to the app external folder.
+- Queue / song list empty states now explain the next action.
+- Settings version fallback still said 1.5.0; it now says 1.6.0.
+
+FEATURES KEPT (all re-checked in source)
+MediaStore scan, MediaPlayer playback, play/pause/next/previous, shuffle, repeat off/all/one,
+queue with move/remove/clear, playlists with rename/delete/reorder, favourites, recently played,
+recently added, mini player, Now Playing screen, foreground PlaybackService with MediaSession and
+notification controls, album artwork loader, sleep timer (5/30/60/custom), Light/Dark setting,
+share-link import with DownloadManager, Music+ folder setup and multi-select import, and the
+Download/appcrash.txt crash log.
+
+VALIDATION PERFORMED HERE
+- Real build: JDK 17 (Temurin 17.0.12), Android command-line tools, platform 34,
+  build-tools 34.0.0, Gradle 8.2, ./gradlew-free `gradle assembleDebug`. BUILD SUCCESSFUL.
+- A baseline build of the untouched v1.5.8 source was run first and also succeeded.
+- APK inspected with aapt2 dump badging: package, versionCode 12, versionName 1.6.0, minSdk 24,
+  targetSdk 34.
+- APK archive checked with unzip -t.
+- No device or emulator was available, so install, launch, audio playback, notifications and the
+  visual result of the themes were NOT tested at runtime.
+
+============================================================
+VERSION 1.7.0 - LIVE DESIGN STUDIO AND LIVE SOUND CONTROL
+============================================================
+
+Input: MUSIC-PLAYER-v1.6.0 (versionName 1.6.0, versionCode 12)
+Output: versionName 1.7.0, versionCode 13, applicationId com.masud.musicplayer (unchanged)
+Architecture: unchanged. Framework only. No AndroidX, Material, Compose, Glide/Coil, Media3 or
+any new dependency. dependencies block still empty, build.sh unchanged (Gradle 8.2, compileSdk 34,
+build-tools 34.0.0, minSdk 24, targetSdk 34, aapt2 override).
+
+FEATURE 1 - DESIGN STUDIO (Settings -> Design Studio)
+New DesignStudioActivity. Every control applies at once through ThemeManager; no restart.
+- Accent colour: 8 curated presets plus a real HSV hue slider (0-359 degrees).
+- Background depth: -100..100 slider that shifts the clay base tone, with its own Light and its
+  own Dark range.
+- Clay roundness: 8..32 dp slider for cards, buttons, fields, sheets and the mini player.
+- Clay depth: Soft / Medium / Deep (3 steps) for elevation and shadow softness.
+- Text size: Small / Normal / Large, applied app wide including list rows.
+- Live preview card (title, artist, seek bar, round play button) repainted with the design that
+  is being edited.
+- Save & close and Reset to default. Light and Dark are stored separately (prefs
+  "design_studio_v17"), and every change is written immediately so nothing is lost.
+- Accent is used by buttons, highlights, progress bars, selected rows, nav tint and the playback
+  notification colour.
+- Choosing Light or Dark in the studio also switches the active appearance, so the preview and
+  the app always agree.
+
+FEATURE 2 - LIVE SOUND BAR AND SOUND SCREEN
+- New slim "Sound" bar above the mini player (view_audio_bar). It shows the live preset, effect
+  state and speed, has a working EQ on/off control, and opens the full sound screen.
+- Also reachable from Now Playing (new tune button) and Settings -> Sound & equalizer.
+- Equalizer: android.media.audiofx.Equalizer on the current MediaPlayer session. Real band count
+  and centre frequencies read from the device, band levels in dB within the device range, and a
+  live curve drawn by EqCurveView.
+- BassBoost with real strength, Virtualizer with real strength, LoudnessEnhancer with real gain.
+- Presets Flat, Bass, Vocal, Rock, Night and Custom. A preset writes real millibel band values;
+  moving any band switches the preset to Custom.
+- Playback speed 0.5x-2.0x and pitch 0.5x-2.0x through MediaPlayer.PlaybackParams, restored on
+  every new song and kept while the notification and foreground service keep running.
+- Balance left/right through real per-channel MediaPlayer volume, combined with the audio-focus
+  ducking factor.
+- Every effect has an enable switch. On a device without an effect the section says "Not
+  supported by this device" and shows no slider. Before a song is playing the screen says so
+  instead of pretending the device is unsupported.
+- All effects are released in Player.releaseMedia() and in PlaybackService.onDestroy(), so no
+  AudioEffect leaks. Settings persist in prefs "audio_fx_v17".
+
+FILES ADDED
+- DesignStore.kt, DesignStudioActivity.kt, AudioFx.kt, AudioTuneActivity.kt, EqCurveView.kt
+- res/layout/view_audio_bar.xml, res/drawable/ic_tune.xml, res/drawable/ic_palette.xml
+
+FILES MODIFIED
+- ThemeManager.kt (design-driven palette, radius, depth, text scale, row text styling)
+- Player.kt (effect attach/detach, speed, pitch, balance, guarded volume)
+- AudioFx.kt (transport persistence)
+- MainActivity.kt (audio bar, live design re-apply)
+- NowPlayingActivity.kt, activity_now_playing.xml (tune button, theme re-apply)
+- PlaybackService.kt (notification accent, effect release)
+- Tabs.kt (Design Studio and Sound rows, theme re-apply on tab resume)
+- Adapters.kt (rows follow text size and colour rules)
+- fragment_settings.xml, activity_main.xml, ids.xml, AndroidManifest.xml, app/build.gradle.kts
+
+V1.6 ITEMS KEPT
+Both clay palettes, motion, cached library groups, 90 s stale scan window, debounced search,
+RGB_565 artwork with heap cache, notification update guard, crash log cap, Music+ fallback,
+guarded service start and clamped seek.
+
+FIXES AND POLISH IN 1.7.0
+- Sound bar now hides with the mini player when nothing is playing.
+- Design text size now also reaches recycled list rows.
+- Effect screen no longer reports "unsupported" before any song has played.
+- Notification colour follows the chosen accent.
+
+VALIDATION PERFORMED HERE
+- Real build: JDK 17 (Temurin 17.0.12), command-line tools, platform 34, build-tools 34.0.0,
+  Gradle 8.2, `gradle assembleDebug`. BUILD SUCCESSFUL.
+- aapt2 dump badging: package com.masud.musicplayer, versionCode 13, versionName 1.7.0,
+  minSdk 24, targetSdk 34.
+- unzip -t on the APK: no errors.
+- Source scan: no androidx or com.google.android references; dependencies block empty.
+- NOT tested: install, launch, audio output, equalizer response, notification, theme appearance.
+  No device or emulator was available, so the real sound of the effects and the visual result on
+  a phone are unverified.
+================================================================
+VERSION 1.8.0  (versionCode 14)
+================================================================
+Build date : 2026-12-16
+Package    : com.masud.musicplayer
+Toolchain  : JDK 17, Gradle 8.2, compileSdk 34, targetSdk 34, build-tools 34.0.0, minSdk 24
+Framework-only: no AndroidX, Material, Compose, Glide, Coil or Media3. The dependencies { }
+block is empty. build.sh is unchanged and still works in Termux (Gradle 8.2, aapt2 override,
+SDK 34, build-tools 34.0.0).
+
+A. CRASH FIXES IN THE SOUND BAR / EQUALIZER (top priority)
+- AudioFx is now a guarded layer. Every AudioEffect call (getNumberOfBands, getBandLevelRange,
+  getCenterFreq, setBandLevel, setEnabled, setStrength, setTargetGain, constructors) runs in a
+  try/catch for any Throwable. An effect that throws is switched off and marked unavailable.
+- Effects are created only after a prepared MediaPlayer exists with a real audio session id
+  (Player.onPrepared), never before. When the session id changes (new song, gapless or crossfade
+  promotion, service restart) the old effects are released and new ones attach to the new session.
+- MediaPlayer error callbacks are handled with a retry limit; if every attempt fails playback
+  stops cleanly with a message. Audio focus loss, transient loss and ducking are handled.
+- The sound bar above the mini player now opens a real bottom sheet (SoundSheetActivity): it
+  slides up from the bottom, the background is dimmed, back or an outside tap closes it, and it
+  contains the equalizer curve, bass boost, virtualizer, loudness, normaliser, balance, speed and
+  pitch. It opens safely with no song playing or after the player was released.
+- AudioTuneActivity (full sound screen) uses the same guarded layer.
+- Speed and pitch use safe PlaybackParams handling (0.5x to 2.0x), are restored when a paused
+  player is updated and are remembered per song; the saved global values are used for a song
+  without its own setting.
+- Top-level safety net: an unexpected RuntimeException in AudioTuneActivity, SoundSheetActivity
+  or PlaybackService is written to Download/appcrash.txt (80-line stack cap kept) and that screen
+  or service closes gracefully. Handled errors in callbacks are logged the same way.
+
+B. DESIGN COLOUR AND ANIMATION
+- ThemeManager: layered clay surfaces (outer shadow layer + gradient body + inner highlight
+  stroke), rounded pill buttons, soft accent glow, better text hierarchy and spacing. Depth,
+  roundness, background shift, accent and text size still follow the Design Studio.
+- New AuroraView: an animated accent glow gradient behind the main screen and Now Playing.
+  Canvas-only, no bitmaps, ticker stops when the screen is not visible.
+- New GlowSeekBar: animated seek fill with a glowing thumb that pulses only while playing.
+- ClayMotion: hand-written damped spring interpolator, spring press/release scale, staggered row
+  entrance, page transitions, smooth tab colour morphs (ArgbEvaluator), breathing play button,
+  gentle idle float on paused artwork, animated toggle/chip colours.
+- Now Playing and mini player share the same spring motion. Now Playing gets an animated soft
+  shadow on the vinyl, spinning while playing, and the page background crossfades when the
+  accent changes. All motion uses only scale, alpha, translation, colour and rotation; tickers
+  stop in onStop.
+
+C. NEW LIVE OPENING ANIMATION
+- SplashActivity now shows SplashView, drawn entirely at runtime with Canvas: a vinyl record
+  rises and spins, a clay app mark forms with a spring and pulses, equalizer bars jump,
+  particles drift and accent glow blobs move, then the title fades in. It reads the saved
+  Design Studio accent and light/dark, lasts about 1.4 s (about 0.5 s when music is already
+  playing), can be skipped by tapping, uses no images or GIF and hands off with a cross fade so
+  no blank background flashes.
+
+D. UNFAV (BLOCKED FROM AUTOPLAY)
+- New saved list "Unfav" with a crossed-heart icon on every song row, in Now Playing and in the
+  song menu. Toggle on/off, stored in SharedPreferences.
+- Unfav songs never start automatically: skipped by play all, shuffle, album/artist/folder/
+  playlist play, "play next" queueing, next, previous, repeat-all, queue rebuild and
+  auto-advance. Tapping a blocked song manually plays that song once, then playback moves to
+  the next allowed song. Repeat-one does not auto-repeat a blocked song.
+- If every song in a list is blocked, play all shows a message instead of breaking the queue;
+  a manual tap still plays that one song.
+- Manage the list from Settings -> Unfav or the Playlist tab -> Unfav.
+
+E. UPGRADE LIST
+Playback
+- Fade in on play, fade out on pause and on stop (MediaPlayer volume steps).
+- Crossfade between tracks with a short overlap using two MediaPlayer instances and a 720 ms
+  volume fade. Toggle in Settings (default on).
+- Gapless playback using MediaPlayer.setNextMediaPlayer, toggle in Settings (mutually exclusive
+  with crossfade).
+- Volume normaliser: reads ReplayGain track gain from ID3v2 TXXX frames (MP3) and FLAC Vorbis
+  comments and applies it through the existing LoudnessEnhancer path. Files without a tag play
+  unchanged. No waveform analysis is done.
+- Queue reorder by long press and drag; "Play next" in every song menu.
+- Play all / Shuffle for album, artist and folder (group screens).
+- Listening stats: play count per song, Most Played and Never Played views.
+Sound
+- Custom equalizer presets: save the current curve with a name, rename or delete by long-press
+  on the preset chip.
+- Drag the equalizer curve directly with a finger (works in the full screen and the bottom
+  sheet) and it writes the real effect bands.
+- Separate equalizer curve and preset per audio output (speaker, wired headset, Bluetooth)
+  when Android reports the outputs. Switching output saves the old curve and loads the new one.
+- Sleep timer fades the volume down over the last few seconds before it pauses.
+- Speed and pitch remembered per song; balance saved globally.
+Library
+- Folder browser (existing Folders tab) with hide folder on long press and unhide in Settings
+  -> Hidden folders.
+- Sort: name, date added, duration, artist (Library -> Sort).
+- Find duplicate songs (same title and almost same duration) in Settings.
+- Playlist import and export as .m3u files (Import M3U button; long-press a playlist to export,
+  rename or delete).
+- Auto rescan when files change in MediaStore (ContentObserver with 1.5 s debounce).
+- Tag editor: change title, artist, album and cover; saved as an app-level override for every
+  format, and also tries to update the MediaStore row when the system allows.
+- Lyrics: sidecar .lrc file next to the song or embedded ID3v2 USLT / FLAC LYRICS, with synced
+  line highlight while playing (Now Playing menu -> Lyrics, or a song's long-press menu).
+Design and widget
+- Home screen widgets in two sizes (small 4x1 and large 4x2) with real play/pause, next and
+  previous wired to the playback service; they refresh on playback changes.
+- Media notification and lock screen: large artwork from the album cover, MediaSession playback
+  state with position and duration so the system media controls and lock screen show a working
+  seek slider, plus Bluetooth and headset controls.
+- Optional dynamic accent colour taken from the current album cover (Settings -> Accent from
+  album cover). The saved Design Studio accent is not overwritten.
+- Now Playing gestures: single tap on the record toggles play/pause, swipe left for next, swipe
+  right for previous; tap on the play button pulses.
+- Landscape layout for Now Playing (two columns) plus large-screen friendly sizing.
+Integration and safety
+- Headset button: one click play/pause, two clicks next, three clicks previous (380 ms window
+  in the MediaSession media button handler).
+- Bluetooth controls via MediaSession. Basic Android Auto browsing through the framework
+  MediaBrowserService (Songs, Albums, Artists, Playlists, Favorites) and play-from-media-id.
+- Android 14/15 foreground service rules: startForeground with the mediaPlayback type on API 29+,
+  foreground start wrapped so a restricted background start cannot crash the app.
+- Backup and restore of settings, playlists, Unfav, design, equalizer presets and options into
+  one JSON file via the system file picker (Settings -> Backup / Restore).
+- Crash log to Download/appcrash.txt with the 80-line cap kept.
+
+WHAT IS NOT POSSIBLE OR LIMITED IN FRAMEWORK-ONLY ANDROID
+- Notification / lock screen "sliders": notification custom views cannot host an interactive
+  SeekBar on modern Android. The seek slider is provided by the MediaSession playback state
+  (position, duration, seek action), which Android shows on the lock screen and in the system
+  media controls. The volume is the system media volume; in-app sliders are speed, pitch,
+  balance, bass, virtualizer and loudness.
+- Tag writing into the audio file itself (rewriting ID3/FLAC/Vorbis bytes) would need
+  format-specific writers and broad storage access; instead edits are stored as an app-level
+  override that works for every format and every Android version, and a MediaStore update is
+  attempted for other apps when the system allows it.
+- Synced lyrics need either an embedded lyric tag or a readable .lrc file. On Android 13+ the
+  scoped storage rules can block reading a non-audio .lrc file next to the song; embedded
+  lyrics are read when the file path is readable. There is no online lyrics lookup.
+- ReplayGain normaliser only changes songs whose files carry ReplayGain tags. Measuring loudness
+  by decoding every file is not practical on the main thread, so untagged files stay unchanged.
+- Android Auto shows the basic framework media browser; a full custom car interface needs the
+  AndroidX car library, which is not allowed in this build.
+- Equalizer band count, frequencies and effect support depend on the phone's audio system; when
+  a device does not expose an effect the screen shows it as unavailable instead of a dead slider.
+
+FILES ADDED IN 1.8.0
+CrashLog.kt, DynamicAccent.kt, ReplayGain.kt, Lyrics.kt, AuroraView.kt, GlowSeekBar.kt,
+SoundSheetActivity.kt, SplashView.kt, UnfavActivity.kt, TagEditActivity.kt, LyricsActivity.kt,
+BackupManager.kt, WidgetProvider.kt; res/layout/activity_tool_list.xml, widget_player_small.xml,
+widget_player_large.xml, layout-land/activity_now_playing.xml; res/drawable/ic_unfav.xml,
+widget_bg.xml; res/xml/widget_info_small.xml, widget_info_large.xml; res/anim/sheet_in.xml,
+sheet_out.xml, sheet_stay.xml.
+
+FILES CHANGED IN 1.8.0
+AudioFx.kt, Player.kt, PlaybackService.kt, AudioTuneActivity.kt, EqCurveView.kt,
+CrashReportApplication.kt, NowPlayingActivity.kt, MainActivity.kt, QueueActivity.kt,
+SongListActivity.kt, Tabs.kt, Adapters.kt, LibraryRepository.kt, ThemeManager.kt, ClayMotion.kt,
+SplashActivity.kt, Song.kt, UserData.kt, Utils.kt, Artwork.kt, DesignStudioActivity.kt (unchanged
+API), AndroidManifest.xml, item_row.xml, activity_main.xml, activity_now_playing.xml,
+activity_splash.xml, fragment_settings.xml, fragment_library.xml, fragment_playlist.xml,
+themes.xml, ids.xml, app/build.gradle.kts.
+
+VERIFICATION DONE IN THIS BUILD
+- gradle --no-daemon assembleDebug: BUILD SUCCESSFUL.
+- aapt2 dump badging: package com.masud.musicplayer, versionCode 14, versionName 1.8.0,
+  sdkVersion 24, targetSdkVersion 34.
+- unzip -t on the APK and on the project ZIP: no errors.
+- Source and Gradle grep: no androidx or com.google.android references; dependencies { } empty.
+- build.sh byte-identical to v1.7.
+
+NOT TESTED ON A DEVICE (no device or emulator in this environment)
+- Real install, launch, splash visual, theme visuals, gestures, widget placement and drag
+  reorder.
+- Actual audio effect response on the owner's phone, crossfade/gapless transitions, ReplayGain
+  tags, headset multi-click, Bluetooth/Auto and Android 14/15 foreground service behaviour.
+Please install and test; any crash now writes Download/appcrash.txt.
+================================================================
+VERSION 1.9.0  (versionCode 15)
+================================================================
+Build date : 2026-12-16
+Package    : com.masud.musicplayer
+Toolchain  : JDK 17, Gradle 8.2, compileSdk 34, targetSdk 34, build-tools 34.0.0, minSdk 24
+Framework-only: no AndroidX, Material, Compose, Glide, Coil, Media3, OkHttp or ExoPlayer.
+dependencies { } is empty. build.sh is byte-identical to v1.7 and still works in Termux.
+Every v1.8 feature and fix is kept. The ZIP root is flat this time (build.sh, app/,
+README.md, .gitignore, BUILD-REPORT.txt at the top, no wrapper folder).
+
+A. DOWNLOAD MUSIC FROM LINKS (NEW)
+- New Download screen (DownloadActivity) opened from Home -> "Download music", Settings ->
+  "Download music from links", or by sharing a link to Music Player from any app (SEND
+  text/plain intent filter on DownloadActivity; the app appears in the share sheet).
+  The shared link is filled in and detected at once. The URL bar is a rounded paste card
+  with a Paste button, a Download audio button, a live "Detected: YouTube / Facebook / ..."
+  line and quality chips.
+- Link detection (LinkDetector.kt, pure Kotlin): youtube.com, youtu.be, music.youtube.com,
+  m.youtube.com, shorts/live links; facebook.com, m.facebook.com, fb.watch; instagram.com
+  posts/reels/tv; tiktok.com; soundcloud.com; x.com / twitter.com; and direct media links
+  (.mp3 .m4a .aac .mp4 .webm .opus .ogg .wav .flac .m4b .3gp). Unknown sites and non-link
+  text get a clear one-line message.
+- Quality choices: Best (highest audio bitrate), AAC ~128k (prefers m4a/AAC 80-160 kbps) and
+  Small ~64k (lowest audio bitrate). Default is Best.
+- Resolver (DownloadEngine.kt, framework HttpURLConnection + org.json only, gzip, cookies,
+  redirects, realistic browser User-Agents, timeouts, no JavaScript engine, no external
+  server):
+  * YouTube: POST https://www.youtube.com/youtubei/v1/player with the ANDROID_VR InnerTube
+    client (Quest 3 headers, X-YouTube-Client-Name 28), parses adaptiveFormats, picks an
+    audio-only stream that has a direct URL. Ciphered / signature-protected formats are
+    skipped honestly. Playability errors (private, age/region, removed) are shown with
+    YouTube's own reason.
+  * Facebook: reads the public post page with a mobile browser User-Agent and extracts
+    playable audio / sd / hd / DASH URLs (playable_url, browser_native_sd_url, hd_src,
+    audio_playable_url, playable_url_dash ...). DASH manifests are parsed for the audio
+    Representation BaseURL. Private/login/photos fail with a clear message.
+  * Instagram: reads the public embed page for audio_url / video_url.
+  * TikTok: reads the public page for the post music playUrl (real audio-only) or playAddr
+    and uses oEmbed for title / author.
+  * SoundCloud: takes the public client_id from SoundCloud's own scripts, resolves the track
+    through api-v2.soundcloud.com and gets a progressive stream URL.
+  * X (Twitter): best effort through the public tweet syndication data / post page for
+    m4a / mp4 variants.
+  * Direct links: Range probe to read content type and size, then download as is.
+  Every candidate URL is probed (Range 0-0) with its Referer/User-Agent before use. If a
+  site blocks or changes, the card shows the real reason. Success is never faked.
+- Download manager (Downloads.kt): real queue with 2 parallel workers. Each card shows the
+  site badge, title, status, big % number, clay progress bar, downloaded MB / total MB,
+  speed (MB/s), ETA and Cancel. Failures show Retry (resumes with HTTP Range from the saved
+  .part file when the server allows it) and Remove. Cancelled jobs show Retry / Remove.
+- DownloadService: foreground service with the dataSync type and a live progress
+  notification (real progress bar, %, MB, speed, ETA, Cancel action) so downloads continue
+  in the background. Completion posts a "Download complete" notification that opens the
+  download screen.
+- Saving: the stream goes to a private cache .part file first. Only a fully finished file is
+  copied into MediaStore in the Music+ folder (RELATIVE_PATH "Music+/", IS_PENDING 1 until
+  the copy ends, then 0) so the library never shows a half file. The display name is
+  "Title - Artist.ext" (clean title: "Official Video", "(Lyrics)", "[4K Remaster]" etc. are
+  removed, artist taken from "Artist - Title" when present). Title and artist are written
+  as MediaStore TITLE / ARTIST values so the library shows them at once; the file is then
+  rescanned and LibraryRepository refreshes automatically. On Android 7-9 the file goes to
+  /sdcard/Music+/ and is scanned with MediaScannerConnection.
+- Result card for a finished download has Play now (plays the saved song and opens Now
+  Playing) and Add to playlist (the normal playlist picker).
+- History is persisted (JSON in private preferences, max 80 entries). Jobs interrupted by a
+  process kill are marked failed honestly with "Tap Retry to resume".
+- The download screen carries the note: "Download only content you have the right to save.
+  Respect copyright and the rules of each site."
+
+DOWNLOADER SITES: WHAT WORKS AND KNOWN LIMITS
+- YouTube: works in the live check from the build machine (ANDROID_VR InnerTube returned 4
+  audio formats: itag 139/140 AAC m4a and 249/251 Opus webm, all with direct URLs, and a
+  ranged CDN fetch returned HTTP 206 audio/webm). YouTube can change this at any time; if
+  the ANDROID_VR client stops returning direct URLs the app reports "YouTube did not return
+  a playable audio stream" instead of faking success. Only the first two VR client versions
+  are tried (1.60.19, 1.61.48); no signature decipher is done.
+- Facebook, Instagram, TikTok, SoundCloud, X: implemented as best-effort page/API parsing
+  with plain HTTPS. These sites often serve different HTML to logged-out or mobile clients
+  and change their data regularly. I could not run these resolvers live from here, so
+  treat them as "try it and read the message" rather than guaranteed. Private, login-only,
+  region-locked, photo or removed posts fail with a clear line. Video posts are saved as
+  m4a/webm (audio plays; the container may still carry a video track).
+- SoundCloud needs a public client_id on the page; if SoundCloud removes it, the app says so.
+- Direct links: any public direct audio/video URL; signed URLs expire if the link is old.
+- No site login is supported, no DRM is bypassed, and no content is fetched through any
+  third-party service.
+- The downloader gets title/artist from page data / file name and MediaStore tags. It does
+  not rewrite ID3 / MP4 tag bytes inside the audio file.
+
+B. STRONGER DESIGN: BACKGROUND, BUTTON COLOUR AND CLAYMORPHISM
+- New ClayBackdropDrawable replaces the flat page gradient on the window of every screen
+  (tabs, Now Playing, Settings, Design Studio, Download, sound, lyrics, tags, queue...).
+  It draws a 3-stop accent-tinted gradient, seven drifting soft colour blobs (accent,
+  lighter accent, deep accent and two hue-shifted companion colours), a fine runtime dot
+  texture (one cached 48 px tile) and an edge vignette that grows with the Clay depth
+  slider. All shaders are cached; onDraw allocates nothing; the ticker stops when the
+  drawable is not visible.
+- AuroraView upgraded: six cached blobs with companion hues and a gradient glow line, no
+  shader creation per frame. It is now actually visible behind the tabs because screen
+  roots no longer paint an opaque gradient over it.
+- Accent changes (Design Studio, dynamic album accent, light/dark switch) cross-fade the
+  backdrop colours smoothly over 420 ms.
+- Clay surface rewritten: dark soft shadow below, light rim above, optional accent glow
+  rings, 3-stop gradient body with a bright inner stroke and a top gloss layer. Used for
+  cards, rows, tiles, hero card, mini player, audio bar, nav bar, sheet panel, nav shell.
+- Buttons: primary accent pill with gradient face, glow rings and a pressed state; secondary
+  raised clay pill (button ids containing "secondary"); round clay icon buttons for every
+  btn_* icon (back, prev/next, shuffle/repeat, favourite, unfav, tune, queue, playlist,
+  more) with press states; hero play button with halo, accent ring, gradient face, gloss and
+  a sunken pressed state.
+- Seek bars: custom clay track, gradient clipped progress and glossy round thumb (Now
+  Playing uses its own GlowSeekBar). Edit texts, chips and dialogs follow the same system.
+- Dialogs: every activity now calls ThemeManager.applyActivityTheme() before onCreate, so
+  framework AlertDialogs use ClayDialog.Dark / ClayDialog.Light: rounded gradient panels
+  with rim stroke, accent buttons, readable text in both modes.
+- 3D feel: cards, tiles, rows, hero card, studio preview and download cards tilt a few
+  degrees with touch position (rotationX / rotationY with camera distance) and spring back
+  on release, alongside the existing spring press scale.
+- Light animations only (scale, alpha, translation, rotation, colour, gradient), paints
+  and shaders cached, tickers stop in onStop / setVisible. Design Studio live preview and
+  all sliders keep working with the new look.
+
+C. MORE IMPROVEMENTS
+- Continue listening card on Home: shows the current song, position / duration and a
+  "CONTINUE LISTENING" label; tap opens Now Playing; springs in and out.
+- Download history with Retry and Remove, and a full download queue on the Download screen.
+- Rescan button in Library next to Play all / Shuffle / Sort (pull-to-refresh would need
+  AndroidX SwipeRefreshLayout, which is not allowed; the Library also rescans by itself on
+  MediaStore changes).
+- Premium list look: section headers ("Recently Played", "Recently Added") are accent
+  bold text on a transparent strip; song/group rows are clay cards with elevation that
+  rises when selected; smart list rows (Favorites, Most Played, Never Played, Unfav...)
+  use the same rows.
+- Accent that follows the album cover (existing option) now animates the whole backdrop
+  colour change smoothly.
+- In-app clay snackbar (ClaySnack) replaces plain Toasts through Context.toast and the
+  private toast helpers in Now Playing, Sound Sheet, Tag Edit, Design Studio and Import.
+- Predictive back: android:enableOnBackInvokedCallback="true" (default back finishes
+  activities; Sound Sheet keeps its own slide-out back handler). targetSdk stays 34, so
+  Android 15 edge-to-edge enforcement does not apply; system bar colours and light/dark
+  icons are still applied per mode.
+- Every new card, chip, button and dialog follows the clay look and light/dark palettes.
+- README.md (app description, features, Termux build steps, structure, permissions, known
+  limits, credits, no fake screenshots) and .gitignore (build outputs, local.properties,
+  keystore / signing files) added at the project root.
+
+D. FILES ADDED IN 1.9.0
+LinkDetector.kt, DownloadEngine.kt, DownloadStore.kt, Downloads.kt, DownloadService.kt,
+DownloadActivity.kt, ClayBackdropDrawable.kt, ClaySnack.kt, res/drawable/bg_clay_dialog.xml,
+res/drawable/bg_clay_dialog_dark.xml, res/drawable/ic_download.xml, README.md, .gitignore.
+
+FILES CHANGED IN 1.9.0
+ThemeManager.kt (clay system, backdrop, dialog themes, palette), AuroraView.kt, ClayMotion.kt
+(parallax tilt), Adapters.kt (accent headers, clay rows), Tabs.kt (Home Download tile,
+Continue listening, Library Rescan, Settings Download row, About text), MainActivity.kt
+(share goes to Download screen), AndroidManifest.xml (DATA_SYNC permission, DownloadActivity
+with SEND filter, DownloadService dataSync, predictive back), fragment_library.xml,
+fragment_settings.xml, home_header.xml, themes.xml, ids.xml, Utils.kt (ClaySnack),
+app/build.gradle.kts (versionCode 15, versionName 1.9.0). The other activities and
+LinkImportActivity changed only to call applyActivityTheme() / ClaySnack.
+
+VERIFICATION DONE IN THIS BUILD
+- gradle --no-daemon assembleDebug: BUILD SUCCESSFUL.
+- aapt2 dump badging: package com.masud.musicplayer, versionCode 15, versionName 1.9.0,
+  sdkVersion 24, targetSdkVersion 34.
+- unzip -t on the APK and on the flat project ZIP: no errors.
+- Grep: no androidx or com.google.android references in source or Gradle files;
+  dependencies { } empty; build.sh byte-identical to v1.7.
+- Pure Kotlin JVM check (compiled LinkDetector.kt with the Kotlin 1.8.20 compiler on JDK 17
+  and ran 38 checks): ALL PASSED. Covers share-text URL extraction, detection of every
+  supported site and direct extension, YouTube id parsing (watch, youtu.be, music, shorts),
+  Facebook / Instagram / TikTok / SoundCloud / X host matching, unknown sites, quality
+  picking (Best -> opus 136k, AAC -> m4a 140, Small -> opus 249, ciphered URL skipped, video
+  skipped), extension / MIME mapping, title cleaning ("Artist - Song (Official Video)
+  (4K Remaster)", "Song Lyrics [Full Song]", "(Official Audio)"), file-name sanitising and
+  Content-Range parsing. Three title-cleaning checks failed on the first run; the cleaner
+  was fixed and the suite then passed.
+- Live network probe from the build machine against YouTube: the same InnerTube request
+  the app sends (ANDROID_VR, client name 28, client version 1.60.19) returned OK with 4
+  audio-only formats with direct URLs and title/author; a ranged GET on the best URL
+  returned HTTP 206 audio/webm with the expected byte count.
+
+NOT TESTED ON A DEVICE (no device or emulator in this environment)
+- APK install and launch; the new live backdrop, clay cards / buttons, parallax tilt,
+  dialog look, Design Studio preview and snackbar were not viewed.
+- Actual in-app download runs: YouTube end-to-end save into Music+ and MediaStore,
+  notification progress, background continuation, cancel / retry / Range resume, and the
+  Facebook / Instagram / TikTok / SoundCloud / X resolvers (their pages were not fetched
+  live here; they depend on the current public HTML and may need updating if a site
+  changed).
+- Play now / Add to playlist after a download, Continue listening card, Rescan button,
+  share sheet entry from another app, predictive back, and all earlier v1.8 audio /
+  effects / widgets / Auto behaviour. Please install and test; crashes still write
+  Download/appcrash.txt.

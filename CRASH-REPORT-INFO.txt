@@ -1,0 +1,15 @@
+MUSIC PLAYER 1.5.4 - Crash report logging
+
+When an uncaught Kotlin/Java exception crashes the app, the app automatically appends
+its timestamp, Android/device details, thread name, exception and full stack trace to:
+
+Download/appcrash.txt
+
+On Android 10+, the file is created/appended in the public Downloads folder through
+MediaStore. Older Android versions use the public Downloads directory when permitted,
+with private app storage as a fallback. Existing reports are preserved and new crashes
+are appended.
+
+Note: This logger captures uncaught managed (Java/Kotlin) exceptions. It cannot capture
+all native crashes, force-stops, power loss, or every ANR. The app must be launched at
+least once after installing this version so the crash handler can be registered.

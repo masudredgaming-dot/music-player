@@ -1,0 +1,286 @@
+package com.masud.musicplayer
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+data class Playlist(
+    val id: String,
+    var name: String,
+    val songIds: MutableList<Long>
+)
+
+data class TagOverride(
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val coverPath: String?
+)
+
+/** Favorites, unfav (blocked from autoplay), recent, playlists, stats and settings. */
+object UserData {
+    private const val PREFS = "music_player_user_data"
+    private const val PREFS_OPS = "player_opts_v18"
+    private const val KEY_FAVORITES = "favorites"
+    private const val KEY_UNFAV = "unfav"
+    private const val KEY_RECENT = "recent"
+    private const val KEY_PLAYLISTS = "playlists"
+    private const val KEY_PLAY_COUNTS = "play_counts"
+    private const val KEY_HIDDEN_FOLDERS = "hidden_folders"
+    private const val KEY_TAG_OVERRIDES = "tag_overrides"
+    private const val KEY_SORT = "sort_mode"
+    private const val RECENT_LIMIT = 100
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun opsPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_OPS, Context.MODE_PRIVATE)
+
+    private fun parseIds(raw: String?): MutableList<Long> =
+        raw.orEmpty().split(',').mapNotNull { it.trim().toLongOrNull() }.toMutableList()
+
+    private fun joinIds(ids: List<Long>): String = ids.joinToString(",")
+
+    // ---- Favorites ----
+    fun favorites(context: Context): List<Long> =
+        parseIds(prefs(context).getString(KEY_FAVORITES, null))
+
+    fun isFavorite(context: Context, songId: Long): Boolean = favorites(context).contains(songId)
+
+    fun toggleFavorite(context: Context, songId: Long): Boolean {
+        val list = parseIds(prefs(context).getString(KEY_FAVORITES, null))
+        val nowFavorite = if (list.contains(songId)) {
+            list.remove(songId)
+            false
+        } else {
+            list.add(0, songId)
+            true
+        }
+        prefs(context).edit().putString(KEY_FAVORITES, joinIds(list)).apply()
+        return nowFavorite
+    }
+
+    // ---- Unfav (blocked from autoplay) ----
+    fun unfavIds(context: Context): List<Long> =
+        parseIds(prefs(context).getString(KEY_UNFAV, null))
+
+    fun isUnfav(context: Context, songId: Long): Boolean =
+        parseIds(prefs(context).getString(KEY_UNFAV, null)).contains(songId)
+
+    /** Returns true when the song is now blocked. */
+    fun toggleUnfav(context: Context, songId: Long): Boolean {
+        val list = parseIds(prefs(context).getString(KEY_UNFAV, null))
+        val nowBlocked = if (list.contains(songId)) {
+            list.remove(songId)
+            false
+        } else {
+            list.add(0, songId)
+            true
+        }
+        prefs(context).edit().putString(KEY_UNFAV, joinIds(list)).apply()
+        return nowBlocked
+    }
+
+    fun removeUnfav(context: Context, songId: Long) {
+        val list = parseIds(prefs(context).getString(KEY_UNFAV, null))
+        if (list.remove(songId)) {
+            prefs(context).edit().putString(KEY_UNFAV, joinIds(list)).apply()
+        }
+    }
+
+    // ---- Listening stats ----
+    fun playCounts(context: Context): Map<Long, Int> {
+        val raw = prefs(context).getString(KEY_PLAY_COUNTS, null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val out = HashMap<Long, Int>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val id = k.toLongOrNull() ?: continue
+                out[id] = obj.optInt(k, 0)
+            }
+            out
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun playCount(context: Context, songId: Long): Int =
+        playCounts(context)[songId] ?: 0
+
+    fun incrementPlay(context: Context, songId: Long) {
+        val map = playCounts(context).toMutableMap()
+        map[songId] = (map[songId] ?: 0) + 1
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k.toString(), v) }
+        prefs(context).edit().putString(KEY_PLAY_COUNTS, obj.toString()).apply()
+    }
+
+    // ---- Hidden folders ----
+    private fun hiddenFoldersRaw(context: Context): MutableSet<String> {
+        val raw = prefs(context).getString(KEY_HIDDEN_FOLDERS, null) ?: return mutableSetOf()
+        return raw.split('\n').filter { it.isNotBlank() }.toMutableSet()
+    }
+
+    fun hiddenFolders(context: Context): Set<String> = hiddenFoldersRaw(context)
+
+    fun isFolderHidden(context: Context, path: String): Boolean =
+        hiddenFoldersRaw(context).contains(path)
+
+    fun setFolderHidden(context: Context, path: String, hidden: Boolean) {
+        val set = hiddenFoldersRaw(context)
+        if (hidden) set.add(path) else set.remove(path)
+        prefs(context).edit().putString(KEY_HIDDEN_FOLDERS, set.joinToString("\n")).apply()
+    }
+
+    // ---- Library sort ----
+    const val SORT_NAME = "name"
+    const val SORT_DATE = "date"
+    const val SORT_DURATION = "duration"
+    const val SORT_ARTIST = "artist"
+
+    fun sortMode(context: Context): String =
+        prefs(context).getString(KEY_SORT, SORT_NAME) ?: SORT_NAME
+
+    fun setSortMode(context: Context, mode: String) {
+        prefs(context).edit().putString(KEY_SORT, mode).apply()
+    }
+
+    // ---- Tag overrides (title / artist / album / cover) ----
+    fun tagOverride(context: Context, songId: Long): TagOverride? {
+        val raw = prefs(context).getString(KEY_TAG_OVERRIDES, null) ?: return null
+        return try {
+            val obj = JSONObject(raw).optJSONObject(songId.toString()) ?: return null
+            TagOverride(
+                title = obj.optString("title", null),
+                artist = obj.optString("artist", null),
+                album = obj.optString("album", null),
+                coverPath = obj.optString("cover", null)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveTagOverride(context: Context, songId: Long, override: TagOverride) {
+        val raw = prefs(context).getString(KEY_TAG_OVERRIDES, null)
+        val root = try {
+            if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+        } catch (_: Exception) {
+            JSONObject()
+        }
+        val obj = JSONObject()
+        override.title?.let { obj.put("title", it) }
+        override.artist?.let { obj.put("artist", it) }
+        override.album?.let { obj.put("album", it) }
+        override.coverPath?.let { obj.put("cover", it) }
+        root.put(songId.toString(), obj)
+        prefs(context).edit().putString(KEY_TAG_OVERRIDES, root.toString()).apply()
+    }
+
+    fun clearTagOverride(context: Context, songId: Long) {
+        val raw = prefs(context).getString(KEY_TAG_OVERRIDES, null) ?: return
+        try {
+            val root = JSONObject(raw)
+            root.remove(songId.toString())
+            prefs(context).edit().putString(KEY_TAG_OVERRIDES, root.toString()).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    // ---- Recently played ----
+    fun recent(context: Context): List<Long> =
+        parseIds(prefs(context).getString(KEY_RECENT, null))
+
+    fun addRecent(context: Context, songId: Long) {
+        val list = parseIds(prefs(context).getString(KEY_RECENT, null))
+        list.remove(songId)
+        list.add(0, songId)
+        prefs(context).edit().putString(KEY_RECENT, joinIds(list.take(RECENT_LIMIT))).apply()
+    }
+
+    // ---- Playlists ----
+    fun playlists(context: Context): MutableList<Playlist> {
+        val raw = prefs(context).getString(KEY_PLAYLISTS, null) ?: return mutableListOf()
+        return try {
+            val array = JSONArray(raw)
+            MutableList(array.length()) { i ->
+                val obj = array.getJSONObject(i)
+                val songsJson = obj.getJSONArray("songs")
+                Playlist(
+                    id = obj.getString("id"),
+                    name = obj.getString("name"),
+                    songIds = MutableList(songsJson.length()) { songsJson.getLong(it) }
+                )
+            }
+        } catch (e: Exception) {
+            mutableListOf()
+        }
+    }
+
+    private fun savePlaylists(context: Context, playlists: List<Playlist>) {
+        val array = JSONArray()
+        playlists.forEach { p ->
+            array.put(
+                JSONObject()
+                    .put("id", p.id)
+                    .put("name", p.name)
+                    .put("songs", JSONArray(p.songIds))
+            )
+        }
+        prefs(context).edit().putString(KEY_PLAYLISTS, array.toString()).apply()
+    }
+
+    fun createPlaylist(context: Context, name: String): Playlist {
+        val all = playlists(context)
+        val playlist = Playlist(UUID.randomUUID().toString(), name, mutableListOf())
+        all.add(playlist)
+        savePlaylists(context, all)
+        return playlist
+    }
+
+    fun updatePlaylist(context: Context, playlist: Playlist) {
+        val all = playlists(context)
+        val index = all.indexOfFirst { it.id == playlist.id }
+        if (index >= 0) {
+            all[index] = playlist
+            savePlaylists(context, all)
+        }
+    }
+
+    fun deletePlaylist(context: Context, playlistId: String) {
+        val all = playlists(context)
+        all.removeAll { it.id == playlistId }
+        savePlaylists(context, all)
+    }
+
+    /** Returns false when the song is already in the playlist. */
+    fun addToPlaylist(context: Context, playlistId: String, songId: Long): Boolean {
+        val all = playlists(context)
+        val playlist = all.find { it.id == playlistId } ?: return false
+        if (playlist.songIds.contains(songId)) return false
+        playlist.songIds.add(songId)
+        savePlaylists(context, all)
+        return true
+    }
+
+    // ---- Playback option switches ----
+    fun optBool(context: Context, key: String, default: Boolean): Boolean =
+        try {
+            opsPrefs(context).getBoolean(key, default)
+        } catch (_: Exception) {
+            default
+        }
+
+    fun setOptBool(context: Context, key: String, value: Boolean) {
+        opsPrefs(context).edit().putBoolean(key, value).apply()
+    }
+
+    const val OPT_CROSSFADE = "crossfade"
+    const val OPT_GAPLESS = "gapless"
+    const val OPT_DYNAMIC_ACCENT = "dynamic_accent"
+    const val OPT_SLEEP_FADE = "sleep_fade"
+}

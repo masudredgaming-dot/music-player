@@ -1,0 +1,304 @@
+package com.masud.musicplayer
+
+import android.content.Context
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.MediaStore
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+
+/** A row in Albums / Artists / Folders / Playlists lists. */
+data class Group(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val songIds: List<Long>,
+    val artwork: Uri?,
+    val playlistId: String? = null
+)
+
+data class DuplicateGroup(val title: String, val artist: String, val songs: List<Song>)
+
+/**
+ * In-memory music library.
+ *
+ *  - the MediaStore scan always runs on one background worker, never on the UI thread;
+ *  - hidden folders and tag edits are applied right after the scan;
+ *  - grouped lists are cached until the library changes;
+ *  - a MediaStore observer rescans with a short debounce when new files appear.
+ */
+object LibraryRepository {
+
+    private const val STALE_AFTER_MS = 90_000L
+
+    @Volatile
+    var songs: List<Song> = emptyList()
+        private set
+
+    @Volatile
+    var isLoading: Boolean = false
+        private set
+
+    @Volatile
+    var version: Int = 0
+        private set
+
+    @Volatile
+    private var byId: Map<Long, Song> = emptyMap()
+
+    @Volatile
+    private var lastScanAt: Long = 0L
+
+    private var cachedAlbumGroups: List<Group>? = null
+    private var cachedArtistGroups: List<Group>? = null
+    private var cachedFolderGroups: List<Group>? = null
+
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    private var watcherRegistered = false
+    private var observer: ContentObserver? = null
+    private val rescanRunnable = Runnable {
+        appContextRef?.let { refresh(it) }
+    }
+    private var appContextRef: Context? = null
+
+    fun addListener(listener: () -> Unit) {
+        listeners.addIfAbsent(listener)
+    }
+
+    fun removeListener(listener: () -> Unit) {
+        listeners.remove(listener)
+    }
+
+    /** Starts watching MediaStore so new audio files rescan automatically. */
+    fun startWatching(context: Context) {
+        val app = context.applicationContext
+        appContextRef = app
+        if (watcherRegistered) return
+        try {
+            val obs = object : ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) {
+                    onChange(selfChange, null)
+                }
+
+                override fun onChange(selfChange: Boolean, uri: Uri?) {
+                    // Debounce: many provider events arrive during a file copy.
+                    main.removeCallbacks(rescanRunnable)
+                    main.postDelayed(rescanRunnable, 1500L)
+                }
+            }
+            app.contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, obs
+            )
+            observer = obs
+            watcherRegistered = true
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Full scan. Safe to call repeatedly: a running scan is not started twice. */
+    fun refresh(context: Context) {
+        if (isLoading) return
+        isLoading = true
+        val app = context.applicationContext
+        appContextRef = app
+        worker.execute {
+            val result = try {
+                val raw = queryAudio(app)
+                applyOverridesAndHidden(app, raw)
+            } catch (_: OutOfMemoryError) {
+                emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            byId = result.associateBy { it.id }
+            songs = result
+            cachedAlbumGroups = null
+            cachedArtistGroups = null
+            cachedFolderGroups = null
+            version++
+            lastScanAt = SystemClock.elapsedRealtime()
+            isLoading = false
+            main.post { listeners.forEach { it() } }
+        }
+    }
+
+    private fun applyOverridesAndHidden(app: Context, raw: List<Song>): List<Song> {
+        val hidden = try {
+            UserData.hiddenFolders(app)
+        } catch (_: Throwable) {
+            emptySet()
+        }
+        val out = ArrayList<Song>(raw.size)
+        for (song in raw) {
+            if (song.folderPath in hidden) continue
+            val override = try {
+                UserData.tagOverride(app, song.id)
+            } catch (_: Throwable) {
+                null
+            }
+            if (override == null) {
+                out.add(song)
+            } else {
+                out.add(
+                    song.copy(
+                        title = override.title?.takeIf { it.isNotBlank() } ?: song.title,
+                        artist = override.artist?.takeIf { it.isNotBlank() } ?: song.artist,
+                        album = override.album?.takeIf { it.isNotBlank() } ?: song.album,
+                        coverOverride = override.coverPath ?: song.coverOverride
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    /** Re-scans only when the data is older than [maxAgeMs]; keeps resumes cheap. */
+    fun refreshIfStale(context: Context, maxAgeMs: Long = STALE_AFTER_MS) {
+        val age = SystemClock.elapsedRealtime() - lastScanAt
+        if (lastScanAt == 0L || age > maxAgeMs) refresh(context)
+    }
+
+    fun songById(id: Long): Song? = byId[id]
+
+    fun songsFor(ids: List<Long>): List<Song> {
+        if (ids.isEmpty()) return emptyList()
+        val map = byId
+        return ids.mapNotNull { map[it] }
+    }
+
+    fun recentlyAddedIds(limit: Int = 100): List<Long> =
+        songs.sortedByDescending { it.dateAdded }.take(limit).map { it.id }
+
+    fun albumGroups(): List<Group> {
+        cachedAlbumGroups?.let { return it }
+        val groups = songs
+            .groupBy { it.albumId }
+            .values
+            .map { list ->
+                val first = list.first()
+                Group(
+                    key = "album:${first.albumId}",
+                    title = first.album,
+                    subtitle = "${list.size} songs • ${first.artist}",
+                    songIds = list.map { it.id },
+                    artwork = first.artworkUri
+                )
+            }
+            .sortedBy { it.title.lowercase() }
+        cachedAlbumGroups = groups
+        return groups
+    }
+
+    fun artistGroups(): List<Group> {
+        cachedArtistGroups?.let { return it }
+        val groups = songs
+            .groupBy { it.artist }
+            .map { (artist, list) ->
+                Group(
+                    key = "artist:$artist",
+                    title = artist,
+                    subtitle = "${list.size} songs",
+                    songIds = list.map { it.id },
+                    artwork = list.first().artworkUri
+                )
+            }
+            .sortedBy { it.title.lowercase() }
+        cachedArtistGroups = groups
+        return groups
+    }
+
+    fun folderGroups(): List<Group> {
+        cachedFolderGroups?.let { return it }
+        val groups = songs
+            .groupBy { it.folderPath }
+            .map { (path, list) ->
+                Group(
+                    key = "folder:$path",
+                    title = list.first().folderName,
+                    subtitle = path,
+                    songIds = list.map { it.id },
+                    artwork = list.first().artworkUri
+                )
+            }
+            .sortedBy { it.title.lowercase() }
+        cachedFolderGroups = groups
+        return groups
+    }
+
+    /** Sorted copy of a song list for the chosen sort mode. */
+    fun applySort(list: List<Song>, mode: String): List<Song> = when (mode) {
+        UserData.SORT_DATE -> list.sortedByDescending { it.dateAdded }
+        UserData.SORT_DURATION -> list.sortedBy { it.durationMs }
+        UserData.SORT_ARTIST -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+        else -> list.sortedBy { it.title.lowercase() }
+    }
+
+    /** Groups of likely duplicate files: same title and nearly the same duration. */
+    fun duplicateGroups(): List<DuplicateGroup> {
+        val groups = songs.groupBy {
+            it.title.trim().lowercase() + "|" + (it.durationMs / 1500L)
+        }
+        return groups.values
+            .filter { it.size > 1 }
+            .map { DuplicateGroup(it.first().title, it.first().artist, it) }
+            .sortedByDescending { it.songs.size }
+    }
+
+    private fun queryAudio(context: Context): List<Song> {
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.DATE_ADDED
+        )
+        val selection = if (Build.VERSION.SDK_INT >= 29) {
+            "${MediaStore.Audio.Media.DURATION} > 0 AND ${MediaStore.Audio.Media.IS_PENDING} = 0"
+        } else {
+            "${MediaStore.Audio.Media.DURATION} > 0"
+        }
+        val sort = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+
+        // LinkedHashMap keyed by MediaStore id = duplicate prevention.
+        val out = LinkedHashMap<Long, Song>()
+        context.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, selection, null, sort
+        )?.use { c ->
+            val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val iTitle = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val iAlbum = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            val iAlbumId = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            val iDuration = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val iData = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+            val iAdded = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+            while (c.moveToNext()) {
+                val id = c.getLong(iId)
+                if (out.containsKey(id)) continue
+                out[id] = Song(
+                    id = id,
+                    title = c.getString(iTitle)?.takeIf { it.isNotBlank() } ?: "Unknown title",
+                    artist = c.getString(iArtist)?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        ?: "Unknown artist",
+                    album = c.getString(iAlbum)?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        ?: "Unknown album",
+                    albumId = c.getLong(iAlbumId),
+                    durationMs = c.getLong(iDuration),
+                    path = c.getString(iData),
+                    dateAdded = c.getLong(iAdded)
+                )
+            }
+        }
+        return out.values.toList()
+    }
+}

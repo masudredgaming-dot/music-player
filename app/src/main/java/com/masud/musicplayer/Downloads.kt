@@ -1,0 +1,537 @@
+package com.masud.musicplayer
+
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Real download queue. A small fixed pool (2 workers) resolves links and streams audio to a
+ * temporary .part file in the app cache, with HTTP Range resume. Only a fully finished file
+ * is moved into the Music+ folder and MediaStore, so the library never shows a half file.
+ * All task fields are changed on the main thread; network work runs on the pool.
+ */
+object Downloads {
+    private const val MAX_WORKERS = 2
+    private const val MSG_DONE = "Download complete"
+
+    private val main = Handler(Looper.getMainLooper())
+    private val pool = Executors.newFixedThreadPool(MAX_WORKERS)
+    private val tasks = ArrayList<DlTask>()
+    private val pending = ArrayDeque<String>()
+    private val cancelFlags = ConcurrentHashMap<String, Boolean>()
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    private val active = AtomicInteger(0)
+    private var app: Context? = null
+    private var lastPersist = 0L
+
+    private class WorkItem(val id: String, val link: LinkInfo, val quality: AudioQuality)
+
+    fun init(context: Context) {
+        if (app != null) return
+        val ctx = context.applicationContext
+        app = ctx
+        val loaded = DownloadStore.load(ctx)
+        loaded.forEach { t ->
+            if (t.isActive) {
+                // The process was killed while this job was running. Keep the partial file,
+                // mark it failed honestly and let the user resume it with Retry.
+                t.status = DlTask.FAILED
+                t.error = "Stopped when the app closed. Tap Retry to resume."
+            }
+        }
+        tasks.addAll(loaded)
+        persist(ctx)
+    }
+
+    fun addListener(l: () -> Unit) {
+        listeners.addIfAbsent(l)
+    }
+
+    fun removeListener(l: () -> Unit) {
+        listeners.remove(l)
+    }
+
+    private fun notifyChanged() {
+        listeners.forEach {
+            try {
+                it()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Snapshot for the UI; call on the main thread. */
+    fun snapshot(): List<DlTask> = tasks.toList()
+
+    fun taskById(id: String): DlTask? = tasks.firstOrNull { it.id == id }
+
+    fun hasActive(): Boolean = tasks.any { it.isActive }
+
+    private fun persist(ctx: Context) {
+        val now = System.currentTimeMillis()
+        lastPersist = now
+        DownloadStore.save(ctx, tasks)
+    }
+
+    private fun persistThrottled(ctx: Context) {
+        if (System.currentTimeMillis() - lastPersist > 1500L) persist(ctx)
+    }
+
+    fun defaultTitle(link: LinkInfo): String = when (link.site) {
+        Site.YOUTUBE -> "YouTube audio"
+        Site.FACEBOOK -> "Facebook audio"
+        Site.INSTAGRAM -> "Instagram audio"
+        Site.TIKTOK -> "TikTok audio"
+        Site.SOUNDCLOUD -> "SoundCloud track"
+        Site.X -> "X audio"
+        Site.DIRECT -> {
+            val raw = link.url.substringAfter("://", "").substringBefore('#').substringBefore('?').substringAfterLast('/')
+            raw.ifBlank { "Audio file" }
+        }
+        Site.UNKNOWN -> "Audio download"
+    }
+
+    /** Adds a job, persists it and starts the foreground service. Call on the main thread. */
+    fun enqueue(context: Context, link: LinkInfo, quality: AudioQuality): DlTask {
+        init(context)
+        val ctx = context.applicationContext
+        val task = DlTask(
+            id = UUID.randomUUID().toString(),
+            url = link.url,
+            quality = quality,
+            site = link.site,
+            title = defaultTitle(link),
+            status = DlTask.QUEUED,
+            createdAt = System.currentTimeMillis()
+        )
+        tasks.add(0, task)
+        persist(ctx)
+        pending.add(task.id)
+        notifyChanged()
+        DownloadService.kick(ctx)
+        pump()
+        return task
+    }
+
+    fun cancel(context: Context, id: String) {
+        init(context)
+        val ctx = context.applicationContext
+        val task = tasks.firstOrNull { it.id == id } ?: return
+        cancelFlags[id] = true
+        if (task.status == DlTask.QUEUED) {
+            pending.remove(id)
+            task.status = DlTask.CANCELED
+            task.stage = ""
+            task.speedBps = 0
+            persist(ctx)
+            notifyChanged()
+            DownloadService.syncFromManager(ctx)
+        } else if (task.isActive) {
+            task.stage = "Cancelling..."
+            notifyChanged()
+        }
+    }
+
+    fun retry(context: Context, id: String) {
+        init(context)
+        val ctx = context.applicationContext
+        val task = tasks.firstOrNull { it.id == id } ?: return
+        if (task.isActive) return
+        cancelFlags.remove(id)
+        task.status = DlTask.QUEUED
+        task.error = null
+        task.stage = "Queued"
+        task.speedBps = 0
+        task.finishedAt = 0L
+        if (task.total <= 0L) task.bytes = 0L
+        persist(ctx)
+        pending.add(id)
+        notifyChanged()
+        DownloadService.kick(ctx)
+        pump()
+    }
+
+    /** Removes an entry from the history list. An active job is cancelled first. */
+    fun remove(context: Context, id: String) {
+        init(context)
+        val ctx = context.applicationContext
+        val task = tasks.firstOrNull { it.id == id } ?: return
+        if (task.isActive) cancelFlags[id] = true
+        pending.remove(id)
+        tasks.remove(task)
+        if (!task.isActive) File(ctx.cacheDir, "downloads/$id.part").delete()
+        persist(ctx)
+        notifyChanged()
+        DownloadService.syncFromManager(ctx)
+    }
+
+    internal fun clearActiveCount() {
+        // Used by the service when it restarts idle.
+    }
+
+    private fun pump() {
+        val ctx = app ?: return
+        while (active.get() < MAX_WORKERS && pending.isNotEmpty()) {
+            val id = pending.removeFirst()
+            val task = tasks.firstOrNull { it.id == id } ?: continue
+            if (!task.isActive) continue
+            val link = LinkDetector.detect(task.url) ?: continue
+            active.incrementAndGet()
+            val item = WorkItem(id, link, task.quality)
+            try {
+                pool.execute { runWork(ctx, item) }
+            } catch (_: Throwable) {
+                active.decrementAndGet()
+            }
+        }
+    }
+
+    private fun runWork(ctx: Context, item: WorkItem) {
+        var tempFile: File? = null
+        try {
+            main.post {
+                taskById(item.id)?.let {
+                    it.status = DlTask.RESOLVING
+                    it.stage = "Reading the link..."
+                    notifyChanged()
+                }
+            }
+            val resolved = DownloadEngine.resolve(item.link, item.quality) { stage ->
+                main.post {
+                    taskById(item.id)?.let {
+                        if (it.isActive) {
+                            it.stage = stage
+                            notifyChanged()
+                            DownloadService.syncFromManager(ctx)
+                        }
+                    }
+                }
+            }
+            val fileName = FormatPicker.fileName(resolved.title, resolved.artist, resolved.ext)
+            main.post {
+                taskById(item.id)?.let {
+                    it.title = resolved.title
+                    it.artist = resolved.artist
+                    it.ext = resolved.ext
+                    it.mime = resolved.mime
+                    it.note = resolved.note
+                    if (resolved.sizeBytes > 0) it.total = resolved.sizeBytes
+                    it.status = DlTask.DOWNLOADING
+                    it.stage = ""
+                    it.error = null
+                    persist(ctx)
+                    notifyChanged()
+                }
+            }
+
+            val dir = File(ctx.cacheDir, "downloads")
+            if (!dir.exists()) dir.mkdirs()
+            val temp = File(dir, item.id + ".part")
+            tempFile = temp
+
+            var lastBytes = 0L
+            var lastTime = 0L
+            val uri = downloadStream(ctx, item, resolved, temp) { written, total ->
+                val now = System.currentTimeMillis()
+                if (now - lastTime >= 250L) {
+                    val inst = if (lastTime > 0L) ((written - lastBytes) * 1000L / (now - lastTime)) else 0L
+                    val smooth = if (inst > 0) inst else 0L
+                    lastBytes = written
+                    lastTime = now
+                    main.post {
+                        taskById(item.id)?.let {
+                            if (it.isActive) {
+                                it.bytes = written
+                                if (total > 0) it.total = total
+                                it.speedBps = smooth
+                                persistThrottled(ctx)
+                                notifyChanged()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Finished. Move into the library as one complete file.
+            main.post {
+                taskById(item.id)?.let { task ->
+                    if (cancelFlags[item.id] == true) return@let
+                    task.status = DlTask.DOWNLOADING
+                    task.stage = "Saving to Music+..."
+                    notifyChanged()
+                }
+            }
+            val saved = saveToLibrary(ctx, temp, fileName, resolved)
+            val finalLength = temp.length()
+            temp.delete()
+            cancelFlags.remove(item.id)
+
+            main.post {
+                taskById(item.id)?.let { task ->
+                    task.status = DlTask.DONE
+                    task.bytes = if (task.total > 0) task.total else finalLength.coerceAtLeast(task.bytes)
+                    task.total = task.bytes
+                    task.speedBps = 0
+                    task.stage = ""
+                    task.error = null
+                    task.filePath = saved.second
+                    task.songId = saved.first
+                    task.finishedAt = System.currentTimeMillis()
+                    persist(ctx)
+                    notifyChanged()
+                }
+                try {
+                    LibraryRepository.refresh(ctx)
+                } catch (_: Throwable) {
+                }
+                DownloadService.notifyDone(ctx, taskById(item.id))
+                finishWork(ctx)
+            }
+        } catch (e: CancelledException) {
+            tempFile?.delete()
+            cancelFlags.remove(item.id)
+            main.post {
+                taskById(item.id)?.let { task ->
+                    task.status = DlTask.CANCELED
+                    task.bytes = 0L
+                    task.total = 0L
+                    task.speedBps = 0
+                    task.stage = ""
+                    task.error = null
+                    persist(ctx)
+                    notifyChanged()
+                }
+                finishWork(ctx)
+            }
+        } catch (e: ResolveException) {
+            cancelFlags.remove(item.id)
+            main.post {
+                taskById(item.id)?.let { task ->
+                    task.status = DlTask.FAILED
+                    task.error = e.message ?: "Could not resolve this link"
+                    task.speedBps = 0
+                    task.stage = ""
+                    task.finishedAt = System.currentTimeMillis()
+                    persist(ctx)
+                    notifyChanged()
+                }
+                finishWork(ctx)
+            }
+        } catch (e: Throwable) {
+            cancelFlags.remove(item.id)
+            val msg = when (e) {
+                is IOException -> "Network error: ${e.message ?: "connection lost"}. Tap Retry to resume."
+                is OutOfMemoryError -> "Not enough memory to finish this download"
+                else -> "Download failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+            main.post {
+                taskById(item.id)?.let { task ->
+                    task.status = DlTask.FAILED
+                    task.error = msg
+                    task.speedBps = 0
+                    task.stage = ""
+                    task.finishedAt = System.currentTimeMillis()
+                    persist(ctx)
+                    notifyChanged()
+                }
+                finishWork(ctx)
+            }
+        }
+    }
+
+    private fun finishWork(ctx: Context) {
+        active.decrementAndGet()
+        pump()
+        DownloadService.syncFromManager(ctx)
+    }
+
+    private class CancelledException : Exception("Cancelled")
+
+    /**
+     * Streams the resolved URL into [temp]. Resumes with HTTP Range when a partial file
+     * exists. Returns the number of bytes on disk (the callback reports progress).
+     */
+    private fun downloadStream(
+        ctx: Context,
+        item: WorkItem,
+        resolved: ResolvedAudio,
+        temp: File,
+        onProgress: (written: Long, total: Long) -> Unit
+    ) {
+        var freshRetry = false
+        while (true) {
+            val existing = if (temp.exists()) temp.length() else 0L
+            val conn = (URL(resolved.url).openConnection() as HttpURLConnection)
+            try {
+                conn.connectTimeout = 25_000
+                conn.readTimeout = 30_000
+                conn.instanceFollowRedirects = true
+                conn.useCaches = false
+                conn.setRequestProperty("Accept-Encoding", "identity")
+                resolved.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+                if (existing > 0) conn.setRequestProperty("Range", "bytes=$existing-")
+                conn.connect()
+                val code = conn.responseCode
+                if (code == 416 && existing > 0 && !freshRetry) {
+                    // Server no longer accepts the resume point: start once from zero.
+                    conn.disconnect()
+                    temp.delete()
+                    freshRetry = true
+                    continue
+                }
+                if (code !in 200..299) {
+                    throw IOException("server returned HTTP $code")
+                }
+                val append = existing > 0 && code == 206
+                val base = if (append) existing else 0L
+                val len = conn.contentLengthLong
+                val total = when {
+                    append && len > 0 -> existing + len
+                    len > 0 -> len
+                    resolved.sizeBytes > 0 -> resolved.sizeBytes
+                    else -> -1L
+                }
+                onProgress(base, total)
+                try {
+                    conn.inputStream.use { input ->
+                        FileOutputStream(temp, append).use { output ->
+                            val buf = ByteArray(32 * 1024)
+                            var written = base
+                            while (true) {
+                                if (cancelFlags[item.id] == true) throw CancelledException()
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                output.write(buf, 0, n)
+                                written += n
+                                onProgress(written, total)
+                            }
+                            output.flush()
+                        }
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+                if (temp.length() <= 0L) throw IOException("the file was empty")
+                return
+            } catch (e: CancelledException) {
+                conn.disconnect()
+                throw e
+            } catch (e: IOException) {
+                conn.disconnect()
+                throw e
+            }
+        }
+    }
+
+    /**
+     * Copies the complete temp file into the Music+ folder and MediaStore, then returns
+     * (songId, saved display name). On API 29+ the row stays hidden (IS_PENDING=1) until the
+     * copy is done, so no half file can appear in the library.
+     */
+    private fun saveToLibrary(ctx: Context, temp: File, fileName: String, resolved: ResolvedAudio): Pair<Long, String> {
+        val mime = if (resolved.mime.startsWith("audio/")) resolved.mime else FormatPicker.mimeForExt(resolved.ext)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val resolver = ctx.contentResolver
+            var display = fileName
+            var n = 2
+            while (nameExists(ctx, display)) {
+                val base = fileName.substringBeforeLast('.')
+                val ext = fileName.substringAfterLast('.', "m4a")
+                display = "$base ($n).$ext"
+                n++
+                if (n > 50) break
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, display)
+                put(MediaStore.Audio.Media.MIME_TYPE, mime)
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music+/")
+                put(MediaStore.Audio.Media.IS_PENDING, 1)
+                put(MediaStore.Audio.Media.TITLE, resolved.title)
+                put(MediaStore.Audio.Media.ARTIST, resolved.artist.ifBlank { "Unknown artist" })
+                put(MediaStore.Audio.Media.ALBUM, "Downloads")
+            }
+            val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("could not create the file in Music+")
+            try {
+                resolver.openOutputStream(uri, "w")?.use { out ->
+                    temp.inputStream().use { input -> input.copyTo(out, 32 * 1024) }
+                } ?: throw IOException("could not open the Music+ file for writing")
+                val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+                resolver.update(uri, done, null, null)
+                val songId = try {
+                    ContentUris.parseId(uri)
+                } catch (_: Exception) {
+                    -1L
+                }
+                try {
+                    MediaScannerConnection.scanFile(ctx, arrayOf(uri.toString()), arrayOf(mime), null)
+                } catch (_: Throwable) {
+                }
+                return songId to display
+            } catch (e: Throwable) {
+                try {
+                    resolver.delete(uri, null, null)
+                } catch (_: Throwable) {
+                }
+                throw IOException(e.message ?: "could not save the file")
+            }
+        } else {
+            val dir = File(Environment.getExternalStorageDirectory(), "Music+")
+            if (!dir.exists() && !dir.mkdirs()) throw IOException("could not create the Music+ folder")
+            var display = fileName
+            var n = 2
+            while (File(dir, display).exists()) {
+                val base = fileName.substringBeforeLast('.')
+                val ext = fileName.substringAfterLast('.', "m4a")
+                display = "$base ($n).$ext"
+                n++
+                if (n > 50) break
+            }
+            val out = File(dir, display)
+            temp.inputStream().use { input ->
+                FileOutputStream(out).use { o -> input.copyTo(o, 32 * 1024) }
+            }
+            var songId = -1L
+            val latch = java.util.concurrent.CountDownLatch(1)
+            try {
+                MediaScannerConnection.scanFile(ctx, arrayOf(out.absolutePath), arrayOf(mime)) { _, uri ->
+                    if (uri != null) songId = ContentUris.parseId(uri)
+                    latch.countDown()
+                }
+                latch.await(4, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: Throwable) {
+            }
+            return songId to display
+        }
+    }
+
+    private fun nameExists(ctx: Context, display: String): Boolean {
+        return try {
+            ctx.contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Media._ID),
+                "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?",
+                arrayOf(display, "Music+/"), null
+            )?.use { it.moveToFirst() } ?: false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+}

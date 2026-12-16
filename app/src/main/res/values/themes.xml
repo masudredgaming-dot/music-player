@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MusicPlayer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorPrimary">@color/accent_purple</item>
+        <item name="android:colorPrimaryDark">@color/bg_black</item>
+        <item name="android:colorAccent">@color/accent_purple</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bg_black</item>
+        <item name="android:statusBarColor">@color/bg_black</item>
+        <item name="android:navigationBarColor">@color/bg_black</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <!-- v1.9: activity themes that give framework dialogs the clay look in each mode. -->
+    <style name="Theme.MusicPlayer.DialogDark" parent="Theme.MusicPlayer">
+        <item name="android:alertDialogTheme">@style/ClayDialog.Dark</item>
+    </style>
+    <style name="Theme.MusicPlayer.DialogLight" parent="Theme.MusicPlayer">
+        <item name="android:alertDialogTheme">@style/ClayDialog.Light</item>
+    </style>
+    <style name="ClayDialog.Dark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_clay_dialog_dark</item>
+        <item name="android:colorAccent">@color/accent_purple</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorAlertDialogListItem">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="android:backgroundDimAmount">0.62</item>
+    </style>
+    <style name="ClayDialog.Light" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_clay_dialog</item>
+        <item name="android:colorAccent">#7C5CCD</item>
+        <item name="android:textColorPrimary">#2B2542</item>
+        <item name="android:textColorSecondary">#655D82</item>
+        <item name="android:textColorAlertDialogListItem">#2B2542</item>
+        <item name="android:textColorHint">#8A82A6</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+    </style>
+
+    <style name="Theme.MusicPlayer.Splash" parent="Theme.MusicPlayer">
+        <item name="android:windowBackground">@color/bg_black</item>
+    </style>
+    <style name="Theme.MusicPlayer.Sheet" parent="android:Theme.Material.Light.Dialog">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.55</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

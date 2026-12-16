@@ -1,0 +1,25 @@
+# Build output
+build/
+app/build/
+.gradle/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine paths
+local.properties
+
+# Never commit signing secrets
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+*.p12
+*.pem
+*.key
+
+# System noise
+.DS_Store
+Thumbs.db
