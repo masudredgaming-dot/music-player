@@ -11,8 +11,9 @@ import android.view.animation.LinearInterpolator
 
 /**
  * 360-degree colour glow ring for a disc. The sweep gradient runs pink -> purple -> orange
- * -> gold -> pink and turns once every 12 seconds, but only while music is playing.
- * Drawing is three plain circles (halo, glow, core), so it stays cheap on low-end phones.
+ * -> gold -> pink. Two layers turn in opposite directions (12 s and 18 s per turn) so the
+ * motion is clearly visible on the Home hero disc, the mini player and Now Playing.
+ * It runs only while music is playing and can be switched off in Settings.
  */
 class GlowRingView @JvmOverloads constructor(
     context: Context,
@@ -41,17 +42,35 @@ class GlowRingView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
+    private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
 
     private var shader: SweepGradient? = null
+    private var outerShader: SweepGradient? = null
+    private var shaderSize = 0
     private var angle = 0f
+    private var outerAngle = 0f
     private var playing = false
+    private var motionOn = true
 
     private val spin = ValueAnimator.ofFloat(0f, 360f).apply {
-        duration = 12_000L // one slow turn every 12 seconds
+        duration = 12_000L // main ring: one turn every 12 seconds
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
             angle = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    private val outerSpin = ValueAnimator.ofFloat(0f, -360f).apply {
+        duration = 18_000L // thin outer ring turns the other way
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener {
+            outerAngle = it.animatedValue as Float
             invalidate()
         }
     }
@@ -63,29 +82,45 @@ class GlowRingView @JvmOverloads constructor(
 
     /** Turns the ring on while playing; pauses it in place (and dims it) when paused. */
     fun setPlaying(on: Boolean) {
-        if (on == playing) {
-            if (on && !spin.isStarted) spin.start()
-            return
-        }
         playing = on
+        motionOn = try {
+            UserData.optBool(context, UserData.OPT_RING_MOTION, true)
+        } catch (_: Throwable) {
+            true
+        }
+        val active = on && motionOn
         animate().cancel()
-        if (on) {
-            animate().alpha(1f).setDuration(320L).start()
-            if (spin.isPaused) spin.resume() else if (!spin.isStarted) spin.start()
+        val targetAlpha = when {
+            active -> 1f
+            on && !motionOn -> 0f
+            else -> 0.28f
+        }
+        if (targetAlpha == 0f && !active) {
+            animate().alpha(0f).setDuration(180L).start()
         } else {
-            animate().alpha(0.28f).setDuration(320L).start()
+            animate().alpha(targetAlpha).setDuration(240L).start()
+        }
+        if (active) {
+            if (spin.isPaused) spin.resume() else if (!spin.isStarted) spin.start()
+            if (outerSpin.isPaused) outerSpin.resume() else if (!outerSpin.isStarted) outerSpin.start()
+        } else {
             if (spin.isStarted && !spin.isPaused) spin.pause()
+            if (outerSpin.isStarted && !outerSpin.isPaused) outerSpin.pause()
         }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (playing && !spin.isStarted) spin.start()
+        if (playing && motionOn) {
+            if (!spin.isStarted) spin.start() else if (spin.isPaused) spin.resume()
+            if (!outerSpin.isStarted) outerSpin.start() else if (outerSpin.isPaused) outerSpin.resume()
+        }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         if (spin.isStarted) spin.cancel()
+        if (outerSpin.isStarted) outerSpin.cancel()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -95,18 +130,32 @@ class GlowRingView @JvmOverloads constructor(
         val cx = w / 2f
         val cy = h / 2f
         val d = resources.displayMetrics.density
-        if (shader == null) shader = SweepGradient(cx, cy, colors, positions)
-        val stroke = 3.2f * d
-        val radius = minOf(w, h) / 2f - 7f * d
+        val minSide = minOf(w, h).toFloat()
+        if (shader == null || shaderSize != minSide.toInt()) {
+            shader = SweepGradient(cx, cy, colors, positions)
+            val rev = intArrayOf(colors[4], colors[3], colors[2], colors[1], colors[0])
+            outerShader = SweepGradient(cx, cy, rev, positions)
+            shaderSize = minSide.toInt()
+        }
+        val radius = minSide * 0.385f
         if (radius <= 0f) return
+        val core = maxOf(3.2f * d, minSide * 0.045f)
         corePaint.shader = shader
-        corePaint.strokeWidth = stroke
+        corePaint.strokeWidth = core
+        corePaint.alpha = 255
         glowPaint.shader = shader
-        glowPaint.strokeWidth = stroke * 2.4f
-        glowPaint.alpha = 105
+        glowPaint.strokeWidth = core * 2.6f
+        glowPaint.alpha = 120
         haloPaint.shader = shader
-        haloPaint.strokeWidth = stroke * 4.2f
-        haloPaint.alpha = 44
+        haloPaint.strokeWidth = core * 4.6f
+        haloPaint.alpha = 52
+        outerPaint.shader = outerShader
+        outerPaint.strokeWidth = core * 0.72f
+        outerPaint.alpha = 215
+        canvas.save()
+        canvas.rotate(outerAngle, cx, cy)
+        canvas.drawCircle(cx, cy, radius + core * 1.45f, outerPaint)
+        canvas.restore()
         canvas.save()
         canvas.rotate(angle, cx, cy)
         canvas.drawCircle(cx, cy, radius, haloPaint)

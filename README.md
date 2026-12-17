@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.1.0 (versionCode 17)  
+**Version:** 2.2.0 (versionCode 18)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -11,7 +11,30 @@ no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoP
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
 
-## What is new in 2.1.0
+## What is new in 2.2.0
+
+- **YouTube 403 fix:** the client list now follows yt-dlp 2026.11.23 (VISIONOS first, then
+  ANDROID_VR 1.60.19 / 1.61.48, IOS 21.26.4 / 20.49.6 / 20.10.4, ANDROID 21.26.364 /
+  20.10.35, TVHTML5_SIMPLY, WEB_EMBEDDED_PLAYER, WEB). The broken ANDROID_VR 1.65.10 is
+  removed. Every download sends the same User-Agent, Referer and Range header as the probe.
+  If the media server answers HTTP 403/410 (or another error), the app gets a fresh link
+  from the next client (avoiding the one that failed) and retries the download up to 4
+  times. Formats with YouTube's "n" parameter are skipped when a plain stream exists, and
+  muxed MP4 (itag 18) is a fallback when no audio-only stream is accepted.
+- **Glow ring spins on Home:** the ring view was rebuilt with two layers (pink -> purple ->
+  orange -> gold main ring turning every 12 s and a thin outer ring turning the other way
+  every 18 s), a thicker stroke and a stronger glow. It now runs on the Home hero disc,
+  Now Playing vinyl and mini player artwork, and pauses when playback pauses.
+- **Ring motion switch:** Settings has a new "Rotating glow ring" row (default On).
+- **Update banner with numbered changes:** the GitHub release body is shown as 1. 2. 3.
+  points in the banner and in Settings > Check for updates, with version and size. Buttons:
+  Update now (download + install at once), Later, Skip version (remembered; the next newer
+  version shows again).
+- **More polish:** one pink pill slides between the bottom tabs, page changes fade + rise
+  + settle, setting labels fade when they change, download quality chips pulse, and the
+  downloader card explains the real HTTP error with Retry / Open in browser / Share link.
+
+### Version 2.1.0 highlights
 
 - **Downloader rebuilt and tested live:** YouTube InnerTube clients with CDN probing,
   Facebook embed-player MP4 fields, TikTok web data JSON, SoundCloud HLS (fMP4) joining,
@@ -221,12 +244,15 @@ sent only to the site you paste.
   their pages and protection from time to time. The downloader uses plain HTTPS without a
   JavaScript engine. When a site returns something it cannot read, the card shows the real
   reason and nothing is faked.
-  - YouTube: tries 8 InnerTube app clients (ANDROID_VR 1.60.19 / 1.61.48 / 1.65.10,
-    ANDROID 20.10.35, IOS 20.49.6 / 20.10.4, VISIONOS 1.02 and WEB), with 2 tries per
-    client. Every chosen audio URL is probed with a real Range request before it is
-    returned, so a URL refused by the CDN moves on to the next client. YouTube may still
-    answer "Sign in to confirm you are not a bot" for some networks; then the card shows
-    that reason and the Open in browser / Share link buttons.
+  - YouTube: tries 11 InnerTube clients in the yt-dlp 2026.11.23 order (VISIONOS 1.02,
+    ANDROID_VR 1.60.19 / 1.61.48, IOS 21.26.4 / 20.49.6 / 20.10.4, ANDROID 21.26.364 /
+    20.10.35, TVHTML5_SIMPLY, WEB_EMBEDDED_PLAYER and WEB), with matching User-Agent and
+    client headers. Every chosen URL is probed with the same headers the download uses.
+    If the media server refuses the download (403/410), the app asks for a fresh link from
+    the next client and retries up to 4 times. Formats with the "n" throttle parameter are
+    skipped when a plain stream exists; muxed MP4 (itag 18) is the fallback. YouTube may
+    still answer "Sign in to confirm you are not a bot" for some networks; then the card
+    shows that reason and the Open in browser / Share link buttons.
   - Facebook: follows short links, finds the video id, opens the public embed player and
     reads the hd_src / sd_src / browser_native_*_url MP4 fields. A desktop User-Agent is
     used (the mobile page returns HTTP 400). Private, login-only, photo or age-restricted

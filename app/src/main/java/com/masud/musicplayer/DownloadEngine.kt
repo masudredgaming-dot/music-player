@@ -28,7 +28,10 @@ data class ResolvedAudio(
     val sizeBytes: Long,
     val bitrate: Int,
     val note: String,
-    val hlsPlaylist: String = ""
+    val hlsPlaylist: String = "",
+    // Identifies the resolver client that produced this URL (for example "VISIONOS/1.02").
+    // A failed download adds it to an avoid set so the next resolve picks another client.
+    val clientKey: String = ""
 )
 
 /**
@@ -146,10 +149,15 @@ object DownloadEngine {
 
     // ---------------------------------------------------------------- entry
 
-    fun resolve(link: LinkInfo, quality: AudioQuality, onStage: (String) -> Unit): ResolvedAudio {
+    fun resolve(
+        link: LinkInfo,
+        quality: AudioQuality,
+        avoidClients: Set<String> = emptySet(),
+        onStage: (String) -> Unit
+    ): ResolvedAudio {
         return when (link.site) {
             Site.DIRECT -> resolveDirect(link, onStage)
-            Site.YOUTUBE -> resolveYouTube(link, quality, onStage)
+            Site.YOUTUBE -> resolveYouTube(link, quality, onStage, avoidClients)
             Site.FACEBOOK -> resolveFacebook(link, quality, onStage)
             Site.INSTAGRAM -> resolveInstagram(link, quality, onStage)
             Site.TIKTOK -> resolveTikTok(link, quality, onStage)
@@ -207,8 +215,11 @@ object DownloadEngine {
         val name: String,
         val version: String,
         val userAgent: String,
-        val extras: JSONObject
-    )
+        val extras: JSONObject,
+        val thirdPartyEmbed: Boolean = false
+    ) {
+        val key: String get() = "$name/$version"
+    }
 
     /**
      * InnerTube clients in order of reliability without sign-in. The versions are the ones
@@ -217,7 +228,7 @@ object DownloadEngine {
      * on the CDN, so if one is refused the next one is tried.
      */
     private fun ytClients(): List<YtClient> {
-        fun vr(version: String, ua: String = VR_APP + version + VR_SYS, os: String = "12", osVersion: String = "12") = YtClient(
+        fun vr(version: String, ua: String = VR_APP + version + VR_SYS, os: String = "Android", osVersion: String = "12") = YtClient(
             28, "ANDROID_VR", version, ua,
             JSONObject()
                 .put("clientName", "ANDROID_VR")
@@ -256,6 +267,9 @@ object DownloadEngine {
                 .put("hl", "en")
                 .put("gl", "US")
         )
+        // Same client table as yt-dlp 2026.11.23: VISIONOS is a default client and needs no
+        // PO token for most videos. android_vr 1.65.10 is intentionally left out because
+        // YouTube started answering 403 for all its formats in August 2026.
         val vision = YtClient(
             101, "VISIONOS", "1.02",
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
@@ -269,37 +283,68 @@ object DownloadEngine {
                 .put("hl", "en")
                 .put("gl", "US")
         )
+        val tvSimpy = YtClient(
+            75, "TVHTML5_SIMPLY", "1.0",
+            "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+            JSONObject()
+                .put("clientName", "TVHTML5_SIMPLY")
+                .put("clientVersion", "1.0")
+                .put("hl", "en")
+                .put("gl", "US")
+        )
+        val embeddedUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)"
+        val webEmbedded = YtClient(
+            56, "WEB_EMBEDDED_PLAYER", "2.20260708.00.00", embeddedUA,
+            JSONObject()
+                .put("clientName", "WEB_EMBEDDED_PLAYER")
+                .put("clientVersion", "2.20260708.00.00")
+                .put("userAgent", embeddedUA)
+                .put("hl", "en")
+                .put("gl", "US"),
+            thirdPartyEmbed = true
+        )
         val web = YtClient(
-            1, "WEB", "2.20260115.01.00", UA_DESKTOP,
+            1, "WEB", "2.20260708.00.00", UA_DESKTOP,
             JSONObject()
                 .put("clientName", "WEB")
-                .put("clientVersion", "2.20260115.01.00")
+                .put("clientVersion", "2.20260708.00.00")
                 .put("hl", "en")
                 .put("gl", "US")
         )
         return listOf(
+            vision,
             vr("1.60.19"),
             vr("1.61.48"),
-            android("20.10.35"),
+            ios("21.26.4", "18.3.2.22D82"),
             ios("20.49.6", "18.3.2.22D82"),
-            vision,
-            vr(
-                "1.65.10",
-                VR_APP + "1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-                "Android", "12L"
-            ),
             ios("20.10.4", "18.0"),
+            android("21.26.364"),
+            android("20.10.35"),
+            tvSimpy,
+            webEmbedded,
             web
         )
     }
 
-    private fun resolveYouTube(link: LinkInfo, quality: AudioQuality, onStage: (String) -> Unit): ResolvedAudio {
+    private fun resolveYouTube(
+        link: LinkInfo,
+        quality: AudioQuality,
+        onStage: (String) -> Unit,
+        avoidClients: Set<String> = emptySet()
+    ): ResolvedAudio {
         val videoId = link.videoId ?: throw ResolveException("This YouTube link has no video id. Use a video link.")
-        val clients = ytClients()
+        val allClients = ytClients()
+        val fresh = allClients.filter { it.key !in avoidClients }
+        // When every client was already refused, start over instead of giving up.
+        val clients = if (fresh.isEmpty()) allClients else fresh
         var lastReason = ""
         for ((index, client) in clients.withIndex()) {
+            val context = JSONObject().put("client", client.extras)
+            if (client.thirdPartyEmbed) {
+                context.put("thirdParty", JSONObject().put("embedUrl", "https://www.reddit.com/"))
+            }
             val body = JSONObject()
-                .put("context", JSONObject().put("client", client.extras))
+                .put("context", context)
                 .put("videoId", videoId)
                 .put("contentCheckOk", true)
                 .put("racyCheckOk", true)
@@ -369,8 +414,8 @@ object DownloadEngine {
                 }
                 val streaming = json.optJSONObject("streamingData")
                 val formats = collectYtFormats(streaming)
-                val picked = FormatPicker.pick(formats, quality)
-                if (picked == null) {
+                val pickedList = ytCandidates(formats, quality)
+                if (pickedList.isEmpty()) {
                     lastReason = if (formats.any { it.url.isBlank() }) {
                         "YouTube only offered a protected stream to ${client.name}"
                     } else {
@@ -382,13 +427,26 @@ object DownloadEngine {
                     "User-Agent" to client.userAgent,
                     "Referer" to "https://www.youtube.com/",
                     "Origin" to "https://www.youtube.com",
-                    "Accept" to "*/*"
+                    "Accept" to "*/*",
+                    "Accept-Encoding" to "identity"
                 )
-                // The CDN must accept this exact URL from this app. If it refuses (403/410),
-                // this client is skipped instead of failing the whole download later.
-                val probe = probeCandidate(picked.url, dlHeaders)
-                if (probe == null) {
-                    lastReason = "The audio link from ${client.name} was refused by the media server"
+                // The CDN must accept this exact URL with the same headers the download
+                // will send. If the first choice is refused (403/410), try another audio
+                // stream from the same client (for example itag 18 muxed mp4), then move
+                // on to the next client.
+                var picked: MediaFormat? = null
+                var probe: Probe? = null
+                for (cand in pickedList) {
+                    val p = probeCandidate(cand.url, dlHeaders)
+                    if (p != null) {
+                        picked = cand
+                        probe = p
+                        break
+                    }
+                }
+                if (picked == null || probe == null) {
+                    lastReason = "The media server refused ${client.name} (HTTP 403/410)"
+                    onStage("YouTube ${client.name} refused, trying the next client…")
                     break
                 }
                 val details = json.optJSONObject("videoDetails")
@@ -409,7 +467,8 @@ object DownloadEngine {
                     headers = dlHeaders,
                     sizeBytes = size,
                     bitrate = picked.bitrate,
-                    note = "itag ${picked.itag} • ${picked.bitrate / 1000} kbps"
+                    note = "itag ${picked.itag} • ${client.name} • ${picked.bitrate / 1000} kbps",
+                    clientKey = client.key
                 )
             }
             if (index < clients.lastIndex) {
@@ -423,6 +482,23 @@ object DownloadEngine {
         )
     }
 
+    /** The preferred stream first, then other usable audio streams as fallbacks. */
+    private fun ytCandidates(formats: List<MediaFormat>, quality: AudioQuality): List<MediaFormat> {
+        val out = ArrayList<MediaFormat>()
+        fun add(f: MediaFormat?) {
+            if (f != null && f.url.isNotBlank() && out.none { it.url == f.url }) out.add(f)
+        }
+        add(FormatPicker.pick(formats, quality))
+        val usable = formats.filter { it.url.isNotBlank() }
+        // Plain (no n-param) streams first, m4a before webm, higher bitrate first.
+        usable.sortedWith(
+            compareBy<MediaFormat> { it.nProtected }
+                .thenBy { if (it.mime.startsWith("audio/mp4", true)) 0 else 1 }
+                .thenByDescending { it.bitrate }
+        ).forEach { add(it) }
+        return out
+    }
+
     private fun collectYtFormats(streaming: JSONObject?): List<MediaFormat> {
         val out = ArrayList<MediaFormat>()
         if (streaming == null) return out
@@ -433,14 +509,22 @@ object DownloadEngine {
                 val mime = f.optString("mimeType")
                 val url = f.optString("url")
                 val hasCipher = !f.optString("signatureCipher").isNullOrBlank() || !f.optString("cipher").isNullOrBlank()
+                val itag = f.optInt("itag")
+                // Muxed MP4 (itag 18 and similar) carries audio + video. Offer it as an audio
+                // fallback so a download can still finish when no audio-only stream works.
+                val hasAudio = !f.optString("audioQuality").isNullOrBlank() || f.optInt("audioChannels", 0) > 0 || itag == 18
+                val isAudio = mime.lowercase().startsWith("audio/")
+                val isMuxedMp4 = !isAudio && mime.lowercase().startsWith("video/mp4") && hasAudio
+                if (!isAudio && !isMuxedMp4) continue
                 out.add(
                     MediaFormat(
-                        itag = f.optInt("itag"),
-                        mime = mime,
+                        itag = itag,
+                        mime = if (isMuxedMp4) "audio/mp4" else mime,
                         bitrate = f.optInt("bitrate"),
                         // A ciphered format gets an empty URL so the picker skips it honestly.
                         url = if (hasCipher) "" else url,
-                        sizeBytes = f.optString("contentLength").toLongOrNull() ?: -1L
+                        sizeBytes = f.optString("contentLength").toLongOrNull() ?: -1L,
+                        nProtected = Regex("[?&]n=").containsMatchIn(url)
                     )
                 )
             }
@@ -489,7 +573,12 @@ object DownloadEngine {
     private fun probeCandidate(url: String, headers: Map<String, String>): Probe? {
         return try {
             val res = request(
-                url, headers = headers + mapOf("Range" to "bytes=0-15", "Accept" to "*/*"),
+                url,
+                headers = headers + mapOf(
+                    "Range" to "bytes=0-15",
+                    "Accept" to "*/*",
+                    "Accept-Encoding" to "identity"
+                ),
                 timeoutMs = 15_000, maxBytes = 64
             )
             if (res.code !in 200..299) return null

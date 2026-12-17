@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.Interpolator
+import android.widget.TextView
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -140,9 +141,11 @@ object ClayMotion {
         if (container == null) return
         val d = container.resources.displayMetrics.density
         container.animate().cancel()
-        container.alpha = 0.35f
-        container.translationY = d * 14f
-        container.animate().alpha(1f).translationY(0f)
+        container.alpha = 0.2f
+        container.translationY = d * 16f
+        container.scaleX = 0.992f
+        container.scaleY = 0.992f
+        container.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
             .setDuration(260L).setInterpolator(spring).start()
     }
 
@@ -197,6 +200,16 @@ object ClayMotion {
                     view.animate().setListener(null)
                 }
             }).start()
+    }
+
+    /** Quick fade out/in when a setting state label changes text. */
+    fun swapText(view: TextView, text: String) {
+        if (view.text?.toString() == text) return
+        view.animate().cancel()
+        view.animate().alpha(0f).setDuration(80L).withEndAction {
+            view.text = text
+            view.animate().alpha(1f).setDuration(170L).start()
+        }.start()
     }
 
     /** Smooth colour morph for tab labels, toggles and chips. */

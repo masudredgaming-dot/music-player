@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var updateBusy = false
     private var updateDismissed = false
     private var updateShown = false
+    private var navPillReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
@@ -165,26 +166,17 @@ class MainActivity : Activity() {
 
     private fun highlight(activeId: Int) {
         val palette = ThemeManager.palette(this)
-        val density = resources.displayMetrics.density
-        TABS.forEach { id ->
+        TABS.forEachIndexed { index, id ->
             val item = findViewById<View>(id)
             val active = id == activeId
-            item.alpha = if (active) 1f else 0.70f
+            item.alpha = if (active) 1f else 0.72f
             item.isSelected = active
-            // Active tab gets a glowing neon pink rounded pill behind icon and label.
-            if (active) {
-                item.background = ThemeManager.navPillDrawable(this)
-                item.elevation = 6f * density
-            } else {
-                item.background = null
-                item.elevation = 0f
-            }
-            // Every tab keeps the same inset, so the icon + label line up across the bar.
-            val inset = (7f * density).toInt()
+            item.background = null
+            item.elevation = 0f
             val m = item.layoutParams as? ViewGroup.MarginLayoutParams
-            if (m != null && (m.topMargin != inset || m.bottomMargin != inset)) {
-                m.topMargin = inset
-                m.bottomMargin = inset
+            if (m != null && (m.topMargin != 0 || m.bottomMargin != 0)) {
+                m.topMargin = 0
+                m.bottomMargin = 0
                 item.requestLayout()
             }
             val icon = (item as? ViewGroup)?.getChildAt(0) as? ImageView
@@ -195,28 +187,74 @@ class MainActivity : Activity() {
                 label.setTextColor(target)
                 label.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
             }
-            if (active) ClayMotion.pulse(item)
         }
+        // One pink pill slides smoothly behind the active tab instead of jumping.
+        val shell = findViewById<View>(R.id.nav_shell)
+        val pill = findViewById<View>(R.id.nav_pill)
+        val tabs = findViewById<View>(R.id.nav_tabs)
+        val index = TABS.indexOf(activeId).coerceAtLeast(0)
+        pill.background = ThemeManager.navPillDrawable(this)
+        shell.post {
+            val w = tabs.width / TABS.size
+            if (w <= 0) return@post
+            val lp = pill.layoutParams
+            if (lp.width != w || lp.height != tabs.height) {
+                lp.width = w
+                lp.height = tabs.height
+                pill.layoutParams = lp
+            }
+            val target = (index * w).toFloat()
+            if (!navPillReady) {
+                pill.translationX = target
+                navPillReady = true
+            } else if (Math.abs(pill.translationX - target) > 0.5f) {
+                pill.animate().cancel()
+                pill.animate().translationX(target).setDuration(240L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+            }
+        }
+        TABS.forEach { id -> if (id == activeId && navPillReady) ClayMotion.pulse(findViewById(id)) }
     }
 
     // ---- in-app update banner ----
 
     private fun setupUpdateBanner() {
         val btn = findViewById<TextView>(R.id.update_banner_btn)
+        val later = findViewById<TextView>(R.id.update_banner_later)
+        val skip = findViewById<TextView>(R.id.update_banner_skip)
+        val p = ThemeManager.palette(this)
         btn.background = ThemeManager.clayButtonDrawable(this, primary = true)
+        btn.setTextColor(android.graphics.Color.WHITE)
+        later.background = ThemeManager.clayButtonDrawable(this, primary = false)
+        later.setTextColor(p.textPrimary)
+        skip.background = ThemeManager.clayButtonDrawable(this, primary = false)
+        skip.setTextColor(p.textPrimary)
         btn.setOnClickListener { startUpdateDownload() }
-        findViewById<View>(R.id.update_banner_close).setOnClickListener {
+        val hideForNow = View.OnClickListener {
             updateDismissed = true
             ClayMotion.hide(findViewById(R.id.update_banner))
         }
+        later.setOnClickListener(hideForNow)
+        findViewById<View>(R.id.update_banner_close).setOnClickListener(hideForNow)
+        skip.setOnClickListener {
+            val info = updateInfo ?: return@setOnClickListener
+            UserData.skipUpdate(this, info.versionName)
+            updateDismissed = true
+            ClayMotion.hide(findViewById(R.id.update_banner))
+            ClaySnack.show(this, "v${info.versionName} skipped. The next newer version will show here.")
+        }
         UpdateChecker.check(this) { info, reachable ->
             if (!reachable || info == null || updateDismissed || isFinishing) return@check
+            if (UserData.skippedUpdate(this) == info.versionName) return@check
             updateInfo = info
             val size = info.sizeText()
             findViewById<TextView>(R.id.update_banner_title).text = "New version available"
             findViewById<TextView>(R.id.update_banner_sub).text =
                 "v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "")
-            btn.text = "Download"
+            val notes = findViewById<TextView>(R.id.update_banner_notes)
+            notes.text = UpdateChecker.numberedNotesText(info.notes)
+            btn.text = "Update now"
+            btn.isEnabled = true
             val banner = findViewById<View>(R.id.update_banner)
             if (banner.visibility != View.VISIBLE) {
                 ClayMotion.show(banner)
@@ -229,10 +267,10 @@ class MainActivity : Activity() {
         val info = updateInfo ?: return
         if (updateBusy) return
         val btn = findViewById<TextView>(R.id.update_banner_btn)
-        val cached = java.io.File(java.io.File(cacheDir, "updates"), "update.apk")
-        if (cached.exists() && cached.length() > 0L) {
+        val cached = UpdateChecker.cachedApk(this, info)
+        if (cached != null) {
             val opened = UpdateChecker.install(this, cached)
-            if (!opened) ClaySnack.show(this, "Allow installs from Music Player, then tap Install again.")
+            if (!opened) ClaySnack.show(this, "Allow installs from Music Player, then tap Update now again.")
             return
         }
         updateBusy = true
@@ -251,16 +289,16 @@ class MainActivity : Activity() {
                 if (isFinishing) return
                 val opened = UpdateChecker.install(this@MainActivity, file)
                 if (!opened) {
-                    ClaySnack.show(this@MainActivity, "Allow installs from Music Player, then tap Install.")
+                    ClaySnack.show(this@MainActivity, "Allow installs from Music Player, then tap Update now again.")
                 }
             }
 
             override fun onError(message: String) {
                 updateBusy = false
                 btn.isEnabled = true
-                btn.text = "Download"
+                btn.text = "Update now"
                 if (!isFinishing) {
-                    ClaySnack.show(this@MainActivity, "Update not downloaded. Check your internet and try again.")
+                    ClaySnack.show(this@MainActivity, "Update not downloaded: ${message.ifBlank { "check your internet and try again" }}")
                 }
             }
         })
@@ -282,6 +320,7 @@ class MainActivity : Activity() {
         miniArtist.text = song.artist
         miniArtist.visibility = if (song.artist.isBlank()) View.GONE else View.VISIBLE
         findViewById<GlowRingView>(R.id.mini_glow).setPlaying(Player.wantsPlay)
+        // Refresh the Home hero ring too when playback state changes.
         Artwork.load(this, song.artworkUri, findViewById<ImageView>(R.id.mini_artwork))
         findViewById<ImageButton>(R.id.mini_play_pause).setImageResource(
             if (Player.wantsPlay) R.drawable.ic_pause else R.drawable.ic_play

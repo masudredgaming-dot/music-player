@@ -283,4 +283,19 @@ object UserData {
     const val OPT_GAPLESS = "gapless"
     const val OPT_DYNAMIC_ACCENT = "dynamic_accent"
     const val OPT_SLEEP_FADE = "sleep_fade"
+    const val OPT_RING_MOTION = "ring_motion"
+
+    // ---- Update banner "Skip this version" memory ----
+    fun skippedUpdate(context: Context): String = try {
+        opsPrefs(context).getString("update_skipped_version", "") ?: ""
+    } catch (_: Exception) {
+        ""
+    }
+
+    fun skipUpdate(context: Context, version: String) {
+        try {
+            opsPrefs(context).edit().putString("update_skipped_version", version).apply()
+        } catch (_: Exception) {
+        }
+    }
 }

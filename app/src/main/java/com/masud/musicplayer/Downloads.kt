@@ -230,7 +230,7 @@ object Downloads {
                     notifyChanged()
                 }
             }
-            val resolved = DownloadEngine.resolve(item.link, item.quality) { stage ->
+                        val onStage: (String) -> Unit = { stage ->
                 main.post {
                     taskById(item.id)?.let {
                         if (it.isActive) {
@@ -241,22 +241,25 @@ object Downloads {
                     }
                 }
             }
-            val fileName = FormatPicker.fileName(resolved.title, resolved.artist, resolved.ext)
-            main.post {
-                taskById(item.id)?.let {
-                    it.title = resolved.title
-                    it.artist = resolved.artist
-                    it.ext = resolved.ext
-                    it.mime = resolved.mime
-                    it.note = resolved.note
-                    if (resolved.sizeBytes > 0) it.total = resolved.sizeBytes
-                    it.status = DlTask.DOWNLOADING
-                    it.stage = ""
-                    it.error = null
-                    persist(ctx)
-                    notifyChanged()
+            fun publishResolved(r: ResolvedAudio) {
+                main.post {
+                    taskById(item.id)?.let {
+                        it.title = r.title
+                        it.artist = r.artist
+                        it.ext = r.ext
+                        it.mime = r.mime
+                        it.note = r.note
+                        if (r.sizeBytes > 0) it.total = r.sizeBytes
+                        it.status = DlTask.DOWNLOADING
+                        it.stage = ""
+                        it.error = null
+                        persist(ctx)
+                        notifyChanged()
+                    }
                 }
             }
+            var resolved = DownloadEngine.resolve(item.link, item.quality, onStage = onStage)
+            publishResolved(resolved)
 
             val dir = File(ctx.cacheDir, "downloads")
             if (!dir.exists()) dir.mkdirs()
@@ -265,7 +268,9 @@ object Downloads {
 
             var lastBytes = 0L
             var lastTime = 0L
-            val uri = downloadStream(ctx, item, resolved, temp) { written, total ->
+            resolved = downloadStream(ctx, item, resolved, temp, onStage, { r ->
+                publishResolved(r)
+            }) { written, total ->
                 val now = System.currentTimeMillis()
                 if (now - lastTime >= 250L) {
                     val inst = if (lastTime > 0L) ((written - lastBytes) * 1000L / (now - lastTime)) else 0L
@@ -295,6 +300,7 @@ object Downloads {
                     notifyChanged()
                 }
             }
+            val fileName = FormatPicker.fileName(resolved.title, resolved.artist, resolved.ext)
             val saved = saveToLibrary(ctx, temp, fileName, resolved)
             val finalLength = temp.length()
             temp.delete()
@@ -381,12 +387,70 @@ object Downloads {
 
     private class CancelledException : Exception("Cancelled")
 
+    private class HttpStatusException(val code: Int, val detail: String = "") : IOException("server returned HTTP $code")
+
+    private fun describeHttpError(code: Int, site: Site): String {
+        val name = if (site == Site.YOUTUBE) "YouTube's media server" else "The media server"
+        val extra = when (code) {
+            403 -> " It refused the download link. Tap Retry to get a fresh link from another client."
+            410 -> " The download link expired. Tap Retry to get a fresh link."
+            404 -> " The file was not found on the server. Tap Retry."
+            429 -> " Too many requests right now. Wait a moment and tap Retry."
+            in 500..599 -> " The server had a problem. Tap Retry in a moment."
+            else -> ""
+        }
+        return "$name returned HTTP $code.$extra If it still fails, use Open in browser or Share link."
+    }
+
     /**
-     * Streams the resolved URL into [temp]. Resumes with HTTP Range when a partial file
-     * exists. Returns the number of bytes on disk (the callback reports progress).
+     * Streams the resolved URL into [temp] and returns the resolved stream that was actually
+     * used. Resumes with HTTP Range when a partial file exists. When the media server answers
+     * 403/410 (expired or refused link), it asks the resolver for a fresh URL, avoiding the
+     * client that just failed, and retries the download up to 4 times.
      */
     private fun downloadStream(
         ctx: Context,
+        item: WorkItem,
+        initial: ResolvedAudio,
+        temp: File,
+        onStage: (String) -> Unit,
+        onFresh: (ResolvedAudio) -> Unit,
+        onProgress: (written: Long, total: Long) -> Unit
+    ): ResolvedAudio {
+        var current = initial
+        val avoid = LinkedHashSet<String>()
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                fetchOnce(item, current, temp, onProgress)
+                return current
+            } catch (e: HttpStatusException) {
+                val retryable = e.code in 400..499 || e.code >= 500
+                if (retryable && attempt <= 4) {
+                    if (cancelFlags[item.id] == true) throw CancelledException()
+                    if (current.clientKey.isNotBlank()) avoid.add(current.clientKey)
+                    onStage("Server returned HTTP ${e.code}. Getting a fresh link (try $attempt)…")
+                    val next = try {
+                        DownloadEngine.resolve(item.link, item.quality, avoid, onStage)
+                    } catch (re: ResolveException) {
+                        throw IOException(describeHttpError(e.code, current.site) + " Fresh link failed: ${re.message ?: "unknown error"}")
+                    }
+                    if (next.url == current.url && next.clientKey == current.clientKey) {
+                        throw IOException(describeHttpError(e.code, current.site))
+                    }
+                    current = next
+                    if (temp.exists()) temp.delete()
+                    onFresh(current)
+                    continue
+                }
+                throw IOException(describeHttpError(e.code, current.site))
+            }
+        }
+    }
+
+    /** One download attempt with the exact headers of the client that produced the URL. */
+    private fun fetchOnce(
         item: WorkItem,
         resolved: ResolvedAudio,
         temp: File,
@@ -407,7 +471,9 @@ object Downloads {
                 conn.useCaches = false
                 conn.setRequestProperty("Accept-Encoding", "identity")
                 resolved.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-                if (existing > 0) conn.setRequestProperty("Range", "bytes=$existing-")
+                // Always send Range, the same way the probe did. A fresh download asks for
+                // bytes=0- which also works on CDNs that dislike a plain GET without Range.
+                conn.setRequestProperty("Range", "bytes=$existing-")
                 conn.connect()
                 val code = conn.responseCode
                 if (code == 416 && existing > 0 && !freshRetry) {
@@ -418,7 +484,15 @@ object Downloads {
                     continue
                 }
                 if (code !in 200..299) {
-                    throw IOException("server returned HTTP $code")
+                    var detail = ""
+                    try {
+                        detail = conn.errorStream?.use { s ->
+                            String(s.readBytes().take(300).toByteArray(), Charsets.UTF_8)
+                        }.orEmpty()
+                    } catch (_: Throwable) {
+                    }
+                    conn.disconnect()
+                    throw HttpStatusException(code, detail)
                 }
                 val append = existing > 0 && code == 206
                 val base = if (append) existing else 0L
@@ -453,6 +527,8 @@ object Downloads {
                 return
             } catch (e: CancelledException) {
                 conn.disconnect()
+                throw e
+            } catch (e: HttpStatusException) {
                 throw e
             } catch (e: IOException) {
                 conn.disconnect()

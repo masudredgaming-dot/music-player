@@ -50,6 +50,73 @@ object UpdateChecker {
         "0"
     }
 
+    /** Turns a GitHub release body (markdown headings, bullets, numbered lines) into clean
+     *  numbered points: "1. ...\n2. ...\n3. ...". */
+    fun numberedNotes(body: String): List<String> {
+        val out = ArrayList<String>()
+        var inCode = false
+        for (raw in body.replace("\r\n", "\n").lines()) {
+            val line = raw.trim()
+            if (line.startsWith("```")) {
+                inCode = !inCode
+                continue
+            }
+            if (inCode || line.isEmpty()) continue
+            if (line.startsWith("<!--")) continue
+            // Drop pure separators, markdown tables and asset/file-only lines.
+            if (line.matches(Regex("^[-_*]{3,}$"))) continue
+            if (line.startsWith("|")) continue
+            val isHeading = line.startsWith("#")
+            val isBullet = Regex("^[-*+]\\s+").containsMatchIn(line)
+            val isNumber = Regex("^\\d+[.)]\\s+").containsMatchIn(line)
+            if (!isHeading && !isBullet && !isNumber && !line.startsWith(">")) continue
+            var text = line
+                .replace(Regex("^#{1,6}\\s*"), "")
+                .replace(Regex("^[-*+>]\\s+"), "")
+                .replace(Regex("^\\d+[.)]\\s+"), "")
+            text = cleanInline(text)
+            if (text.length < 2) continue
+            val lower = text.lowercase()
+            if (lower == "assets" || lower == "downloads" || lower == "what's new" || lower == "whats new") continue
+            if (Regex("^[A-Za-z0-9._-]+\\.(apk|zip|txt|md)\\b").containsMatchIn(text)) continue
+            if (text.length > 170) text = text.take(167).trimEnd() + "…"
+            if (out.none { it.equals(text, true) }) out.add(text)
+            if (out.size >= 12) break
+        }
+        return out
+    }
+
+    /** Release body as one numbered text block, ready for a TextView or dialog. */
+    fun numberedNotesText(body: String): String {
+        val points = numberedNotes(body)
+        if (points.isEmpty()) return "Bug fixes and improvements."
+        return points.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
+    }
+
+    private fun cleanInline(s: String): String {
+        var t = s
+        t = Regex("!?\\[([^\\]]*)\\]\\([^)]*\\)").replace(t) { it.groupValues[1] }
+        t = t.replace(Regex("\\*\\*([^*]+)\\*\\*")) { it.groupValues[1] }
+        t = t.replace(Regex("__([^_]+)__")) { it.groupValues[1] }
+        t = t.replace(Regex("`([^`]*)`")) { it.groupValues[1] }
+        t = t.replace(Regex("(?<!\\w)[*_]([^*_]+)[*_](?!\\w)")) { it.groupValues[1] }
+        t = t.replace(Regex("\\s+"), " ").trim()
+        return FormatPicker.sanitizeText(t)
+    }
+
+    /** A finished, version-matching update APK already in the cache, or null. */
+    fun cachedApk(context: Context, info: UpdateInfo?): File? {
+        if (info == null) return null
+        val dir = File(context.applicationContext.cacheDir, "updates")
+        val apk = File(dir, "update.apk")
+        val ver = File(dir, "update.version")
+        if (!apk.exists() || apk.length() <= 0L) return null
+        val saved = try { ver.readText().trim() } catch (_: Throwable) { "" }
+        if (saved != info.versionName) return null
+        if (info.sizeBytes > 0L && apk.length() != info.sizeBytes) return null
+        return apk
+    }
+
     /** Numeric compare: "2.1.0" is newer than "2.0.0". */
     fun isNewer(latest: String, current: String): Boolean {
         val a = Regex("\\d+").findAll(latest).map { it.value.toIntOrNull() ?: 0 }.toList()
@@ -182,6 +249,10 @@ object UpdateChecker {
                 if (!tmp.renameTo(out)) {
                     tmp.copyTo(out, true)
                     tmp.delete()
+                }
+                try {
+                    File(dir, "update.version").writeText(info.versionName)
+                } catch (_: Throwable) {
                 }
                 main.post {
                     cb.onProgress(100, out.length(), out.length())

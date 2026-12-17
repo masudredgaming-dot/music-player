@@ -949,3 +949,145 @@ NOT TESTED ON A REAL PHONE (no device or emulator here)
 - Instagram live download (login wall from the cloud IP).
 - Update banner with v2.1.0 while v2.0.0 is installed, and the Android installer
   prompt.
+
+
+================================================================================
+VERSION 2.2.0 - FIX ROUND 2 AFTER THE OWNER INSTALLED 2.1.0
+================================================================================
+
+VERSION
+  versionName 2.2.0, versionCode 18, package com.masud.musicplayer.
+  Framework-only Kotlin, dependencies { } still empty, Gradle 8.2, compileSdk 34,
+  build-tools 34.0.0, minSdk 24. build.sh unchanged (Termux).
+
+1. YOUTUBE 403 FIX (DownloadEngine.kt, Downloads.kt, LinkDetector.kt)
+- Research: fetched yt-dlp 2026.11.23 source (yt_dlp/extractor/youtube/_base.py)
+  and the yt-dlp PO Token guide. Findings:
+  * Since 2026.08.17, ALL formats from ANDROID_VR 1.65.10 are 403'd (yt-dlp PR
+    #17461 removed it from default clients). It was in the 2.1.0 list and is now
+    gone.
+  * yt-dlp 2026.11.23 default clients are tv_samsung, visionos, web.
+  * VISIONOS 1.02 (client 101) needs no PO token for normal videos and returned
+    a working itag 140 URL from this machine.
+- New client list (11): VISIONOS 1.02, ANDROID_VR 1.60.19, ANDROID_VR 1.61.48,
+  IOS 21.26.4, IOS 20.49.6, IOS 20.10.4, ANDROID 21.26.364, ANDROID 20.10.35,
+  TVHTML5_SIMPLY 1.0, WEB_EMBEDDED_PLAYER 2.20260708.00.00, WEB 2.20260708.00.00.
+  Each sends its own client name, version and User-Agent (values from yt-dlp).
+  WEB_EMBEDDED sends the thirdParty.embedUrl context that yt-dlp adds.
+- Headers: probe and download now both send Accept-Encoding: identity, the same
+  User-Agent/Referer/Origin and a Range request. The old download skipped Range on
+  a fresh file and used a plain GET; now it always sends Range: bytes=<existing>-.
+- Format pick: MediaFormat has nProtected; FormatPicker.pick prefers streams
+  without YouTube's "n" parameter when a plain stream exists. collectYtFormats
+  now also accepts muxed MP4 (itag 18 / formats with audio channels) as an audio
+  fallback. Within one client the app tries the best stream, then every other
+  usable stream, before moving to the next client.
+- 403 / 410 retry in Downloads.kt: downloadStream now loops. fetchOnce throws
+  HttpStatusException on any non-2xx response. On 4xx/5xx the downloader adds the
+  failed clientKey (for example VISIONOS/1.02) to an avoid set, calls
+  DownloadEngine.resolve(..., avoidClients, onStage) again, deletes the partial
+  file, updates the task title/format and retries the download, up to 4 tries.
+  After that the error text states the real HTTP code and keeps the Retry / Open
+  in browser / Share link buttons on the failed card.
+
+LIVE TESTS (same Kotlin resolver compiled on the JVM, real HTTPS, real files):
+  yt-dlp 2026.11.23 reference run from this machine:
+    player_client=visionos  -> itag 140 URL returned
+    player_client=android_vr -> itag 18 URL returned
+    player_client=tv_samsung -> no formats (storyboards only)
+    ios, web_embedded, web   -> "Requested format is not available"
+    other 7 videos           -> "Sign in to confirm you're not a bot" (cloud IP)
+  Our resolver, https://www.youtube.com/watch?v=dQw4w9WgXcQ:
+    picked itag 140, VISIONOS 1.02, 130 kbps, audio/mp4, 3,449,447 bytes.
+    Full download: HTTP 200 audio/mp4, 3,449,447 bytes, header ftypdash.
+    File saved as /tmp/yt22.bin (md5 confirmed same size as YouTube clen).
+  Avoid VISIONOS (simulates a 403 from it):
+    picked itag 18, ANDROID_VR 1.60.19, 444 kbps, audio/mp4, 11,829,048 bytes.
+    Range probe: HTTP 206, 16 bytes, header 00 00 00 18 66 74 79 70.
+  Avoid VISIONOS + ANDROID_VR 1.60.19:
+    picked itag 18, ANDROID_VR 1.61.48. Fallthrough works.
+  Same VISIONOS URL requested with a desktop User-Agent and with no User-Agent
+  still answered HTTP 206 from this IP, so the 403 is not caused by UA on this
+  network; it is caused by a refused/expired URL or a refused client (the old
+  ANDROID_VR 1.65.10 case). The re-resolve + client-avoid retry covers both.
+  Other videos (kJQP7kiw5Fk, fJ9rUzIMcZQ, OPf0YbXqDm0, JGwWNGJdvx8, 9bZkp7q19f0,
+  RgKAFK5djSk, 60ItHLz5WEA): still bot-walled from this cloud IP with yt-dlp too.
+
+2. HOME / NOW PLAYING / MINI GLOW RING (GlowRingView.kt, fragment_settings, Tabs)
+- GlowRingView rewritten: main SweepGradient ring (pink, purple, orange, gold, pink)
+  turning 360 degrees every 12 s plus a thin outer ring turning the other way every
+  18 s. Radius is 38.5% of the smaller side, stroke is max(3.2dp, 4.5% of side),
+  with a 2.6x glow stroke and 4.6x halo stroke. Both animators invalidate every
+  frame and run only when playing (ValueAnimator INFINITE, LinearInterpolator).
+- Shown around Home hero disc, Now Playing vinyl (portrait/land) and mini player
+  art. HomeTab adds a Player listener and calls renderHero on every state change,
+  so the ring starts on play and pauses on pause. Mini player ring updates in
+  MainActivity.renderMini.
+- New setting: Settings > Rotating glow ring, stored as UserData.OPT_RING_MOTION
+  (default ON). Off hides the ring and stops both animators. Toggling updates the
+  mini player ring at once.
+- Detach cancels both animators; no leaked ticker.
+
+3. UPDATE BANNER WITH NUMBERED CHANGES (UpdateChecker.kt, MainActivity.kt,
+   activity_main.xml, Tabs.kt)
+- UpdateChecker.numberedNotes(body) parses GitHub markdown: headings, - / * / +
+  bullets and 1. lines; strips bold, code, links, separators, tables, code fences,
+  asset file lines and blank lines; renumbers as 1. 2. 3. (max 12, 170 chars each).
+- New banner layout in activity_main.xml: title, "vX • size MB", the numbered
+  change list, and three buttons: Update now, Later, Skip version, plus close.
+- Update now downloads the APK (progress shown on the button) and opens the
+  Android installer right away. A cached APK is reused only when it matches the
+  new version and size (sidecar updates/update.version).
+- Later hides the banner until the next launch. Skip version saves the version in
+  UserData; the banner stays hidden for that version and comes back for any newer
+  version.
+- Settings > Check for updates shows the same numbered list in a dialog with
+  Update now / Later / Skip this version, progress in the dialog, and real error
+  text if the download fails.
+
+4. POLISH, TRANSITIONS, BUG REVIEW
+- Bottom nav: single pink pill (nav_pill) slides behind the active tab over 240 ms
+  with a decelerate curve instead of popping; active icon + label stay white and
+  bold, inactive tabs clean; a light pulse marks the new active tab.
+- Page swaps: container fades from 0.2 alpha, rises 16dp and settles from 0.992
+  scale in 260 ms. Press scale + ripple + haptic stays on every clickable view.
+  Setting state labels fade when they change (ClayMotion.swapText). Download
+  quality chips pulse on select. List rows keep the staggered fade-in, mini bar
+  keeps slide-up, Now Playing keeps the clay open/close transition.
+- Bug review fixes in this round:
+  * Download retry no longer ends on the first 403; temp file is cleaned before a
+    new URL is fetched so two formats are never mixed in one file.
+  * Update APK cache is version-checked, so an old cached APK cannot be installed
+    for a newer release.
+  * Update banner buttons/text reset when a new check returns; error messages
+    include the real reason.
+  * GlowRingView animators cancel on detach; no duplicate ticker after visiting
+    Home/Now Playing many times.
+  * About dialog fallback version updated to 2.2.0.
+- Other crash checks (null song, empty library, offline, missing file picker,
+  finish during update download) already use null checks/try-catch from 2.1.0;
+  no new crash path found in the changed files.
+
+FILES CHANGED (v2.2.0)
+  app/build.gradle.kts (versionCode 18, versionName 2.2.0)
+  DownloadEngine.kt, Downloads.kt, LinkDetector.kt, GlowRingView.kt,
+  UpdateChecker.kt, UpdateFileProvider.kt (unchanged, uses update.apk path),
+  MainActivity.kt, Tabs.kt, ClayMotion.kt, DownloadActivity.kt, UserData.kt,
+  activity_main.xml, fragment_settings.xml, drawable/bg_nav_pill.xml (new),
+  README.md, BUILD-REPORT.txt.
+
+BUILD RESULT
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0): BUILD SUCCESSFUL.
+- aapt2 dump badging: com.masud.musicplayer, versionCode 18, versionName 2.2.0.
+- APK: MUSIC-PLAYER-2.2.0-debug.apk, 1,637,447 bytes (md5 in final report).
+- Project ZIP: MUSIC-PLAYER-v2.2.0.zip (flat root, no build output, no
+  local.properties).
+
+NOT TESTED ON A REAL PHONE (no device or emulator here)
+- APK install/launch, the visible glow rotation on Home, the sliding nav pill,
+  new banner layout on a small screen.
+- YouTube download from the owner's phone network for videos this cloud IP
+  cannot reach, and the in-app 403 retry on a real expired URL.
+- Update banner showing v2.2.0 while v2.1.0 is installed, skip/next-version
+  memory, and the Android installer prompt.

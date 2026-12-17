@@ -241,7 +241,7 @@ class DownloadActivity : Activity() {
         hintCard.addView(body("• Files are saved to the Music+ folder and added to your library at once.\n" +
             "• Downloads run in the background with a progress notification.\n" +
             "• A failed or cancelled download never leaves a half file in your library.\n" +
-            "• YouTube is tried with 8 app clients, Facebook with its embed player and TikTok with its web data.\n" +
+            "• YouTube is tried with 11 app clients and every link is re-checked if the server returns HTTP 403. Facebook uses its embed player and TikTok its web data.\n" +
             "• If a link still cannot be read, the card shows the reason and buttons to open the link in your browser or share it to another app."))
         hintCard.addView(riskNote())
         root.addView(hintCard)
@@ -269,6 +269,7 @@ class DownloadActivity : Activity() {
                 setOnClickListener {
                     quality = q
                     renderQualityChips()
+                    (qualityRow.getChildAt(index) as? View)?.let { ClayMotion.pulse(it) }
                 }
             }
             qualityRow.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply {

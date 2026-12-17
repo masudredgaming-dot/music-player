@@ -1036,46 +1036,69 @@ class SettingsTab : Fragment() {
         val updateState = root.findViewById<TextView>(R.id.row_update_state)
         root.findViewById<View>(R.id.row_update).setOnClickListener {
             val host = activity ?: return@setOnClickListener
-            updateState.text = "Checking GitHub for the latest version…"
+            ClayMotion.swapText(updateState, "Checking GitHub for the latest version…")
             UpdateChecker.check(ctx) { info, reachable ->
                 if (rootView == null || host.isFinishing) return@check
                 val current = UpdateChecker.installedVersion(ctx)
                 if (!reachable) {
-                    updateState.text = "Could not check for updates. Check your internet."
+                    ClayMotion.swapText(updateState, "Could not check for updates. Check your internet.")
                     ctx.toast("Offline. Check your internet and try again.")
                 } else if (info == null) {
-                    updateState.text = "You are on the latest version (v$current)"
+                    ClayMotion.swapText(updateState, "You are on the latest version (v$current)")
                     ctx.toast("You are on the latest version (v$current)")
+                } else if (UserData.skippedUpdate(ctx) == info.versionName) {
+                    ClayMotion.swapText(updateState, "v${info.versionName} skipped. A newer version will be offered here.")
+                    ctx.toast("v${info.versionName} is skipped. You will see the next newer version.")
                 } else {
                     val size = info.sizeText()
-                    updateState.text = "New version ${info.versionName} is available"
+                    ClayMotion.swapText(updateState, "New version ${info.versionName} is available")
+                    val notes = UpdateChecker.numberedNotesText(info.notes)
+                    val message = "MUSIC PLAYER v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "") +
+                        "\n\nWhat's new\n$notes"
                     val dialog = AlertDialog.Builder(ctx)
                         .setTitle("New version available")
-                        .setMessage("MUSIC PLAYER v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "") + "\n\nDownload and install the update?")
-                        .setPositiveButton("Download", null)
-                        .setNegativeButton("Later", null)
+                        .setMessage(message)
+                        .setPositiveButton("Update now", null)
+                        .setNeutralButton("Later", null)
+                        .setNegativeButton("Skip this version", null)
                         .create()
                     dialog.show()
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+                        UserData.skipUpdate(ctx, info.versionName)
+                        ClayMotion.swapText(updateState, "v${info.versionName} skipped. A newer version will be offered here.")
+                        ctx.toast("v${info.versionName} skipped")
+                        try { dialog.dismiss() } catch (_: Throwable) {}
+                    }
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
-                        dialog.setMessage("Downloading update… 0%")
+                        val pos = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                        pos?.isEnabled = false
+                        val cached = UpdateChecker.cachedApk(ctx, info)
+                        if (cached != null) {
+                            try { dialog.dismiss() } catch (_: Throwable) {}
+                            val opened = UpdateChecker.install(host, cached)
+                            if (!opened) ctx.toast("Allow installs from Music Player, then tap Update now again.")
+                            return@setOnClickListener
+                        }
+                        dialog.setMessage(message + "\n\nDownloading update… 0%")
                         UpdateChecker.download(ctx, info, object : UpdateChecker.DownloadCallback {
                             override fun onProgress(percent: Int, done: Long, total: Long) {
                                 try {
-                                    dialog.setMessage("Downloading update… " + (if (percent >= 0) "$percent%" else "…"))
+                                    dialog.setMessage(message + "\n\nDownloading update… " + (if (percent >= 0) "$percent%" else "…"))
                                 } catch (_: Throwable) {
                                 }
                             }
 
                             override fun onDone(file: java.io.File) {
                                 try { dialog.dismiss() } catch (_: Throwable) {}
+                                ClayMotion.swapText(updateState, "Update downloaded. Opening installer…")
                                 val opened = UpdateChecker.install(host, file)
-                                if (!opened) ctx.toast("Allow installs from Music Player, then tap Download again.")
+                                if (!opened) ctx.toast("Allow installs from Music Player, then tap Update now again.")
                             }
 
-                            override fun onError(message: String) {
+                            override fun onError(message2: String) {
+                                pos?.isEnabled = true
                                 try {
-                                    dialog.dismiss()
+                                    dialog.setMessage(message + "\n\nDownload failed: " + message2.ifBlank { "check your internet" })
                                 } catch (_: Throwable) {
                                 }
                                 ctx.toast("Update not downloaded. Check your internet and try again.")
@@ -1085,6 +1108,23 @@ class SettingsTab : Fragment() {
                 }
             }
         }
+
+        val ringState = root.findViewById<TextView>(R.id.row_ring_state)
+        fun renderRingState() {
+            val on = UserData.optBool(ctx, UserData.OPT_RING_MOTION, true)
+            ringState.text = if (on) "On • colour ring spins while music plays" else "Off • ring is hidden"
+        }
+        renderRingState()
+        root.findViewById<View>(R.id.row_ring_motion).setOnClickListener {
+            val on = !UserData.optBool(ctx, UserData.OPT_RING_MOTION, true)
+            UserData.setOptBool(ctx, UserData.OPT_RING_MOTION, on)
+            renderRingState()
+            val host = activity
+            host?.findViewById<GlowRingView>(R.id.mini_glow)?.setPlaying(Player.current != null && Player.wantsPlay)
+            val p = ThemeManager.palette(ctx)
+            ctx.toast(if (on) "Glow ring motion on" else "Glow ring motion off")
+            ClayMotion.pulse(root.findViewById(R.id.row_ring_motion))
+        }
         root.findViewById<View>(R.id.row_permissions).setOnClickListener {
             startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
@@ -1092,9 +1132,9 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.1.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.2.0"
             } catch (e: Exception) {
-                "2.1.0"
+                "2.2.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")

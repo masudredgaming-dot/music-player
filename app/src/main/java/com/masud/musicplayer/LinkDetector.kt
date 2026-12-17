@@ -36,7 +36,10 @@ data class MediaFormat(
     val mime: String,
     val bitrate: Int,
     val url: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    // True when the media URL carries YouTube's "n" throttle parameter. Such URLs still
+    // download but are slower, so a format without it is preferred when both exist.
+    val nProtected: Boolean = false
 )
 
 object LinkDetector {
@@ -162,7 +165,9 @@ object FormatPicker {
         val audio = formats.filter { it.url.isNotBlank() && it.mime.lowercase().startsWith("audio/") }
         if (audio.isEmpty()) return null
         val m4a = audio.filter { it.mime.lowercase().startsWith("audio/mp4") }
-        val pool = if (m4a.isNotEmpty()) m4a else audio
+        val basePool = if (m4a.isNotEmpty()) m4a else audio
+        val plain = basePool.filter { !it.nProtected }
+        val pool = if (plain.isNotEmpty()) plain else basePool
         return when (quality) {
             AudioQuality.BEST -> pool.maxByOrNull { it.bitrate }
             AudioQuality.AAC -> {
@@ -171,8 +176,10 @@ object FormatPicker {
             }
             AudioQuality.SMALL -> {
                 val lowPool = if (pool.any { it.bitrate in 1..80_000 }) pool else audio
-                val low = lowPool.filter { it.bitrate in 1..80_000 }
-                if (low.isNotEmpty()) low.minByOrNull { it.bitrate } else lowPool.minByOrNull { it.bitrate }
+                val plainLow = lowPool.filter { !it.nProtected }
+                val usePool = if (plainLow.isNotEmpty()) plainLow else lowPool
+                val low = usePool.filter { it.bitrate in 1..80_000 }
+                if (low.isNotEmpty()) low.minByOrNull { it.bitrate } else usePool.minByOrNull { it.bitrate }
             }
         }
     }
