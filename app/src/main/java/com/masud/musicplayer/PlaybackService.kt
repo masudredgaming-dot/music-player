@@ -244,9 +244,9 @@ class PlaybackService : MediaBrowserService() {
 
     private fun pushSession(song: Song) {
         val meta = MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, song.title)
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, song.artist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, song.album)
+            .putString(MediaMetadata.METADATA_KEY_TITLE, song.uiTitle)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, song.uiArtist)
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, song.uiAlbum)
             .putLong(MediaMetadata.METADATA_KEY_DURATION, song.durationMs)
         val bmp = artBitmap
         if (bmp != null && artSongId == song.id) {
@@ -283,8 +283,8 @@ class PlaybackService : MediaBrowserService() {
         val playing = Player.wantsPlay
         builder
             .setSmallIcon(R.drawable.ic_music)
-            .setContentTitle(song?.title ?: "MUSIC PLAYER")
-            .setContentText(song?.artist ?: "Pick a song from your library")
+            .setContentTitle(song?.uiTitle ?: "MUSIC PLAYER")
+            .setContentText(song?.uiArtist?.takeIf { it.isNotBlank() } ?: "Pick a song from your library")
             .setContentIntent(open)
             .setOngoing(playing)
             .setColor(ThemeManager.notificationAccent(this))
@@ -392,8 +392,8 @@ class PlaybackService : MediaBrowserService() {
     private fun songItem(song: Song): MediaBrowser.MediaItem {
         val desc = android.media.MediaDescription.Builder()
             .setMediaId("song:" + song.id)
-            .setTitle(song.title)
-            .setSubtitle(song.artist)
+            .setTitle(song.uiTitle)
+            .setSubtitle(song.uiArtist)
             .build()
         return MediaBrowser.MediaItem(desc, MediaBrowser.MediaItem.FLAG_PLAYABLE)
     }

@@ -785,6 +785,69 @@ object AudioFx {
         return parts.joinToString(" • ")
     }
 
+    // ---- reset (v2.3) ----
+
+    /** Clears every stored per-song speed/pitch tweak. */
+    fun clearSongOverrides() {
+        try {
+            safePrefs()?.edit()?.remove("song_speed_v18")?.apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Puts EQ bands, bass, virtualizer, loudness, normalizer and speed/pitch/balance back to normal. */
+    @Synchronized
+    fun resetAll() {
+        preset = PRESET_FLAT
+        for (i in bandLevelsMb.indices) bandLevelsMb[i] = 0
+        eqOn = false
+        bassOn = false
+        virtualizerOn = false
+        loudOn = false
+        normaliseOn = false
+        bassStrength = 0
+        virtualizerStrength = 0
+        loudGainMb = 0
+        playbackSpeed = 1f
+        playbackPitch = 1f
+        playbackBalance = 0f
+        clearSongOverrides()
+        applyAll()
+        save()
+        notifyChanged()
+    }
+
+    /**
+     * Called when a new song starts. When "Reset custom tweaks on next song" is on
+     * (default), manual EQ curve, effect toggles and speed/pitch go back to normal and a
+     * manual (Custom) curve drops to Flat. A named preset the user picked stays.
+     */
+    @Synchronized
+    fun onSongStart(context: Context) {
+        try {
+            if (!UserData.optBool(context, UserData.OPT_AUTO_RESET_SOUND, true)) return
+            val changedTransport = playbackSpeed != 1f || playbackPitch != 1f || playbackBalance != 0f
+            playbackSpeed = 1f
+            playbackPitch = 1f
+            playbackBalance = 0f
+            clearSongOverrides()
+            if (preset == PRESET_CUSTOM) {
+                preset = PRESET_FLAT
+                for (i in bandLevelsMb.indices) bandLevelsMb[i] = 0
+                eqOn = false
+                bassOn = false
+                virtualizerOn = false
+                loudOn = false
+                applyAll()
+            }
+            if (changedTransport || preset == PRESET_FLAT) {
+                save()
+                notifyChanged()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     // ---- persistence ----
 
     private fun load() {

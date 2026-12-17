@@ -108,8 +108,8 @@ class QueueActivity : Activity() {
             rows.add(
                 Row(
                     key = "q:$i",
-                    title = (if (i == cur) "▶ " else "") + s.title,
-                    subtitle = s.artist + (if (UserData.isUnfav(this, s.id)) " • Unfav" else ""),
+                    title = (if (i == cur) "▶ " else "") + s.uiTitle,
+                    subtitle = s.uiArtist + (if (UserData.isUnfav(this, s.id)) " • Unfav" else ""),
                     trailing = formatTime(s.durationMs),
                     art = s.artworkUri,
                     songId = s.id

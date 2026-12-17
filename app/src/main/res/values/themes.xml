@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MusicPlayer" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorPrimary">@color/accent_purple</item>
         <item name="android:colorPrimaryDark">@color/bg_black</item>
         <item name="android:colorAccent">@color/accent_purple</item>

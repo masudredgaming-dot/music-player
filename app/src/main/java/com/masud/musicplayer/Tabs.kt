@@ -43,6 +43,14 @@ class HomeTab : Fragment() {
         list.addHeaderView(head, null, false)
         val ad = RowAdapter(inflater.context, rows)
         ad.onRowClick = { row -> playRow(row) }
+        // Quick win: long-press a song on Home for options (favorite, queue, playlist, tags).
+        ad.onRowLongClick = { row, _ ->
+            val ctx = inflater.context
+            row.songId?.let { id ->
+                LibraryRepository.songById(id)?.let { showSongMenu(ctx, it) }
+            }
+            true
+        }
         list.adapter = ad
 
         head.findViewById<View>(R.id.hero_play).setOnClickListener { togglePlayFromHero() }
@@ -72,6 +80,7 @@ class HomeTab : Fragment() {
 
         // Hero artwork is a disc: clip it to a circle so the glow ring sits around it.
         val heroArt = head.findViewById<ImageView>(R.id.hero_artwork)
+        heroArt.background = SphereDrawable.accent(ThemeManager.palette(inflater.context).accent)
         heroArt.clipToOutline = true
         heroArt.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
@@ -98,11 +107,14 @@ class HomeTab : Fragment() {
         LibraryRepository.addListener(listener)
         Player.addListener(listener)
         refresh()
+        // Gentle live float on the hero disc (light translation only).
+        header?.findViewById<View>(R.id.hero_disc)?.let { ClayMotion.float(it, true) }
     }
 
     override fun onPause() {
         LibraryRepository.removeListener(listener)
         Player.removeListener(listener)
+        header?.findViewById<View>(R.id.hero_disc)?.let { ClayMotion.float(it, false) }
         super.onPause()
     }
 
@@ -176,9 +188,11 @@ class HomeTab : Fragment() {
             return
         }
         if (card.visibility != View.VISIBLE) ClayMotion.show(card)
-        head.findViewById<TextView>(R.id.continue_title).text = song.title
+        head.findViewById<TextView>(R.id.continue_title).text = song.uiTitle
+        val artist = song.uiArtist
         head.findViewById<TextView>(R.id.continue_sub).text =
-            "${formatTime(Player.position.toLong())} / ${formatTime(Player.duration.toLong())} • ${song.artist}"
+            "${formatTime(Player.position.toLong())} / ${formatTime(Player.duration.toLong())}" +
+                (if (artist.isNotBlank()) " • $artist" else "")
         Artwork.load(ctx, song.artworkUri, head.findViewById(R.id.continue_art))
     }
 
@@ -203,9 +217,9 @@ class HomeTab : Fragment() {
             return
         }
         play.isEnabled = true
-        title.text = song.title
-        artist.text = song.artist
-        artist.visibility = if (song.artist.isBlank()) View.GONE else View.VISIBLE
+        title.text = song.uiTitle
+        artist.text = song.uiArtist
+        artist.visibility = if (song.uiArtist.isBlank()) View.GONE else View.VISIBLE
         Artwork.load(ctx, song.artworkUri, art)
         play.setImageResource(if (Player.wantsPlay) R.drawable.ic_pause else R.drawable.ic_play)
         glow.setPlaying(Player.current != null && Player.wantsPlay)
@@ -1132,9 +1146,9 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.2.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.3.0"
             } catch (e: Exception) {
-                "2.2.0"
+                "2.3.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")

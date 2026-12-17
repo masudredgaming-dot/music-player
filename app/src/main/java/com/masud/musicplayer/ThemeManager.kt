@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
@@ -427,55 +428,25 @@ object ThemeManager {
         return ripple(p, body)
     }
 
-    /** Round clay icon button. */
+    /** Round clay icon button, now a glossy 3D sphere. */
     fun clayIconDrawable(context: Context): Drawable {
         val p = palette(context)
         DISPLAY_DENSITY = context.resources.displayMetrics.density
-        val r = 999f * DISPLAY_DENSITY
-        return ripple(p, claySurface(p, r, p.raisedTop, p.raisedBottom, shadowAlpha = 0.55f, oval = true))
+        val sphere = SphereDrawable(lighten(p.raisedTop, 0.60f), p.raisedTop, p.raisedBottom)
+        return ripple(p, sphere)
     }
 
-    /** Hero round play button: glow halo + accent ring + gradient face + specular gloss. */
+    /** Hero round play button: glossy 3D sphere with a real pressed state. */
     fun clayHeroDrawable(context: Context): Drawable {
         val p = palette(context)
-        val dpi = context.resources.displayMetrics.density
-        DISPLAY_DENSITY = dpi
-        val r = 999f * dpi
-        val halo = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(withAlpha(p.accent, 0.16f))
-        }
-        val ring = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(dpi, 2f), withAlpha(lighten(p.accent, 0.5f), 0.75f))
-        }
-        val face = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(lighten(p.accent, 0.38f), p.accent, p.accentDeep)
-        ).apply {
-            shape = GradientDrawable.OVAL
-            setStroke(dp(dpi, 1.5f), withAlpha(Color.WHITE, 0.70f))
-        }
-        val gloss = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(withAlpha(Color.WHITE, 0.42f), withAlpha(Color.WHITE, 0f))
-        ).apply { shape = GradientDrawable.OVAL }
-        val ld = LayerDrawable(arrayOf(halo, ring, face, gloss))
-        ld.setLayerInset(0, 0, 0, 0, 0)
-        ld.setLayerInset(1, dp(dpi, 4f), dp(dpi, 4f), dp(dpi, 4f), dp(dpi, 4f))
-        ld.setLayerInset(2, dp(dpi, 6f), dp(dpi, 6f), dp(dpi, 6f), dp(dpi, 6f))
-        ld.setLayerInset(3, dp(dpi, 11f), dp(dpi, 9f), dp(dpi, 11f), dp(dpi, 26f))
+        DISPLAY_DENSITY = context.resources.displayMetrics.density
+        val normal = SphereDrawable(lighten(p.accent, 0.62f), p.accent, p.accentDeep)
+        val pressed = SphereDrawable(
+            lighten(p.accent, 0.36f), blend(p.accent, p.accentDeep, 0.5f), p.accentDeep
+        )
         val sl = StateListDrawable()
-        val pressedFace = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(p.accent, p.accentDeep)
-        ).apply { shape = GradientDrawable.OVAL }
-        val pressed = LayerDrawable(arrayOf(halo, face, pressedFace))
-        pressed.setLayerInset(0, 0, 0, 0, 0)
-        pressed.setLayerInset(1, dp(dpi, 6f), dp(dpi, 6f), dp(dpi, 6f), dp(dpi, 6f))
-        pressed.setLayerInset(2, dp(dpi, 6f), dp(dpi, 6f), dp(dpi, 6f), dp(dpi, 6f))
         sl.addState(intArrayOf(android.R.attr.state_pressed), ripple(p, pressed))
-        sl.addState(StateSet.WILD_CARD, ripple(p, ld))
+        sl.addState(StateSet.WILD_CARD, ripple(p, normal))
         return sl
     }
 
@@ -574,12 +545,9 @@ object ThemeManager {
                 view.elevation = p.elevation * 0.95f * d
             }
             name == "disc" -> {
-                view.background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR, intArrayOf(p.vinylTop, p.vinylBottom)
-                ).apply {
-                    shape = GradientDrawable.OVAL
-                    setStroke(dp(d, 5f), p.vinylRing)
-                }
+                view.background = SphereDrawable(
+                    lighten(p.vinylTop, 0.42f), p.vinylTop, p.vinylBottom
+                )
                 view.elevation = p.elevation * 1.15f * d
             }
         }
@@ -635,7 +603,20 @@ object ThemeManager {
         ""
     }
 
+    private val uprightRegular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    private val uprightBold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
+
     private fun colorText(view: TextView, p: Palette) {
+        // v2.3 crisp text: upright sans-serif (no italic, no fake slant, no blurry shadow).
+        try {
+            val bold = view.typeface?.isBold == true || (view.paint.flags and android.graphics.Paint.FAKE_BOLD_TEXT_FLAG) != 0
+            val wanted = if (bold) uprightBold else uprightRegular
+            if (view.typeface !== wanted) view.typeface = wanted
+            if (view.paint.textSkewX != 0f) view.paint.textSkewX = 0f
+            if (view.shadowColor != 0 || view.shadowRadius > 0f) view.setShadowLayer(0f, 0f, 0f, 0)
+            view.paint.isFakeBoldText = false
+        } catch (_: Throwable) {
+        }
         // Base size is cached once, so repeated paints never multiply the scale.
         val base = (view.getTag(R.id.tag_text_base) as? Float) ?: view.textSize.also {
             view.setTag(R.id.tag_text_base, it)

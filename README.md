@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.2.0 (versionCode 18)  
+**Version:** 2.3.0 (versionCode 19)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -11,7 +11,33 @@ no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoP
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
 
-## What is new in 2.2.0
+## What is new in 2.3.0
+
+- **Sound reset + auto reset:** the Sound screen and the bottom sound sheet now have a clear
+  **Reset sound to normal** button. It puts EQ bands, bass, virtualizer, loudness,
+  normalizer, speed (1.0x), pitch (1.0x) and balance back to normal at once. A new switch
+  **Reset custom tweaks on next song** (default On) makes every new song start with normal
+  sound; only a named preset you picked (Bass, Rock, your saved preset...) stays.
+- **Crystal-clear text:** all text uses upright sans-serif (no italic, no fake slant, no
+  blurry shadow), and the card tilt effect is removed so text never leans while you touch
+  it.
+- **Title and artist cleanup everywhere:** underscores, "Official", "Topic" and junk tags are
+  removed in the mini player, Home hero, Continue Listening, Library rows, Playlists,
+  queue, widget, notification and Android Auto. "Artist - Title" is split into artist and
+  title. Saved tag edits are cleaned on rescan and when read. If the artist is missing, the
+  artist line is hidden instead of showing "Unknown artist".
+- **Glossy 3D spheres:** collection icons, the play buttons, the Home disc, the mini player
+  artwork and the Now Playing disc are drawn as glossy spheres with a radial highlight
+  top-left, a darker bottom-right, a soft drop shadow below and a small specular highlight.
+  They keep the small press scale on tap.
+- **Live motion:** the colour ring keeps spinning on Home, Now Playing and the mini player;
+  the Home hero disc floats gently; the mini player has a smooth progress bar and live
+  equalizer bars; Now Playing has its animated bars and rotating disc.
+- **Quick extras:** swipe down on Now Playing to close it; long-press a song on Home for
+  options (favorite, Unfav, play next, add to playlist, lyrics, edit tags).
+
+### Version 2.2.0 highlights
+
 
 - **YouTube 403 fix:** the client list now follows yt-dlp 2026.11.23 (VISIONOS first, then
   ANDROID_VR 1.60.19 / 1.61.48, IOS 21.26.4 / 20.49.6 / 20.10.4, ANDROID 21.26.364 /

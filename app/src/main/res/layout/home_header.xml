@@ -37,6 +37,7 @@
         android:padding="16dp">
 
         <FrameLayout
+            android:id="@+id/hero_disc"
             android:layout_width="108dp"
             android:layout_height="108dp">
 

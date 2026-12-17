@@ -79,6 +79,7 @@ object Player {
     private var speed = 1f
     private var pitch = 1f
     private var balance = 0f
+    private var lastSoundSongId = -1L
 
     private var queue: MutableList<Song> = mutableListOf()
     private var order: MutableList<Int> = mutableListOf()   // queue indexes in play order
@@ -441,6 +442,9 @@ object Player {
         wantsPlay = autoPlay
         ended = false
 
+        // Per-song auto reset (v2.3): a new song starts with normal sound unless a preset is picked.
+        soundForSong(ctx, song)
+
         // Per-song speed and pitch memory, falling back to the saved global values.
         val override = AudioFx.songOverride(song.id)
         if (override != null) {
@@ -530,6 +534,15 @@ object Player {
             startService(ctx)
         } catch (_: Exception) { /* Playback UI stays usable if service start is restricted. */ }
         changed()
+    }
+
+    private fun soundForSong(ctx: Context, song: Song) {
+        if (song.id == lastSoundSongId) return
+        lastSoundSongId = song.id
+        try {
+            AudioFx.onSongStart(ctx)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun songStarted(ctx: Context, song: Song) {
@@ -900,6 +913,7 @@ object Player {
             CrashLog.handled(ctx, t, "AudioFx.attach gapless")
         }
         songStarted(ctx, song)
+        soundForSong(ctx, song)
         applyPlaybackParams()
         fadeFactor = 1f
         applyVolume()
@@ -955,6 +969,7 @@ object Player {
                     } catch (_: Throwable) {
                     }
                     songStarted(ctx, song)
+                    soundForSong(ctx, song)
                     applyPlaybackParams()
                     fadeFactor = 0f
                     applyVolume()
@@ -1077,6 +1092,16 @@ object Player {
             AudioFx.saveSongOverride(song.id, speed, pitch)
         } catch (_: Throwable) {
         }
+    }
+
+    /** Resets live speed, pitch and balance to normal (used by the sound Reset button). */
+    fun resetSound() {
+        speed = 1f
+        pitch = 1f
+        balance = 0f
+        applyPlaybackParams()
+        applyVolume()
+        changed()
     }
 
     /** -1 full left, 0 centre, +1 full right. Real MediaPlayer volume per channel. */

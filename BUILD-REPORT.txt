@@ -1091,3 +1091,101 @@ NOT TESTED ON A REAL PHONE (no device or emulator here)
   cannot reach, and the in-app 403 retry on a real expired URL.
 - Update banner showing v2.2.0 while v2.1.0 is installed, skip/next-version
   memory, and the Android installer prompt.
+
+================================================================================
+MUSIC PLAYER v2.3.0 — SOUND RESET, CRISP TEXT, TITLE CLEANUP & 3D SPHERES
+================================================================================
+
+VERSION
+- versionName 2.3.0, versionCode 19, package com.masud.musicplayer.
+- Framework-only Kotlin, empty dependencies block, Gradle 8.2, compileSdk 34,
+  build-tools 34.0.0, build.sh unchanged and still valid for Termux.
+
+1. SOUND / EQ RESET (must do)
+- New AudioFx.resetAll(): EQ bands to 0 dB, preset Flat, EQ off, bass off,
+  virtualizer off, loudness off, normalizer off, strengths to 0, speed 1.0x,
+  pitch 1.0x, balance centre, and all saved per-song speed/pitch overrides
+  cleared. Player.resetSound() also writes 1.0x / 0.0 live to the MediaPlayer.
+- Clear "Reset sound to normal" button:
+  * Sound screen (Settings > Sound): replaces the old reset, at the bottom.
+  * Bottom sound sheet (tap the sound bar above the mini player): new button.
+- New option "Reset custom tweaks on next song" (UserData.OPT_AUTO_RESET_SOUND,
+  default ON) in both sound panels. In Player.loadAndPlay / gapless / crossfade
+  AudioFx.onSongStart() runs once per new song id: speed, pitch and balance go
+  back to 1.0x / centre, per-song speed overrides are cleared, and a manual
+  Custom EQ curve drops to Flat with effects off. A named preset the user picked
+  (Bass, Rock, Vocal, Night or a saved custom preset) stays.
+
+2. CRYSTAL-CLEAR TEXT + TITLE CLEANUP (must do)
+- ThemeManager.colorText() now forces upright sans-serif (regular or bold)
+  on every TextView, clears text skew (textSkewX = 0), removes fake bold and
+  clears any text shadow layer. themes.xml fontFamily changed from "sans" to
+  "sans-serif". ClayMotion card 3D tilt is disabled, so text never leans while
+  touching a card.
+- cleanTitle() fixes: junk artist values ("<unknown>", "Unknown artist",
+  "unknown", "unknown_artist", "download", "N/A"...) become empty before the
+  "Artist - Title" split, so the split works for tagged AND file-name titles;
+  trailing "Official", "Topic", "Channel" words are removed; underscores are
+  removed from the final title; the result is idempotent.
+- Song.uiTitle / uiArtist / uiAlbum: every screen now reads cleaned text:
+  mini player, Home hero, Continue Listening, Library rows, Playlists, Queue,
+  widget, notification, Android Auto media items, long-press menu title.
+  Artist line is hidden when the artist is empty (no "Unknown artist").
+- Stored data cleanup: UserData.cleanTagOverrides() cleans saved tag edits on
+  every rescan; LibraryRepository applies cleanSong() to every song read from
+  MediaStore + overrides, so old entries are cleaned at read time too.
+- JVM test (work21/jvm/Test23.kt): "Jaane_Kyun_-_Tanveer_Evan" -> split;
+  "Akash আকাশ Official Video" -> "Akash আকাশ"; "Anuv Jain - Aise Tu Laga
+  (Official Video)" + "<unknown>" -> "Aise Tu Laga" / "Anuv Jain";
+  "Artist_-_Title" -> Title / Artist; underscores removed; idempotent.
+
+3. GLOSSY 3D SPHERES (must do)
+- New SphereDrawable: radial gradient (light top-left, base, dark bottom-right),
+  soft drop shadow below the ball, bright rim and a small rotated specular
+  highlight. Used for: playlist/collection icon circles (RowAdapter), round
+  icon buttons (ThemeManager.clayIconDrawable), hero/play buttons
+  (clayHeroDrawable), Now Playing disc, Home hero artwork, mini artwork.
+  Press scale/pulse from ClayMotion stays on every button.
+
+4. LIVE MOTION (must do, light)
+- Colour ring keeps spinning on Home hero, mini player and Now Playing.
+- Home hero disc has a gentle up/down float (ClayMotion.float, stopped in
+  onPause). Mini player now has a thin smooth progress bar (updated every
+  450 ms only while MainActivity is started) and small animated equalizer
+  bars. Now Playing keeps its rotating disc, animated bars and breathe.
+
+5. QUICK EXTRAS
+- Swipe down on Now Playing to close it.
+- Long-press a song on Home opens the song menu (favorite, Unfav, play next,
+  add to playlist, lyrics, edit tags). Existing snackbar/toast feedback kept.
+
+BUG REVIEW NOTES
+- Sound sheet Reset rebuilds its controls safely inside try/catch (safe{}).
+- Mini progress layout updates are skipped when duration is 0 or no song.
+- Auto-reset is guarded with try/catch and only runs once per song id.
+- All new drawables/views handle zero size; no new listeners are added
+  without matching removal (ticker removed in onStop, float stopped in onPause).
+
+FILES CHANGED (v2.3.0)
+  app/build.gradle.kts (versionCode 19, versionName 2.3.0)
+  SphereDrawable.kt (new), ThemeManager.kt, ClayMotion.kt, LinkDetector.kt,
+  Song.kt, LibraryRepository.kt, UserData.kt, AudioFx.kt, Player.kt,
+  AudioTuneActivity.kt, SoundSheetActivity.kt, Adapters.kt, MainActivity.kt,
+  Tabs.kt, NowPlayingActivity.kt, QueueActivity.kt, WidgetProvider.kt,
+  PlaybackService.kt, Utils.kt, themes.xml, home_header.xml,
+  view_mini_player.xml, drawable/bg_progress_track.xml (new),
+  drawable/bg_progress_fill.xml (new), README.md, BUILD-REPORT.txt.
+
+BUILD RESULT
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0): BUILD SUCCESSFUL.
+- aapt2 dump badging: com.masud.musicplayer, versionCode 19, versionName 2.3.0.
+- APK: MUSIC-PLAYER-2.3.0-debug.apk. Project ZIP: MUSIC-PLAYER-v2.3.0.zip
+  (flat root, no build output, no local.properties).
+
+NOT TESTED ON A REAL PHONE (no device or emulator here)
+- The visible look of the spheres, crisp text, float/breathe, mini progress
+  bar and swipe-down close.
+- Sound reset/auto-reset on a device with real audio effects (the code paths
+  are guarded; only JVM text tests and the build ran here).
+- Update banner showing v2.3.0 while v2.2.0 is installed and the installer.

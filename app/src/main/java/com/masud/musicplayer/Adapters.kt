@@ -32,8 +32,9 @@ data class Row(
 
 fun songRow(song: Song, contextIds: List<Long>): Row = Row(
     key = "s:${song.id}",
-    title = song.title,
-    subtitle = listOf(song.artist, song.album).filter { it.isNotBlank() }.joinToString(" • "),
+    title = song.uiTitle,
+    subtitle = listOf(song.uiArtist, song.uiAlbum).filter { it.isNotBlank() && !it.equals("Music+", true) }
+        .ifEmpty { listOf(song.uiAlbum) }.joinToString(" • "),
     trailing = formatTime(song.durationMs),
     art = song.artworkUri,
     songId = song.id,
@@ -64,6 +65,7 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
     private var cachedDesignKey: Int = 0
     private var cachedPanel: Drawable? = null
     private var cachedPalette: ThemeManager.Palette? = null
+    private var cachedSphere: Drawable? = null
 
     private fun paletteNow(): ThemeManager.Palette {
         val p = ThemeManager.palette(appContext)
@@ -73,6 +75,7 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
             cachedDesignKey = key
             cachedPanel = ThemeManager.clayPanelDrawable(appContext)
             cachedPalette = p
+            cachedSphere = null
         }
         return cachedPalette ?: p
     }
@@ -112,8 +115,10 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
             Artwork.clear(art)
             art.setImageResource(row.iconRes)
             art.imageTintList = ColorStateList.valueOf(android.graphics.Color.WHITE)
-            art.setBackgroundResource(R.drawable.bg_accent_circle)
-            val pad = (10 * appContext.resources.displayMetrics.density).toInt()
+            // Glossy 3D sphere behind the collection icon.
+            val sphere = paletteNow().let { p -> cachedSphere ?: SphereDrawable.accent(p.accent).also { cachedSphere = it } }
+            art.background = sphere
+            val pad = (11 * appContext.resources.displayMetrics.density).toInt()
             art.setPadding(pad, pad, pad, pad)
             art.scaleType = ImageView.ScaleType.CENTER_INSIDE
         } else {

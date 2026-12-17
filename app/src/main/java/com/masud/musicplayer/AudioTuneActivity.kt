@@ -343,28 +343,51 @@ class AudioTuneActivity : Activity() {
             matchWrap()
         )
 
+        // Auto reset option: manual custom tweaks go back to normal on the next song.
+        val autoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(2))
+        }
+        autoRow.addView(
+            label("Reset custom tweaks on next song", 13f, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        val autoState = label("", 12f, true).apply {
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setOnClickListener {
+                safe {
+                    val now = !UserData.optBool(this@AudioTuneActivity, UserData.OPT_AUTO_RESET_SOUND, true)
+                    UserData.setOptBool(this@AudioTuneActivity, UserData.OPT_AUTO_RESET_SOUND, now)
+                    styleToggle(this, now)
+                    toast(if (now) "Next song starts with normal sound" else "Sound tweaks stay for the next song")
+                }
+            }
+        }
+        styleToggle(autoState, UserData.optBool(this, UserData.OPT_AUTO_RESET_SOUND, true))
+        autoRow.addView(autoState)
+        transport.addView(autoRow, matchWrap())
+        transport.addView(
+            label(
+                "On: a new song starts normal. Only your chosen preset stays. Reset puts EQ, bass, speed and pitch back to normal now.",
+                11f, false
+            ).apply { setPadding(0, dp(6), 0, 0); alpha = 0.75f },
+            matchWrap()
+        )
+
         val reset = Button(this).apply {
-            text = "Reset sound"
+            text = "Reset sound to normal"
             isAllCaps = false
             setOnClickListener {
                 safe {
-                    AudioFx.applyPreset(AudioFx.PRESET_FLAT)
-                    AudioFx.setBassStrength(0)
-                    AudioFx.setVirtualizerStrength(0)
-                    AudioFx.setLoudGainMb(0)
-                    AudioFx.setNormaliseOn(false)
-                    AudioFx.setEqOn(false)
-                    AudioFx.setBassOn(false)
-                    AudioFx.setVirtualizerOn(false)
-                    AudioFx.setLoudOn(false)
-                    Player.setSpeed(1f)
-                    Player.setPitch(1f)
-                    Player.setBalance(0f)
-                    AudioFx.saveTransport(1f, 1f, 0f)
+                    AudioFx.resetAll()
+                    Player.resetSound()
                     buildUi()
                     ThemeManager.apply(this@AudioTuneActivity)
                     refreshUi()
-                    toast("Sound reset")
+                    toast("Sound reset to normal")
                 }
             }
         }

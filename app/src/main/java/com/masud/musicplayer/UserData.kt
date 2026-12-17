@@ -191,6 +191,40 @@ object UserData {
         }
     }
 
+    /** Cleans saved tag edits so old underscores and "Unknown artist" are removed. */
+    fun cleanTagOverrides(context: Context) {
+        val raw = prefs(context).getString(KEY_TAG_OVERRIDES, null) ?: return
+        try {
+            val root = JSONObject(raw)
+            var changed = false
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val obj = root.optJSONObject(key) ?: continue
+                val out = JSONObject()
+                if (obj.has("title")) {
+                    val rawTitle = obj.optString("title", "")
+                    val (t, a) = FormatPicker.cleanTitle(rawTitle, obj.optString("artist", ""))
+                    if (t != rawTitle) changed = true
+                    out.put("title", FormatPicker.tidyText(t).ifBlank { "Audio" })
+                    if (obj.has("artist") || a.isNotBlank()) out.put("artist", a)
+                } else if (obj.has("artist")) {
+                    val a = FormatPicker.cleanTitle("", obj.optString("artist", "")).second
+                    if (a != obj.optString("artist", "")) changed = true
+                    out.put("artist", a)
+                }
+                if (obj.has("album")) out.put("album", FormatPicker.tidyText(obj.optString("album", "")))
+                if (obj.has("cover")) out.put("cover", obj.optString("cover", ""))
+                if (out.toString() != obj.toString()) {
+                    root.put(key, out)
+                    changed = true
+                }
+            }
+            if (changed) prefs(context).edit().putString(KEY_TAG_OVERRIDES, root.toString()).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
     // ---- Recently played ----
     fun recent(context: Context): List<Long> =
         parseIds(prefs(context).getString(KEY_RECENT, null))
@@ -284,6 +318,7 @@ object UserData {
     const val OPT_DYNAMIC_ACCENT = "dynamic_accent"
     const val OPT_SLEEP_FADE = "sleep_fade"
     const val OPT_RING_MOTION = "ring_motion"
+    const val OPT_AUTO_RESET_SOUND = "auto_reset_sound"
 
     // ---- Update banner "Skip this version" memory ----
     fun skippedUpdate(context: Context): String = try {

@@ -82,6 +82,7 @@ class NowPlayingActivity : Activity() {
         eqBars = findViewById(R.id.np_eq_bars)
         glow = findViewById(R.id.np_glow)
 
+        art.background = SphereDrawable.accent(ThemeManager.palette(this).accent)
         art.clipToOutline = true
         art.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
@@ -92,6 +93,8 @@ class NowPlayingActivity : Activity() {
         findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
         // Gestures on the record: tap = play/pause, swipe left = next, swipe right = previous.
         installDiscGestures()
+        // Quick win: swipe down anywhere on the background to close Now Playing.
+        installSwipeDownToClose()
         playBtn.setOnClickListener {
             ClayMotion.pulse(playBtn)
             Player.toggle()
@@ -212,6 +215,33 @@ class NowPlayingActivity : Activity() {
         }
     }
 
+    private fun installSwipeDownToClose() {
+        val d = resources.displayMetrics.density
+        val closeDist = 110f * d
+        var startX = 0f
+        var startY = 0f
+        var startT = 0L
+        rootView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX
+                    startY = event.rawY
+                    startT = System.currentTimeMillis()
+                    false
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.rawX - startX
+                    val dy = event.rawY - startY
+                    if (dy > closeDist && dy > kotlin.math.abs(dx) * 1.4f && System.currentTimeMillis() - startT < 700L) {
+                        finish()
+                    }
+                    false
+                }
+                else -> false
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         aurora.setActive(true)
@@ -254,11 +284,11 @@ class NowPlayingActivity : Activity() {
         }
         val p = ThemeManager.palette(this)
         val song = Player.current
-        titleView.text = song?.title ?: "Nothing playing"
-        artistView.text = if (song != null) song.artist else "Pick a song from your library"
-        artistView.visibility = if (song != null && song.artist.isBlank()) View.GONE else View.VISIBLE
-        albumView.text = song?.album.orEmpty()
-        albumView.visibility = if (albumView.text.isBlank()) View.GONE else View.VISIBLE
+        titleView.text = song?.uiTitle ?: "Nothing playing"
+        artistView.text = if (song != null) song.uiArtist else "Pick a song from your library"
+        artistView.visibility = if (song != null && song.uiArtist.isBlank()) View.GONE else View.VISIBLE
+        albumView.text = song?.uiAlbum.orEmpty()
+        albumView.visibility = if (albumView.text.isBlank() || albumView.text == "Music+") View.GONE else View.VISIBLE
         val songId = song?.id
         if (songId != renderedSongId) {
             renderedSongId = songId

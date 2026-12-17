@@ -56,7 +56,7 @@ fun showSongMenu(context: Context, song: Song, extras: List<Pair<String, () -> U
     )
     actions.addAll(extras)
     AlertDialog.Builder(context)
-        .setTitle(song.title)
+        .setTitle(song.uiTitle)
         .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
         .show()
 }

@@ -61,8 +61,8 @@ open class BaseWidgetProvider : AppWidgetProvider() {
             } catch (_: Throwable) {
                 null
             }
-            views.setTextViewText(R.id.widget_title, song?.title ?: "MUSIC PLAYER")
-            views.setTextViewText(R.id.widget_artist, song?.artist ?: "Pick a song from your library")
+            views.setTextViewText(R.id.widget_title, song?.uiTitle ?: "MUSIC PLAYER")
+            views.setTextViewText(R.id.widget_artist, song?.uiArtist?.takeIf { it.isNotBlank() } ?: "Pick a song from your library")
             val playing = try {
                 Player.wantsPlay
             } catch (_: Throwable) {

@@ -50,6 +50,8 @@ class MainActivity : Activity() {
                 outline.setOval(0, 0, view.width, view.height)
             }
         }
+        // Small glossy sphere face behind the mini artwork disc.
+        miniArt.background = SphereDrawable.accent(ThemeManager.palette(this).accent)
         findViewById<View>(R.id.mini).setOnClickListener {
             startActivity(Intent(this, NowPlayingActivity::class.java))
             @Suppress("DEPRECATION")
@@ -110,13 +112,45 @@ class MainActivity : Activity() {
         Player.addListener(stateListener)
         AudioFx.addListener(stateListener)
         renderMini()
+        miniTicker.removeCallbacks(miniTick)
+        miniTicker.post(miniTick)
     }
 
     override fun onStop() {
         Player.removeListener(stateListener)
         AudioFx.removeListener(stateListener)
+        miniTicker.removeCallbacks(miniTick)
         aurora.setActive(false)
         super.onStop()
+    }
+
+    // Light ticker for the smooth mini player progress bar (only while the screen is open).
+    private val miniTicker = android.os.Handler(android.os.Looper.getMainLooper())
+    private val miniTick = object : Runnable {
+        override fun run() {
+            updateMiniProgress()
+            miniTicker.postDelayed(this, 450L)
+        }
+    }
+
+    private fun updateMiniProgress() {
+        val bar = findViewById<View>(R.id.mini_progress)
+        if (bar == null) return
+        val dur = Player.duration
+        if (Player.current == null || dur <= 0) {
+            bar.visibility = View.INVISIBLE
+            return
+        }
+        bar.visibility = View.VISIBLE
+        val target = (Player.position.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+        val w = (bar.parent as? View)?.width ?: 0
+        if (w > 0) {
+            val lp = bar.layoutParams
+            if (lp.width != (w * target).toInt().coerceAtLeast(1)) {
+                lp.width = (w * target).toInt().coerceAtLeast(1)
+                bar.layoutParams = lp
+            }
+        }
     }
 
     override fun onResume() {
@@ -315,11 +349,13 @@ class MainActivity : Activity() {
             return
         }
         if (mini.visibility != View.VISIBLE) ClayMotion.show(mini)
-        findViewById<TextView>(R.id.mini_title).text = song.title
+        findViewById<TextView>(R.id.mini_title).text = song.uiTitle
         val miniArtist = findViewById<TextView>(R.id.mini_artist)
-        miniArtist.text = song.artist
-        miniArtist.visibility = if (song.artist.isBlank()) View.GONE else View.VISIBLE
+        miniArtist.text = song.uiArtist
+        miniArtist.visibility = if (song.uiArtist.isBlank()) View.GONE else View.VISIBLE
         findViewById<GlowRingView>(R.id.mini_glow).setPlaying(Player.wantsPlay)
+        findViewById<EqBarsView>(R.id.mini_eq)?.setPlaying(Player.wantsPlay)
+        updateMiniProgress()
         // Refresh the Home hero ring too when playback state changes.
         Artwork.load(this, song.artworkUri, findViewById<ImageView>(R.id.mini_artwork))
         findViewById<ImageButton>(R.id.mini_play_pause).setImageResource(

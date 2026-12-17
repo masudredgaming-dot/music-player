@@ -48,7 +48,8 @@ object ClayMotion {
         if (root == null) return
         if (root.isClickable && root.getTag(R.id.tag_clay_motion) != true) {
             root.setTag(R.id.tag_clay_motion, true)
-            val tilt = isTiltable(root)
+            // v2.3: no 3D tilt on cards, so text and icons stay crisp and upright.
+            val tilt = false
             if (tilt) {
                 root.cameraDistance = 9000f * root.resources.displayMetrics.density
             }

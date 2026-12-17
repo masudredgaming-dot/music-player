@@ -110,8 +110,9 @@ object LibraryRepository {
         appContextRef = app
         worker.execute {
             val result = try {
+                try { UserData.cleanTagOverrides(app) } catch (_: Throwable) {}
                 val raw = queryAudio(app)
-                applyOverridesAndHidden(app, raw)
+                applyOverridesAndHidden(app, raw).map { cleanSong(it) }
             } catch (_: OutOfMemoryError) {
                 emptyList()
             } catch (_: Exception) {
@@ -157,6 +158,18 @@ object LibraryRepository {
             }
         }
         return out
+    }
+
+    /** Cleans title and artist again when a song is read, so stored junk never reaches the UI. */
+    private fun cleanSong(s: Song): Song {
+        return try {
+            val (t, a) = FormatPicker.cleanTitle(s.title, s.artist)
+            val al = FormatPicker.tidyText(s.album).let { if (it.isBlank() || isJunkArtist(it)) "Music+" else it }
+            if (t == s.title && a == s.artist && al == s.album) s
+            else s.copy(title = t, artist = a, album = al)
+        } catch (_: Throwable) {
+            s
+        }
     }
 
     /** Re-scans only when the data is older than [maxAgeMs]; keeps resumes cheap. */

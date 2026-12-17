@@ -29,4 +29,27 @@ data class Song(
 
     val folderName: String
         get() = folderPath.substringAfterLast('/').ifEmpty { "/" }
+
+    // Display text is cleaned again at read time, so old tags can never show underscores
+    // or "Unknown artist" in the mini player, Home, Now Playing, queue or notification.
+    private val cleanText: Pair<String, String> by lazy {
+        try {
+            FormatPicker.cleanTitle(title, artist)
+        } catch (_: Throwable) {
+            title to artist
+        }
+    }
+
+    val uiTitle: String
+        get() = cleanText.first.ifBlank { "Audio" }
+
+    val uiArtist: String
+        get() = cleanText.second
+
+    val uiAlbum: String
+        get() = try {
+            FormatPicker.tidyText(album).let { if (it.isBlank() || it.equals("<unknown>", true)) "Music+" else it }
+        } catch (_: Throwable) {
+            album
+        }
 }

@@ -309,7 +309,7 @@ object FormatPicker {
         val trailing = listOf(
             "official music video", "official video", "official audio", "official lyric video",
             "lyric video", "lyrics video", "music video", "full video", "full song", "video song",
-            "lyrics", "lyric", "audio", "video", "hd", "hq", "4k", "mv"
+            "official", "topic", "channel", "lyrics", "lyric", "audio", "video", "hd", "hq", "4k", "mv"
         )
         var stripped = true
         while (stripped) {
@@ -325,6 +325,7 @@ object FormatPicker {
         }
         s = s.trim(' ', '-', '–', '—', '|')
         var artist = cleanArtist.trim()
+        if (isJunkArtistName(artist)) artist = ""
         var title = s
         val sep = Regex("\\s+[-–—]\\s+")
         val dash = sep.find(s)
@@ -332,12 +333,24 @@ object FormatPicker {
             val left = s.substring(0, dash.range.first).trim()
             val right = s.substring(dash.range.last + 1).trim()
             if (left.length in 1..60 && right.isNotEmpty()) {
-                if (artist.isEmpty() || artist.equals("Unknown artist", true)) artist = left
+                if (artist.isEmpty() && !isJunkArtistName(left)) artist = left
                 title = right
             }
         }
+        // Never show junk artist names; the UI hides the artist line when it is empty.
+        if (isJunkArtistName(artist)) artist = ""
+        title = title.replace('_', ' ').replace(Regex("\\s+[–—-]\\s*"), " - ")
+            .replace(Regex("\\s+"), " ").trim(' ', '-', '–', '—', '|', '.').trim()
         if (title.isBlank()) title = cleanRaw.ifBlank { "Audio" }
         return title to artist
+    }
+
+    /** True for junk artist values such as "<unknown>" or "Unknown artist". */
+    fun isJunkArtistName(raw: String): Boolean {
+        val a = raw.trim().lowercase()
+        return a.isEmpty() || a == "<unknown>" || a == "unknown" || a == "unknown artist" ||
+            a == "unknown_artist" || a == "download" || a == "downloads" ||
+            a == "none" || a == "n/a" || a == "null"
     }
 
     /** Safe "Title - Artist" file name with the extension. */

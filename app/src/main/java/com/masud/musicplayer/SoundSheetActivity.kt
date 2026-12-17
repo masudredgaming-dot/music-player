@@ -267,8 +267,64 @@ class SoundSheetActivity : Activity() {
             AudioFx.saveTransport(Player.speedValue, Player.pitchValue, Player.balanceValue)
         }
 
+        // v2.3: clear reset + auto reset for the next song.
+        val autoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, 0)
+        }
+        autoRow.addView(
+            label("Next song starts normal", 13f, true),
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        val autoToggle = TextView(this).apply {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                safe {
+                    val now = !UserData.optBool(this@SoundSheetActivity, UserData.OPT_AUTO_RESET_SOUND, true)
+                    UserData.setOptBool(this@SoundSheetActivity, UserData.OPT_AUTO_RESET_SOUND, now)
+                    styleToggle(this, now)
+                    toast(if (now) "Next song starts with normal sound" else "Sound tweaks stay for the next song")
+                }
+            }
+        }
+        styleToggle(autoToggle, UserData.optBool(this, UserData.OPT_AUTO_RESET_SOUND, true))
+        autoRow.addView(autoToggle)
+        content.addView(autoRow, matchWrap())
+        content.addView(
+            label("On: a new song starts with normal sound. Only a preset you picked stays.", 11f, false)
+                .apply { setPadding(0, dp(4), 0, 0); alpha = 0.75f },
+            matchWrap()
+        )
+        val resetBtn = TextView(this).apply {
+            text = "Reset sound to normal"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                safe {
+                    AudioFx.resetAll()
+                    Player.resetSound()
+                    buildUi()
+                    paintTheme()
+                    refreshUi()
+                    toast("Sound reset to normal")
+                }
+            }
+        }
+        content.addView(resetBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(6) })
+
         setContentView(root)
         safe { paintTheme() }
+        safe {
+            val p2 = ThemeManager.palette(this)
+            resetBtn.background = ThemeManager.clayButtonDrawable(this, primary = false)
+            resetBtn.setTextColor(p2.textPrimary)
+        }
         // Sheet rises with a spring feel as well as the window slide animation.
         sheet.translationY = dp(40).toFloat()
         sheet.alpha = 0f
