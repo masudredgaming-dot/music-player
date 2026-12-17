@@ -1,0 +1,79 @@
+name: publish-220
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download assets
+        run: |
+          set -e
+          curl -fsSL -o /tmp/app.apk https://api.pastes.dev/pCloYFOps7
+          curl -fsSL -o /tmp/project.zip https://api.pastes.dev/mRz3tYZiyC
+          echo "fa5e9c9a6a9f2ec4a6f6f86f5ccdbaf3  /tmp/app.apk" | md5sum -c -
+          echo "4099c791fee8e7ece31fb5055dbffbf1  /tmp/project.zip" | md5sum -c -
+      - name: Unpack source
+        run: |
+          set -e
+          rm -rf app build.gradle.kts settings.gradle.kts gradle.properties build.sh README.md BUILD-REPORT.txt CRASH-REPORT-INFO.txt
+          unzip -q /tmp/project.zip -d .
+          ls -la
+      - name: Commit source
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Release Music Player v2.2.0 [skip ci]" || true
+          git tag -f v2.2.0
+          git push origin main
+          git push -f origin v2.2.0
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          API="https://api.github.com/repos/masudredgaming-dot/music-player"
+          curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/v2.2.0" > /dev/null || true
+          cat > /tmp/notes.txt <<'NOTES'
+          Music Player v2.2.0 (versionCode 18) update.
+
+          1. YouTube 403 fix: new client list from yt-dlp 2026.11.23 (VISIONOS first, broken ANDROID_VR 1.65.10 removed), same headers and Range for probe and download, muxed MP4 fallback, and automatic fresh-link retry on HTTP 403/410 with the next client.
+          2. 360 degree colour ring now spins live on the Home hero disc, Now Playing vinyl and mini player artwork (two counter-rotating layers, stronger glow), only while music plays.
+          3. New Settings switch: Rotating glow ring (On by default).
+          4. Update banner shows the changes as a numbered list with version and size, plus Update now, Later and Skip version buttons. Skip is remembered until a newer version appears.
+          5. Smoother premium motion: sliding pink nav pill, fade + rise page changes, fading setting labels, pulsing quality chips, press scale and ripple on buttons.
+          6. Fixes: version-checked update APK cache, real HTTP error text with Retry / Open in browser / Share link, About version 2.2.0.
+
+          Assets: MUSIC-PLAYER-2.2.0-debug.apk and MUSIC-PLAYER-v2.2.0.zip.
+          NOTES
+          python3 - <<'PY' > /tmp/release.json
+          import json
+          print(json.dumps({"tag_name": "v2.2.0", "name": "Music Player v2.2.0", "body": open("/tmp/notes.txt").read(), "make_latest": "true"}))
+          PY
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases" -d @/tmp/release.json -o /tmp/release-resp.json
+          head -c 400 /tmp/release-resp.json; echo
+          UPLOAD=$(python3 -c 'import json; print(json.load(open("/tmp/release-resp.json"))["upload_url"].split("{")[0])')
+          for pair in "MUSIC-PLAYER-2.2.0-debug.apk:/tmp/app.apk" "MUSIC-PLAYER-v2.2.0.zip:/tmp/project.zip"; do
+            name=${pair%%:*}; file=${pair#*:}
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$file" "$UPLOAD?name=$name" -o /tmp/upload-resp.json
+            python3 -c 'import json; d=json.load(open("/tmp/upload-resp.json")); print(d.get("name"), d.get("size"), d.get("browser_download_url"), d.get("message",""))'
+          done
+      - name: Remove temp workflow
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -f .github/workflows/publish-220.yml
+          git commit -m "Remove temporary publish workflow [skip ci]"
+          git tag -f v2.2.0
+          git push origin main
+          git push -f origin v2.2.0
