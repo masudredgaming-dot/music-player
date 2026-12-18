@@ -54,6 +54,7 @@ class GlowRingView @JvmOverloads constructor(
     private var outerAngle = 0f
     private var playing = false
     private var motionOn = true
+    private var energy = 0f
 
     private val spin = ValueAnimator.ofFloat(0f, 360f).apply {
         duration = 12_000L // main ring: one turn every 12 seconds
@@ -61,6 +62,9 @@ class GlowRingView @JvmOverloads constructor(
         interpolator = LinearInterpolator()
         addUpdateListener {
             angle = it.animatedValue as Float
+            // v2.4: the ring breathes with the real bass when audio data is available.
+            val target = if (VisualizerBus.available) VisualizerBus.bass.coerceIn(0f, 1f) else 0f
+            energy += (target - energy) * 0.35f
             invalidate()
         }
     }
@@ -84,11 +88,12 @@ class GlowRingView @JvmOverloads constructor(
     fun setPlaying(on: Boolean) {
         playing = on
         motionOn = try {
-            UserData.optBool(context, UserData.OPT_RING_MOTION, true)
+            UserData.optBool(context, UserData.OPT_RING_MOTION, true) && !UserData.lowPower(context)
         } catch (_: Throwable) {
             true
         }
         val active = on && motionOn
+        if (!on) energy = 0f
         animate().cancel()
         val targetAlpha = when {
             active -> 1f
@@ -137,18 +142,19 @@ class GlowRingView @JvmOverloads constructor(
             outerShader = SweepGradient(cx, cy, rev, positions)
             shaderSize = minSide.toInt()
         }
-        val radius = minSide * 0.385f
+        val boost = 1f + energy * 0.075f
+        val radius = minSide * 0.385f * boost
         if (radius <= 0f) return
-        val core = maxOf(3.2f * d, minSide * 0.045f)
+        val core = maxOf(3.2f * d, minSide * 0.045f) * (1f + energy * 0.35f)
         corePaint.shader = shader
         corePaint.strokeWidth = core
         corePaint.alpha = 255
         glowPaint.shader = shader
         glowPaint.strokeWidth = core * 2.6f
-        glowPaint.alpha = 120
+        glowPaint.alpha = (120 + (energy * 90f).toInt()).coerceAtMost(230)
         haloPaint.shader = shader
         haloPaint.strokeWidth = core * 4.6f
-        haloPaint.alpha = 52
+        haloPaint.alpha = (52 + (energy * 60f).toInt()).coerceAtMost(130)
         outerPaint.shader = outerShader
         outerPaint.strokeWidth = core * 0.72f
         outerPaint.alpha = 215

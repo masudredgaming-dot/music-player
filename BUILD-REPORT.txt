@@ -1189,3 +1189,133 @@ NOT TESTED ON A REAL PHONE (no device or emulator here)
 - Sound reset/auto-reset on a device with real audio effects (the code paths
   are guarded; only JVM text tests and the build ran here).
 - Update banner showing v2.3.0 while v2.2.0 is installed and the installer.
+================================================================================
+MUSIC PLAYER v2.4.0 — BIG VISUAL + FEEL UPGRADE
+================================================================================
+
+VERSION
+- versionName 2.4.0, versionCode 20, package com.masud.musicplayer.
+- Framework-only Kotlin, empty dependencies block, Gradle 8.2, compileSdk 34,
+  build-tools 34.0.0, build.sh unchanged and still valid for Termux.
+- All v2.3.0 features kept: sound reset + per-song auto reset, crisp upright
+  text, title/artist cleanup, 3D sphere icons, live ring/float, swipe-down
+  Now Playing, long-press song menu.
+
+1. COLOUR BOOST + THEME PRESETS + COVER GLOW
+- Design now carries a preset id (neon / sunset / ocean / mono). New
+  ThemePresets object stores labels, blurbs and dark/light accents.
+- ThemeManager.paletteFor() builds a separate deep gradient base, glass card,
+  raised button, input, vinyl and text colour set for each preset in Dark and
+  Light mode, so every theme has a real mood instead of one pink skin.
+- Settings > Theme presets: dialog with four choices, applied instantly to
+  Light and Dark; badge + state text updated. Design Studio also has a
+  preset row, and the live preview matches.
+- Accent from album cover is now ON by default (OPT_DYNAMIC_ACCENT default
+  true). The extracted cover colour drives buttons, ring, progress, glow,
+  backdrop and notification; still switchable in Settings.
+- Pink pill badge, chip styles and text colours follow the active preset.
+
+2. SLOW LIVING BACKGROUND + SMOOTH THEME SWITCH
+- ClayBackdropDrawable now drifts: six colour blobs orbit slightly and pulse,
+  two ribbons slide sideways, phase driven by a 14 s ValueAnimator capped at
+  about 15 fps and only while visible (setVisible) and Low power is off.
+  onDraw still allocates nothing; ribbon paths and shaders are cached.
+- Theme/accent changes morph smoothly over 260 ms with ThemeManager.mixPalette
+  (backdrop), and screen roots still rise with a spring.
+
+3. REAL AUDIO-REACTIVE EFFECTS
+- New VisualizerBus: Visualizer(0, session) on our own MediaPlayer session
+  (no RECORD_AUDIO permission). Captures FFT at max 20 Hz, maps bins to 24
+  log-like bars with fast attack / slow release smoothing, and exposes bass,
+  mid, high and level as volatile floats. Every call is guarded; failure sets
+  available=false and releases the effect. Attached from AudioFx.attach for
+  normal, gapless and crossfade sessions; detached in AudioFx.detachInternal.
+- New LiveSpectrumView: rounded gradient spectrum bars in Now Playing
+  (np_eq_bars). Reads VisualizerBus at about 30 fps. If Visualizer is not
+  available or Low power is on it sets itself INVISIBLE (hidden, not fake).
+- GlowRingView: ring radius, stroke and glow gain an audio boost from real
+  bass; value falls back to 0 when not available.
+- EqBarsView (mini player): uses real bass/mid/high bands when available and
+  keeps the old gentle wave as fallback. Shader is cached (no per-frame
+  gradient allocation now).
+- Player now exposes audioSessionId; VisualizerBus.refresh re-attaches when
+  Low power mode changes.
+
+4. LOW POWER EFFECTS + HAPTICS SETTINGS
+- UserData: OPT_LOW_POWER and OPT_HAPTICS plus cached lowPowerFlag.
+- Settings > Low power effects (pill switch, default Off): static background,
+  no ring spin, no visualizer, no breathing/float/pulse, shorter transitions.
+  Applied to backdrop, GlowRingView, EqBarsView, LiveSpectrumView, ClayMotion,
+  Now Playing spin, EmptyArtView and ShimmerDrawable.
+- Settings > Haptic feedback (pill switch, default On): ClayMotion.install
+  checks the setting before performHapticFeedback. Both rows report state
+  and pulse on tap.
+
+5. SMOOTHNESS + ANIMATION EVERYWHERE
+- ClayMotion.morphPlayIcon(): play/pause icon turns edge-on (rotationY),
+  swaps, and springs back; used in mini player, Home hero and Now Playing
+  (first render still sets the icon directly).
+- Mini player -> Now Playing hand-off: the mini card lifts, scales and fades
+  for 110 ms, then Now Playing opens with the disc springing in.
+- Now Playing close/back/swipe-down: screen slides down, shrinks and fades
+  for 170 ms before finishing.
+- Sound bottom sheet: drag the handle down to close; release past 90 dp
+  dismisses, otherwise it springs back.
+- Now Playing disc: GlossDrawable foreground adds a glass sheen; spinning disc
+  is skipped in Low power mode.
+- Seek bar time preview: new seek_preview label shows "Jump to M:SS of M:SS
+  (+/-delta)" while dragging, hidden on release.
+- Animated play button breathe, ring, tab pill slide, spring press/release,
+  row stagger and page rise kept; all respect Low power mode.
+
+6. SMALL DETAILS
+- ShimmerDrawable: soft accent shimmer with moving diagonal band while cover
+  art loads (about 24 fps, stops when detached/Low power).
+- AvatarDrawable: gradient sphere + bold initial for songs/rows with no cover.
+- EmptyArtView: code-drawn glossy disc, floating note and sparkles for empty
+  Home and Library screens; gentle bobbing when not Low power.
+- Sleep timer in Settings shows a live countdown "stops in M:SS" with a 1 s
+  ticker that stops in onPause/onDestroyView.
+- Song count summary kept; widget title now uses the live theme accent and
+  artist uses the palette secondary colour; notification colour already uses
+  the live palette accent.
+- About fallback version updated to 2.4.0.
+
+BUG REVIEW NOTES
+- All Visualizer calls catch Throwable; attach/detach synchronized; views
+  check available before drawing.
+- New drawables guard zero size; animators cancel on detach / invisible.
+- Settings handlers use existing root view; sleep ticker removed in onPause
+  and onDestroyView.
+- Leftover fix: ShimmerDrawable stops when callback becomes null so recycled
+  rows do not leak animators.
+
+FILES CHANGED (v2.4.0)
+  app/build.gradle.kts (versionCode 20, versionName 2.4.0)
+  New: VisualizerBus.kt, LiveSpectrumView.kt, ShimmerDrawable.kt,
+  AvatarDrawable.kt, EmptyArtView.kt, GlossDrawable.kt, ThemePresets.kt
+  Changed: DesignStore.kt, ThemeManager.kt, ClayBackdropDrawable.kt,
+  ClayMotion.kt, UserData.kt, DynamicAccent.kt, Player.kt, AudioFx.kt,
+  EqBarsView.kt, GlowRingView.kt, Artwork.kt, Adapters.kt, MainActivity.kt,
+  NowPlayingActivity.kt, Tabs.kt, SoundSheetActivity.kt,
+  DesignStudioActivity.kt, WidgetProvider.kt, fragment_settings.xml,
+  activity_now_playing.xml, home_header.xml, fragment_library.xml,
+  README.md, BUILD-REPORT.txt.
+
+BUILD RESULT
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0): BUILD SUCCESSFUL.
+- aapt2 dump badging: com.masud.musicplayer, versionCode 20, versionName 2.4.0.
+- APK: MUSIC-PLAYER-2.4.0-debug.apk. Project ZIP: MUSIC-PLAYER-v2.4.0.zip
+  (flat root, no build output, no local.properties).
+
+NOT TESTED ON A REAL PHONE (no device or emulator here)
+- Real Visualizer capture on a phone ROM (some devices restrict it). The app
+  must hide the spectrum quietly and fall back; that fallback path was only
+  code-reviewed, not seen on a device.
+- The look and frame rate of the drifting background, spectrum, glow ring
+  breathing, shimmer, avatar, empty art and glass reflection on a 4 GB phone.
+- Theme presets look, cover-colour accent glow and smooth theme morph.
+- Low power mode, haptic tick, sheet drag, mini expand animation, seek
+  preview text and live sleep countdown on a device.
+- Update banner showing v2.4.0 while v2.3.0 is installed and the installer.

@@ -381,6 +381,13 @@
             android:tint="@color/text_secondary" />
     </LinearLayout>
 
+    <com.masud.musicplayer.EmptyArtView
+        android:id="@+id/empty_art"
+        android:layout_width="match_parent"
+        android:layout_height="150dp"
+        android:layout_marginTop="10dp"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/empty_text"
         android:layout_width="match_parent"

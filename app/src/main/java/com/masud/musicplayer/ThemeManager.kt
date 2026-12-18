@@ -82,7 +82,7 @@ object ThemeManager {
     fun design(context: Context): Design {
         val base = DesignStore.get(context, isDark(context))
         val art = albumAccent
-        if (art != null && UserData.optBool(context, UserData.OPT_DYNAMIC_ACCENT, false)) {
+        if (art != null && UserData.optBool(context, UserData.OPT_DYNAMIC_ACCENT, true)) {
             return base.copy(accent = art)
         }
         return base
@@ -94,6 +94,7 @@ object ThemeManager {
     fun paletteFor(design: Design, dark: Boolean): Palette {
         val accent = design.accent
         val shift = (design.bgShift / 100f * 18f).toInt()
+        val preset = ThemePresets.find(design.preset).id
         val textScale = when (design.textStep) {
             0 -> 0.88f
             2 -> 1.15f
@@ -104,29 +105,64 @@ object ThemeManager {
             3 -> 9f
             else -> 5.5f
         }
-        return if (dark) {
-            // v2.0 premium look: deep black, glass cards with a thin neon pink edge.
-            val bgTop = shiftColor(rgb(8, 6, 12), shift)
-            val bgBottom = shiftColor(rgb(22, 10, 18), shift / 2)
-            val cardTop = withAlpha(shiftColor(rgb(32, 18, 30), shift / 2), 0.92f)
-            val cardBottom = withAlpha(shiftColor(rgb(15, 9, 16), shift / 3), 0.88f)
-            Palette(
+        if (dark) {
+            // v2.4 colour boost: each theme preset has its own deep gradient base.
+            var baseTop = rgb(8, 6, 12)
+            var baseBottom = rgb(22, 10, 18)
+            var cardBaseTop = rgb(32, 18, 30)
+            var cardBaseBottom = rgb(15, 9, 16)
+            var raisedBaseTop = rgb(46, 24, 40)
+            var raisedBaseBottom = rgb(24, 14, 22)
+            var inputBase = rgb(30, 18, 28)
+            var vinylBaseTop = rgb(46, 28, 42)
+            var vinylBaseBottom = rgb(8, 6, 10)
+            var secondary = rgb(232, 207, 221)
+            var muted = rgb(179, 150, 168)
+            var iconSecondary = rgb(214, 176, 200)
+            when (preset) {
+                ThemePresets.SUNSET -> {
+                    baseTop = rgb(24, 10, 16); baseBottom = rgb(46, 16, 20)
+                    cardBaseTop = rgb(50, 22, 28); cardBaseBottom = rgb(24, 12, 17)
+                    raisedBaseTop = rgb(64, 30, 32); raisedBaseBottom = rgb(34, 17, 21)
+                    inputBase = rgb(48, 22, 26); vinylBaseTop = rgb(62, 32, 34); vinylBaseBottom = rgb(12, 7, 9)
+                    secondary = rgb(246, 216, 200); muted = rgb(198, 160, 148); iconSecondary = rgb(236, 186, 160)
+                }
+                ThemePresets.OCEAN -> {
+                    baseTop = rgb(4, 15, 27); baseBottom = rgb(5, 34, 45)
+                    cardBaseTop = rgb(12, 34, 48); cardBaseBottom = rgb(7, 20, 30)
+                    raisedBaseTop = rgb(18, 52, 66); raisedBaseBottom = rgb(10, 28, 38)
+                    inputBase = rgb(12, 34, 46); vinylBaseTop = rgb(20, 54, 68); vinylBaseBottom = rgb(4, 10, 16)
+                    secondary = rgb(200, 232, 240); muted = rgb(150, 188, 200); iconSecondary = rgb(172, 216, 228)
+                }
+                ThemePresets.MONO -> {
+                    baseTop = rgb(10, 10, 13); baseBottom = rgb(24, 24, 30)
+                    cardBaseTop = rgb(32, 32, 40); cardBaseBottom = rgb(16, 16, 21)
+                    raisedBaseTop = rgb(52, 52, 62); raisedBaseBottom = rgb(26, 26, 33)
+                    inputBase = rgb(30, 30, 38); vinylBaseTop = rgb(48, 48, 58); vinylBaseBottom = rgb(10, 10, 14)
+                    secondary = rgb(224, 224, 232); muted = rgb(170, 170, 182); iconSecondary = rgb(202, 202, 214)
+                }
+            }
+            val bgTop = shiftColor(baseTop, shift)
+            val bgBottom = shiftColor(baseBottom, shift / 2)
+            val cardTop = withAlpha(shiftColor(cardBaseTop, shift / 2), 0.92f)
+            val cardBottom = withAlpha(shiftColor(cardBaseBottom, shift / 3), 0.88f)
+            return Palette(
                 dark = true,
                 bgTop = bgTop, bgBottom = bgBottom,
                 cardTop = cardTop, cardBottom = cardBottom,
-                cardStroke = withAlpha(blend(shiftColor(rgb(255, 77, 138), shift / 3), accent, 0.40f), 0.55f),
-                raisedTop = shiftColor(rgb(46, 24, 40), shift / 2),
-                raisedBottom = shiftColor(rgb(24, 14, 22), shift / 3),
-                textPrimary = rgb(255, 255, 255), textSecondary = rgb(232, 207, 221), textMuted = rgb(179, 150, 168),
+                cardStroke = withAlpha(blend(accent, lighten(cardBaseTop, 0.30f), 0.55f), 0.62f),
+                raisedTop = shiftColor(raisedBaseTop, shift / 2),
+                raisedBottom = shiftColor(raisedBaseBottom, shift / 3),
+                textPrimary = rgb(255, 255, 255), textSecondary = secondary, textMuted = muted,
                 accent = accent,
                 accentDeep = blend(accent, Color.BLACK, 0.45f),
                 accentSoft = blend(accent, bgTop, 0.72f),
-                iconSecondary = rgb(214, 176, 200),
-                ripple = withAlpha(accent, 0.30f),
-                inputBg = withAlpha(shiftColor(rgb(30, 18, 28), shift / 2), 0.88f),
-                vinylTop = shiftColor(rgb(46, 28, 42), shift / 2),
-                vinylBottom = rgb(8, 6, 10),
-                vinylRing = withAlpha(accent, 0.80f),
+                iconSecondary = iconSecondary,
+                ripple = withAlpha(accent, 0.32f),
+                inputBg = withAlpha(shiftColor(inputBase, shift / 2), 0.88f),
+                vinylTop = shiftColor(vinylBaseTop, shift / 2),
+                vinylBottom = vinylBaseBottom,
+                vinylRing = withAlpha(accent, 0.82f),
                 lightBars = false,
                 radiusDp = design.radiusDp.toFloat(),
                 elevation = elevation,
@@ -136,27 +172,62 @@ object ThemeManager {
                 glow = withAlpha(accent, 0.66f)
             )
         } else {
-            // Light mode: soft rose white with a deep pink accent.
-            val bgTop = shiftColor(rgb(255, 248, 252), shift)
-            val bgBottom = shiftColor(rgb(251, 228, 240), shift / 2)
+            // Light mode: bright, clean and readable for every preset.
+            var baseTop = rgb(255, 248, 252)
+            var baseBottom = rgb(251, 228, 240)
+            var cardBaseBottom = rgb(250, 232, 242)
+            var raisedBaseBottom = rgb(248, 230, 240)
+            var inputBase = rgb(252, 240, 247)
+            var vinylBaseTop = rgb(255, 245, 250)
+            var vinylBaseBottom = rgb(236, 214, 226)
+            var primary = rgb(42, 15, 28)
+            var secondary = rgb(110, 74, 92)
+            var muted = rgb(154, 122, 138)
+            var iconSecondary = rgb(154, 122, 138)
+            var strokeBase = rgb(244, 184, 210)
+            when (preset) {
+                ThemePresets.SUNSET -> {
+                    baseTop = rgb(255, 246, 238); baseBottom = rgb(255, 220, 204)
+                    cardBaseBottom = rgb(255, 236, 224); raisedBaseBottom = rgb(255, 238, 226)
+                    inputBase = rgb(255, 242, 232); vinylBaseTop = rgb(255, 248, 242); vinylBaseBottom = rgb(246, 222, 208)
+                    primary = rgb(48, 20, 12); secondary = rgb(120, 74, 56); muted = rgb(160, 116, 98)
+                    iconSecondary = rgb(160, 116, 98); strokeBase = rgb(255, 190, 160)
+                }
+                ThemePresets.OCEAN -> {
+                    baseTop = rgb(238, 250, 255); baseBottom = rgb(202, 238, 252)
+                    cardBaseBottom = rgb(228, 246, 255); raisedBaseBottom = rgb(232, 248, 255)
+                    inputBase = rgb(234, 249, 255); vinylBaseTop = rgb(244, 252, 255); vinylBaseBottom = rgb(210, 236, 248)
+                    primary = rgb(10, 34, 48); secondary = rgb(52, 96, 116); muted = rgb(100, 140, 160)
+                    iconSecondary = rgb(100, 140, 160); strokeBase = rgb(160, 214, 236)
+                }
+                ThemePresets.MONO -> {
+                    baseTop = rgb(250, 250, 252); baseBottom = rgb(232, 232, 238)
+                    cardBaseBottom = rgb(240, 240, 244); raisedBaseBottom = rgb(244, 244, 247)
+                    inputBase = rgb(242, 242, 246); vinylBaseTop = rgb(250, 250, 252); vinylBaseBottom = rgb(226, 226, 232)
+                    primary = rgb(24, 24, 28); secondary = rgb(86, 86, 96); muted = rgb(132, 132, 144)
+                    iconSecondary = rgb(132, 132, 144); strokeBase = rgb(200, 200, 210)
+                }
+            }
+            val bgTop = shiftColor(baseTop, shift)
+            val bgBottom = shiftColor(baseBottom, shift / 2)
             val cardTop = shiftColor(rgb(255, 255, 255), shift / 3)
-            val cardBottom = shiftColor(rgb(250, 232, 242), shift / 2)
-            Palette(
+            val cardBottom = shiftColor(cardBaseBottom, shift / 2)
+            return Palette(
                 dark = false,
                 bgTop = bgTop, bgBottom = bgBottom,
                 cardTop = cardTop, cardBottom = cardBottom,
-                cardStroke = blend(shiftColor(rgb(244, 184, 210), shift / 3), accent, 0.35f),
+                cardStroke = blend(shiftColor(strokeBase, shift / 3), accent, 0.35f),
                 raisedTop = shiftColor(rgb(255, 255, 255), shift / 3),
-                raisedBottom = shiftColor(rgb(248, 230, 240), shift / 2),
-                textPrimary = rgb(42, 15, 28), textSecondary = rgb(110, 74, 92), textMuted = rgb(154, 122, 138),
+                raisedBottom = shiftColor(raisedBaseBottom, shift / 2),
+                textPrimary = primary, textSecondary = secondary, textMuted = muted,
                 accent = accent,
                 accentDeep = blend(accent, Color.BLACK, 0.40f),
                 accentSoft = blend(accent, bgTop, 0.78f),
-                iconSecondary = rgb(154, 122, 138),
+                iconSecondary = iconSecondary,
                 ripple = withAlpha(accent, 0.22f),
-                inputBg = shiftColor(rgb(252, 240, 247), shift / 2),
-                vinylTop = shiftColor(rgb(255, 245, 250), shift / 2),
-                vinylBottom = shiftColor(rgb(236, 214, 226), shift / 2),
+                inputBg = shiftColor(inputBase, shift / 2),
+                vinylTop = shiftColor(vinylBaseTop, shift / 2),
+                vinylBottom = shiftColor(vinylBaseBottom, shift / 2),
                 vinylRing = blend(accent, rgb(250, 230, 240), 0.35f),
                 lightBars = true,
                 radiusDp = design.radiusDp.toFloat(),
@@ -213,13 +284,15 @@ object ThemeManager {
         val p = paletteFor(design, dark)
         val decor = activity.window.decorView
         val firstApply = root.getTag(R.id.tag_theme_version) == null
+        UserData.refreshLowPower(activity)
+        val lowPower = UserData.lowPower(activity)
         if (root === decor) {
             val first = firstApply
-            applyBackdrop(decor, p, animate = !first)
+            applyBackdrop(decor, p, animate = !first, lowPower = lowPower)
         } else {
             // A screen root was passed (fragment or Design Studio). Keep the live window
             // backdrop in sync and repaint the whole window tree as well.
-            applyBackdrop(decor, p, animate = true)
+            applyBackdrop(decor, p, animate = true, lowPower = lowPower)
         }
         paint(root, p)
         if (root !== decor) paint(decor, p)
@@ -270,15 +343,17 @@ object ThemeManager {
     }
 
     /** Installs (or updates) the live layered backdrop on the window's decor view. */
-    private fun applyBackdrop(root: View, p: Palette, animate: Boolean) {
+    private fun applyBackdrop(root: View, p: Palette, animate: Boolean, lowPower: Boolean) {
         val density = root.resources.displayMetrics.density
         val existing = root.getTag(R.id.tag_theme_bg_drawable) as? ClayBackdropDrawable
         if (existing != null) {
             existing.setDensity(density)
+            existing.setLowPower(lowPower)
             existing.setPalette(p, animate)
         } else {
             val d = ClayBackdropDrawable()
             d.setDensity(density)
+            d.setLowPower(lowPower)
             d.setPalette(p, false)
             root.background = d
             root.setTag(R.id.tag_theme_bg_drawable, d)

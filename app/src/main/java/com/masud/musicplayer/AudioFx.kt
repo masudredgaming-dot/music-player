@@ -150,12 +150,15 @@ object AudioFx {
             if (session <= 0) return
             if (session == sessionId && equalizer != null) {
                 applyAll()
+                if (!VisualizerBus.available) VisualizerBus.attach(contextRef(), session)
                 notifyChanged()
                 return
             }
             detachInternal()
             sessionId = session
             lastError = null
+            // v2.4: real audio visualizer data on the same session (fails quietly).
+            try { VisualizerBus.attach(contextRef(), session) } catch (_: Throwable) {}
             equalizer = try {
                 val eq = Equalizer(0, session)
                 equalizerSupported = true
@@ -245,6 +248,7 @@ object AudioFx {
         loudness = null
         sessionId = -1
         bandCount = 0
+        try { VisualizerBus.detach() } catch (_: Throwable) {}
     }
 
     private fun disableBrokenEffects() {

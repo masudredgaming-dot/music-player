@@ -48,7 +48,8 @@ object Artwork {
             view.setImageBitmap(hit)
             return
         }
-        view.setImageResource(R.drawable.ic_music)
+        // v2.4: soft shimmer while the cover loads from storage.
+        view.setImageDrawable(ShimmerDrawable.create(view.context))
         val app = context.applicationContext
         pool.execute {
             val bitmap = decodeInternal(app, uri, TARGET_PX)
@@ -64,6 +65,7 @@ object Artwork {
     /** Drops a queued request so a recycled row never shows the previous cover. */
     fun clear(view: ImageView) {
         view.setTag(R.id.tag_artwork_key, null)
+        view.setImageResource(R.drawable.ic_music)
     }
 
     /** Decodes a sampled bitmap on the calling thread; call it from a background worker. */

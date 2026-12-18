@@ -110,6 +110,7 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
         art.visibility = if (isHeader) View.GONE else View.VISIBLE
         if (isHeader) {
             Artwork.clear(art)
+            art.setImageResource(R.drawable.ic_music)
         } else if (row.iconRes != null) {
             // Collections keep their own icon (heart, clock, plus, star, moon, ban...).
             Artwork.clear(art)
@@ -126,7 +127,13 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
             art.setPadding(0, 0, 0, 0)
             art.imageTintList = null
             art.scaleType = ImageView.ScaleType.CENTER_CROP
-            Artwork.load(appContext, row.art, art)
+            if (row.art == null) {
+                // v2.4: gradient initial avatar for songs and collections without a cover.
+                Artwork.clear(art)
+                art.setImageDrawable(AvatarDrawable(row.title, paletteNow().accent))
+            } else {
+                Artwork.load(appContext, row.art, art)
+            }
         }
 
         val palette = paletteNow()

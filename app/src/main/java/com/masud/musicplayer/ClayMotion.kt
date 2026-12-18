@@ -4,11 +4,13 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.res.ColorStateList
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.Interpolator
+import android.widget.ImageButton
 import android.widget.TextView
 import kotlin.math.cos
 import kotlin.math.exp
@@ -57,12 +59,16 @@ object ClayMotion {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         try {
-                            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            if (UserData.haptics(view.context)) {
+                                view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            }
                         } catch (_: Throwable) {
                         }
                         view.animate().cancel()
-                        view.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
-                            .setDuration(PRESS_MS).setInterpolator(softDecel).start()
+                        if (!lowPower(view)) {
+                            view.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
+                                .setDuration(PRESS_MS).setInterpolator(softDecel).start()
+                        }
                     }
                     MotionEvent.ACTION_MOVE -> if (tilt) {
                         val w = view.width.coerceAtLeast(1)
@@ -93,10 +99,16 @@ object ClayMotion {
             name.startsWith("row_") || name.startsWith("tile_") || name == "stat_card"
     }
 
+    fun lowPower(view: View): Boolean = try {
+        UserData.lowPower(view.context)
+    } catch (_: Throwable) {
+        false
+    }
+
     fun release(view: View) {
         view.animate().cancel()
         val a = view.animate().scaleX(1f).scaleY(1f)
-            .setDuration(RELEASE_MS).setInterpolator(spring)
+            .setDuration(if (lowPower(view)) 90L else RELEASE_MS).setInterpolator(if (lowPower(view)) softDecel else spring)
         if (view.rotationX != 0f || view.rotationY != 0f) {
             a.rotationX(0f).rotationY(0f)
         }
@@ -104,6 +116,7 @@ object ClayMotion {
     }
 
     fun pulse(view: View) {
+        if (lowPower(view)) return
         view.animate().cancel()
         view.scaleX = 1f
         view.scaleY = 1f
@@ -115,6 +128,31 @@ object ClayMotion {
             }.start()
     }
 
+    /**
+     * Smooth play/pause morph: the icon turns edge-on, swaps, and turns back with a
+     * small spring. Uses rotationY only, so it never fights the breathing scale.
+     */
+    fun morphPlayIcon(button: ImageButton, playing: Boolean, tint: Int? = null) {
+        val target = if (playing) R.drawable.ic_pause else R.drawable.ic_play
+        try {
+            button.cameraDistance = 9000f * button.resources.displayMetrics.density
+        } catch (_: Throwable) {
+        }
+        if (lowPower(button)) {
+            button.setImageResource(target)
+            if (tint != null) button.imageTintList = ColorStateList.valueOf(tint)
+            return
+        }
+        button.animate().cancel()
+        button.animate().rotationY(90f).setDuration(90L).setInterpolator(softDecel)
+            .withEndAction {
+                button.setImageResource(target)
+                if (tint != null) button.imageTintList = ColorStateList.valueOf(tint)
+                button.rotationY = -90f
+                button.animate().rotationY(0f).setDuration(230L).setInterpolator(spring).start()
+            }.start()
+    }
+
     /** Lifts a view into place with a spring: rise + fade + small scale settle. */
     fun springIn(
         view: View,
@@ -123,6 +161,14 @@ object ClayMotion {
         delay: Long = 0L,
         fromScale: Float = 0.96f
     ) {
+        if (lowPower(view)) {
+            view.animate().cancel()
+            view.alpha = 1f
+            view.translationY = 0f
+            view.scaleX = 1f
+            view.scaleY = 1f
+            return
+        }
         val dy = view.resources.displayMetrics.density * offsetDp
         view.animate().cancel()
         view.alpha = 0f
@@ -140,6 +186,14 @@ object ClayMotion {
     /** Page swap: the new content rises with a soft spring. */
     fun pageTransition(container: View?) {
         if (container == null) return
+        if (lowPower(container)) {
+            container.animate().cancel()
+            container.alpha = 1f
+            container.translationY = 0f
+            container.scaleX = 1f
+            container.scaleY = 1f
+            return
+        }
         val d = container.resources.displayMetrics.density
         container.animate().cancel()
         container.alpha = 0.2f
@@ -159,6 +213,12 @@ object ClayMotion {
 
     /** Staggered list row entrance, capped to the first visible rows. */
     fun rowIn(view: View, position: Int) {
+        if (lowPower(view)) {
+            view.animate().cancel()
+            view.alpha = 1f
+            view.translationY = 0f
+            return
+        }
         val delay = (position.coerceIn(0, 9)) * 22L
         view.animate().cancel()
         view.alpha = 0f
@@ -226,7 +286,7 @@ object ClayMotion {
     fun breathe(view: View, on: Boolean) {
         val tag = R.id.tag_breath
         (view.getTag(tag) as? ValueAnimator)?.let { it.cancel() }
-        if (!on) {
+        if (!on || lowPower(view)) {
             view.setTag(tag, null)
             view.animate().cancel()
             view.scaleX = 1f
@@ -250,7 +310,7 @@ object ClayMotion {
     fun float(view: View, on: Boolean) {
         val tag = R.id.tag_float
         (view.getTag(tag) as? ValueAnimator)?.let { it.cancel() }
-        if (!on) {
+        if (!on || lowPower(view)) {
             view.setTag(tag, null)
             view.animate().cancel()
             view.translationY = 0f

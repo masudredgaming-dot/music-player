@@ -311,6 +311,7 @@ object UserData {
 
     fun setOptBool(context: Context, key: String, value: Boolean) {
         opsPrefs(context).edit().putBoolean(key, value).apply()
+        if (key == OPT_LOW_POWER) lowPowerFlag = value
     }
 
     const val OPT_CROSSFADE = "crossfade"
@@ -319,6 +320,20 @@ object UserData {
     const val OPT_SLEEP_FADE = "sleep_fade"
     const val OPT_RING_MOTION = "ring_motion"
     const val OPT_AUTO_RESET_SOUND = "auto_reset_sound"
+    const val OPT_LOW_POWER = "low_power"
+    const val OPT_HAPTICS = "haptics"
+
+    /** Cached Low power flag for drawables that have no Context. */
+    @Volatile var lowPowerFlag: Boolean = false
+
+    fun lowPower(context: Context): Boolean = optBool(context, OPT_LOW_POWER, false)
+
+    fun haptics(context: Context): Boolean = optBool(context, OPT_HAPTICS, true)
+
+    /** Resyncs the cached Low power flag after a backup restore or app start. */
+    fun refreshLowPower(context: Context) {
+        lowPowerFlag = lowPower(context)
+    }
 
     // ---- Update banner "Skip this version" memory ----
     fun skippedUpdate(context: Context): String = try {

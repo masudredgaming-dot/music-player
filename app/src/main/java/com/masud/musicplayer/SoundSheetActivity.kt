@@ -142,6 +142,7 @@ class SoundSheetActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             bottomMargin = dp(10)
         })
+        installDragToClose(handle)
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -330,6 +331,47 @@ class SoundSheetActivity : Activity() {
         sheet.alpha = 0f
         sheet.animate().translationY(0f).alpha(1f).setDuration(260L)
             .setInterpolator(ClayMotion.SpringInterpolator()).start()
+    }
+
+    /** v2.4: drag the handle down to close the sheet, release to snap back or dismiss. */
+    private fun installDragToClose(handle: View) {
+        val threshold = dp(90)
+        var startY = 0f
+        var dragging = false
+        handle.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    startY = event.rawY
+                    dragging = true
+                    sheet.animate().cancel()
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (!dragging) return@setOnTouchListener true
+                    val dy = (event.rawY - startY).coerceAtLeast(0f)
+                    sheet.translationY = dy
+                    val h = sheet.height.coerceAtLeast(1)
+                    sheet.alpha = (1f - dy / h * 0.9f).coerceIn(0.35f, 1f)
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (!dragging) return@setOnTouchListener true
+                    dragging = false
+                    val dy = sheet.translationY
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_UP && dy > threshold) {
+                        sheet.animate().translationY(sheet.height.toFloat()).alpha(0f)
+                            .setDuration(170L)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                            .withEndAction { closeSheet() }.start()
+                    } else {
+                        sheet.animate().translationY(0f).alpha(1f).setDuration(220L)
+                            .setInterpolator(ClayMotion.SpringInterpolator()).start()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun addSwitchSlider(

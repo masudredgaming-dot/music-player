@@ -32,6 +32,8 @@ class MainActivity : Activity() {
     private var updateDismissed = false
     private var updateShown = false
     private var navPillReady = false
+    private var miniAccent = 0
+    private var miniRenderedPlaying: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
@@ -52,11 +54,7 @@ class MainActivity : Activity() {
         }
         // Small glossy sphere face behind the mini artwork disc.
         miniArt.background = SphereDrawable.accent(ThemeManager.palette(this).accent)
-        findViewById<View>(R.id.mini).setOnClickListener {
-            startActivity(Intent(this, NowPlayingActivity::class.java))
-            @Suppress("DEPRECATION")
-            overridePendingTransition(R.anim.clay_enter, R.anim.clay_exit)
-        }
+        findViewById<View>(R.id.mini).setOnClickListener { openNowPlaying() }
         setupUpdateBanner()
         findViewById<ImageButton>(R.id.mini_play_pause).setOnClickListener { Player.toggle() }
         // Live sound bar above the mini player: opens the bottom sound sheet.
@@ -131,6 +129,27 @@ class MainActivity : Activity() {
             updateMiniProgress()
             miniTicker.postDelayed(this, 450L)
         }
+    }
+
+    /** v2.4: the mini card lifts and expands into Now Playing with a smooth hand-off. */
+    private fun openNowPlaying() {
+        val mini = findViewById<View>(R.id.mini)
+        val start = Runnable {
+            startActivity(Intent(this, NowPlayingActivity::class.java))
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.clay_enter, R.anim.clay_exit)
+        }
+        if (mini == null || UserData.lowPower(this)) {
+            start.run()
+            return
+        }
+        mini.animate().cancel()
+        mini.animate().scaleX(1.035f).scaleY(1.035f).translationY(-resources.displayMetrics.density * 8f)
+            .alpha(0.86f).setDuration(110L).setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction {
+                start.run()
+                mini.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setDuration(180L).start()
+            }.start()
     }
 
     private fun updateMiniProgress() {
@@ -357,12 +376,20 @@ class MainActivity : Activity() {
         findViewById<EqBarsView>(R.id.mini_eq)?.setPlaying(Player.wantsPlay)
         updateMiniProgress()
         // Refresh the Home hero ring too when playback state changes.
+        val palette = ThemeManager.palette(this)
+        if (miniAccent != palette.accent) {
+            miniAccent = palette.accent
+            findViewById<ImageView>(R.id.mini_artwork).background = SphereDrawable.accent(palette.accent)
+        }
         Artwork.load(this, song.artworkUri, findViewById<ImageView>(R.id.mini_artwork))
-        findViewById<ImageButton>(R.id.mini_play_pause).setImageResource(
-            if (Player.wantsPlay) R.drawable.ic_pause else R.drawable.ic_play
-        )
-        findViewById<ImageButton>(R.id.mini_play_pause).imageTintList =
-            ColorStateList.valueOf(ThemeManager.palette(this).accent)
+        val playBtn = findViewById<ImageButton>(R.id.mini_play_pause)
+        val playing = Player.wantsPlay
+        if (miniRenderedPlaying == null) {
+            playBtn.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        } else if (miniRenderedPlaying != playing) {
+            ClayMotion.morphPlayIcon(playBtn, playing, palette.accent)
+        }
+        miniRenderedPlaying = playing
         renderAudioBar()
     }
 

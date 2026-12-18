@@ -63,6 +63,13 @@ open class BaseWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_title, song?.uiTitle ?: "MUSIC PLAYER")
             views.setTextViewText(R.id.widget_artist, song?.uiArtist?.takeIf { it.isNotBlank() } ?: "Pick a song from your library")
+            // v2.4 widget polish: title takes the live theme accent, artist stays soft.
+            try {
+                val p = ThemeManager.palette(context)
+                views.setTextColor(R.id.widget_title, ThemeManager.lighten(p.accent, 0.45f))
+                views.setTextColor(R.id.widget_artist, p.textSecondary)
+            } catch (_: Throwable) {
+            }
             val playing = try {
                 Player.wantsPlay
             } catch (_: Throwable) {

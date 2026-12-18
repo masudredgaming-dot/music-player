@@ -17,7 +17,8 @@ data class Design(
     val bgShift: Int,
     val radiusDp: Int,
     val depth: Int,
-    val textStep: Int
+    val textStep: Int,
+    val preset: String = ThemePresets.NEON
 )
 
 /**
@@ -50,7 +51,8 @@ object DesignStore {
         bgShift = 0,
         radiusDp = 22,
         depth = 2,
-        textStep = 1
+        textStep = 1,
+        preset = ThemePresets.NEON
     )
 
     private fun prefs(context: Context) =
@@ -66,7 +68,8 @@ object DesignStore {
             bgShift = p.getInt(key(dark, "bg_shift"), d.bgShift).coerceIn(-100, 100),
             radiusDp = p.getInt(key(dark, "radius"), d.radiusDp).coerceIn(8, 32),
             depth = p.getInt(key(dark, "depth"), d.depth).coerceIn(1, 3),
-            textStep = p.getInt(key(dark, "text"), d.textStep).coerceIn(0, 2)
+            textStep = p.getInt(key(dark, "text"), d.textStep).coerceIn(0, 2),
+            preset = p.getString(key(dark, "preset"), d.preset) ?: d.preset
         )
     }
 
@@ -77,6 +80,7 @@ object DesignStore {
             .putInt(key(dark, "radius"), design.radiusDp.coerceIn(8, 32))
             .putInt(key(dark, "depth"), design.depth.coerceIn(1, 3))
             .putInt(key(dark, "text"), design.textStep.coerceIn(0, 2))
+            .putString(key(dark, "preset"), design.preset)
             .apply()
     }
 
@@ -97,5 +101,18 @@ object DesignStore {
         val hsv = FloatArray(3)
         Color.colorToHSV(accent, hsv)
         return hsv[0]
+    }
+
+    /** Applies a theme preset to both Light and Dark designs and keeps the user's shape. */
+    fun applyPreset(context: Context, presetId: String) {
+        for (dark in booleanArrayOf(true, false)) {
+            val old = get(context, dark)
+            val fresh = old.copy(
+                preset = presetId,
+                accent = ThemePresets.accent(presetId, dark),
+                bgShift = 0
+            )
+            save(context, dark, fresh)
+        }
     }
 }

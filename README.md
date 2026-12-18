@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.3.0 (versionCode 19)  
+**Version:** 2.4.0 (versionCode 20)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,43 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 2.4.0
+
+This is a big visual and feel upgrade. Every v2.3.0 feature still works.
+
+- **Colour boost + theme presets:** four ready themes in Settings and Design Studio —
+  **Midnight Neon** (deep black + hot pink), **Sunset Glow** (warm orange on plum),
+  **Deep Ocean** (cool aqua on sea blue) and **Mono Steel** (clean silver + graphite).
+  Each theme has its own deep gradient background, glass cards and accent glow in both
+  Dark and Light mode. The background now drifts slowly with soft moving colour blobs and
+  ribbons (about 15 frames per second, only while a screen is visible).
+- **Accent glow from the album cover:** now **On by default**. The app picks the main
+  vivid colour from the current song cover and uses it for buttons, rings, progress,
+  glow and the notification. You can still turn it off in Settings.
+- **Real audio-reactive effects:** new `VisualizerBus` uses the Android Visualizer API on
+  the app's own audio session (no extra permission). Now Playing has a real live spectrum
+  bar row, the colour ring breathes with the real bass, and the mini player equalizer
+  bars react to the real sound. If the device refuses the Visualizer, those views hide
+  quietly and the old gentle bars come back — the app never crashes.
+- **Low power effects switch:** one tap in Settings makes the background static, stops
+  the ring spin and visualizer, and shortens animations. Made for weak phones and long
+  battery hours.
+- **Haptic feedback switch:** small tick on button and card taps (now On by default and
+  can be turned off in Settings).
+- **Smoother motion everywhere:** play/pause buttons flip with a spring morph; the mini
+  player card lifts and expands into Now Playing; Now Playing slides down and fades on
+  close or back; the sound sheet can be dragged down by its handle to close; the now
+  playing disc springs in and has a glass reflection sheen; the seek bar shows a live
+  "Jump to 1:23 of 3:45 (+0:12)" preview while you drag; theme changes morph colours
+  smoothly.
+- **Small details:** loading cover art shows a soft shimmer; songs without cover art get
+  a gradient initial avatar; empty screens show a code-drawn music disc illustration;
+  the progress bar thumb glows; settings state labels fade when they change; the sleep
+  timer shows a live countdown (minutes:seconds); the widget title takes the live theme
+  accent; the notification keeps the live accent colour.
+- **Version:** 2.4.0 (versionCode 20). Update from v2.3.0 and older shows the in-app
+  update banner.
 
 ## What is new in 2.3.0
 

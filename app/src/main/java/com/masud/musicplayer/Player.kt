@@ -243,6 +243,14 @@ object Player {
     val current: Song?
         get() = queue.getOrNull(currentQueueIndex())
 
+    /** Audio session of the live MediaPlayer, or 0 when nothing is prepared. */
+    val audioSessionId: Int
+        get() = try {
+            if (mediaReady) media?.audioSessionId ?: 0 else 0
+        } catch (_: Throwable) {
+            0
+        }
+
     fun currentQueueIndex(): Int = order.getOrElse(orderPos) { -1 }
 
     fun queueSnapshot(): List<Song> = queue.toList()

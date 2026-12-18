@@ -118,17 +118,28 @@
             android:textColor="@color/text_hint"
             android:textSize="12sp" />
 
-        <com.masud.musicplayer.EqBarsView
+        <com.masud.musicplayer.LiveSpectrumView
             android:id="@+id/np_eq_bars"
-            android:layout_width="120dp"
-            android:layout_height="20dp"
+            android:layout_width="190dp"
+            android:layout_height="24dp"
             android:layout_marginTop="8dp" />
+
+        <TextView
+            android:id="@+id/seek_preview"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:textColor="@color/accent_purple"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <com.masud.musicplayer.GlowSeekBar
             android:id="@+id/seek"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp" />
+            android:layout_marginTop="6dp" />
 
         <LinearLayout
             android:layout_width="match_parent"

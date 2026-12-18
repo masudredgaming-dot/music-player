@@ -25,7 +25,7 @@ object DynamicAccent {
 
     fun apply(context: Context, song: Song?) {
         val app = context.applicationContext
-        if (!UserData.optBool(app, UserData.OPT_DYNAMIC_ACCENT, false)) {
+        if (!UserData.optBool(app, UserData.OPT_DYNAMIC_ACCENT, true)) {
             if (ThemeManager.albumAccent != null) {
                 ThemeManager.setAlbumAccent(null)
             }

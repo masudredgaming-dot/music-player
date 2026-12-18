@@ -33,6 +33,7 @@ class HomeTab : Fragment() {
 
     private var header: View? = null
     private var adapter: RowAdapter? = null
+    private var heroPlaying: Boolean? = null
     private val rows = mutableListOf<Row>()
     private val listener: () -> Unit = { refresh() }
 
@@ -175,6 +176,7 @@ class HomeTab : Fragment() {
         head.findViewById<TextView>(R.id.count_recent).text = "${UserData.recent(ctx).size} songs"
         head.findViewById<TextView>(R.id.count_playlists).text = "${UserData.playlists(ctx).size} playlists"
         ClayMotion.setVisible(head.findViewById(R.id.empty_text), all.isEmpty())
+        head.findViewById<View>(R.id.empty_art)?.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
 
         renderHero(head, ctx)
         renderContinue(head, ctx)
@@ -213,6 +215,7 @@ class HomeTab : Fragment() {
             artist.visibility = View.VISIBLE
             Artwork.load(ctx, null, art)
             play.isEnabled = false
+            heroPlaying = null
             glow.setPlaying(false)
             return
         }
@@ -221,8 +224,14 @@ class HomeTab : Fragment() {
         artist.text = song.uiArtist
         artist.visibility = if (song.uiArtist.isBlank()) View.GONE else View.VISIBLE
         Artwork.load(ctx, song.artworkUri, art)
-        play.setImageResource(if (Player.wantsPlay) R.drawable.ic_pause else R.drawable.ic_play)
-        glow.setPlaying(Player.current != null && Player.wantsPlay)
+        val playing = Player.wantsPlay
+        if (heroPlaying == null) {
+            play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        } else if (heroPlaying != playing) {
+            ClayMotion.morphPlayIcon(play, playing, android.graphics.Color.WHITE)
+        }
+        heroPlaying = playing
+        glow.setPlaying(Player.current != null && playing)
     }
 }
 
@@ -578,6 +587,7 @@ class LibraryTab : Fragment() {
             "No results"
         }
         empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        root.findViewById<View>(R.id.empty_art)?.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         renderSelectionBar()
     }
 }
@@ -854,6 +864,26 @@ class PlaylistTab : Fragment() {
 class SettingsTab : Fragment() {
 
     private var rootView: View? = null
+    private var sleepStateView: TextView? = null
+    private val sleepHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val sleepTicker = object : Runnable {
+        override fun run() {
+            updateSleepLabel()
+            sleepHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun updateSleepLabel() {
+        val tv = sleepStateView ?: return
+        val ctx = tv.context ?: return
+        val left = Player.sleepTimerRemainingMs()
+        tv.text = if (Player.hasSleepTimer()) {
+            val sec = ((left + 999L) / 1000L).coerceAtLeast(0L)
+            "Active • stops in %d:%02d • volume fades out first".format(sec / 60L, sec % 60L)
+        } else {
+            "Off • tap to set 5, 30 or 60 minutes"
+        }
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val root = inflater.inflate(R.layout.fragment_settings, container, false)
@@ -882,17 +912,19 @@ class SettingsTab : Fragment() {
         }
 
         val sleepState = root.findViewById<TextView>(R.id.row_sleep_state)
-        fun renderSleep() {
-            val left = Player.sleepTimerRemainingMs()
-            sleepState.text = if (Player.hasSleepTimer()) {
-                "Active • playback fades out and stops in ${(left / 60_000L).coerceAtLeast(1L)} min"
-            } else {
-                "Off • tap to set 5, 30 or 60 minutes"
-            }
-        }
+        sleepStateView = sleepState
+        fun renderSleep() { updateSleepLabel() }
         renderSleep()
+        if (Player.hasSleepTimer()) {
+            sleepHandler.removeCallbacks(sleepTicker)
+            sleepHandler.post(sleepTicker)
+        }
         root.findViewById<View>(R.id.row_sleep_timer).setOnClickListener {
-            showSleepTimer(ctx) { renderSleep() }
+            showSleepTimer(ctx) {
+                renderSleep()
+                sleepHandler.removeCallbacks(sleepTicker)
+                if (Player.hasSleepTimer()) sleepHandler.post(sleepTicker)
+            }
         }
         root.findViewById<View>(R.id.row_design).setOnClickListener {
             startActivity(Intent(ctx, DesignStudioActivity::class.java))
@@ -968,13 +1000,13 @@ class SettingsTab : Fragment() {
 
         val dynState = root.findViewById<TextView>(R.id.row_dynamic_state)
         fun renderDynamic() {
-            dynState.text = if (UserData.optBool(ctx, UserData.OPT_DYNAMIC_ACCENT, false)) {
-                "On • accent follows the album cover"
-            } else "Off • uses your Design Studio accent"
+            dynState.text = if (UserData.optBool(ctx, UserData.OPT_DYNAMIC_ACCENT, true)) {
+                "On • accent glow follows the album cover"
+            } else "Off • uses your theme preset accent"
         }
         renderDynamic()
         root.findViewById<View>(R.id.row_dynamic_accent).setOnClickListener {
-            val on = !UserData.optBool(ctx, UserData.OPT_DYNAMIC_ACCENT, false)
+            val on = !UserData.optBool(ctx, UserData.OPT_DYNAMIC_ACCENT, true)
             UserData.setOptBool(ctx, UserData.OPT_DYNAMIC_ACCENT, on)
             if (!on) ThemeManager.setAlbumAccent(null)
             DynamicAccent.refresh(ctx)
@@ -983,7 +1015,108 @@ class SettingsTab : Fragment() {
                 ThemeManager.apply(it, it.window.decorView)
                 ThemeManager.apply(it, root)
             }
-            ctx.toast(if (on) "Accent now follows the album cover" else "Accent from Design Studio")
+            ctx.toast(if (on) "Accent glow now follows the album cover" else "Accent from your theme preset")
+        }
+
+        // ---- v2.4: theme presets ----
+        val presetState = root.findViewById<TextView>(R.id.row_preset_state)
+        val presetBadge = root.findViewById<TextView>(R.id.row_preset_badge)
+        fun styleBadge() {
+            val p = ThemeManager.palette(ctx)
+            presetBadge.background = ThemeManager.clayChipDrawable(ctx, true)
+            presetBadge.setTextColor(android.graphics.Color.WHITE)
+        }
+        fun renderPreset() {
+            val d = DesignStore.get(ctx, ThemeManager.isDark(ctx))
+            val preset = ThemePresets.find(d.preset)
+            presetBadge.text = preset.label
+            presetState.text = preset.blurb + " • tap to change"
+            styleBadge()
+        }
+        renderPreset()
+        root.findViewById<View>(R.id.row_theme_presets).setOnClickListener {
+            val host = activity ?: return@setOnClickListener
+            val current = DesignStore.get(ctx, ThemeManager.isDark(ctx)).preset
+            val labels = ThemePresets.all.map { "${it.label}\n${it.blurb}" }.toTypedArray()
+            val checked = ThemePresets.all.indexOfFirst { it.id == current }
+            AlertDialog.Builder(ctx)
+                .setTitle("Theme preset")
+                .setSingleChoiceItems(labels, checked) { dialog, which ->
+                    val chosen = ThemePresets.all[which]
+                    DesignStore.applyPreset(ctx, chosen.id)
+                    // A fixed preset accent replaces the old cover accent until the next song.
+                    ThemeManager.setAlbumAccent(null)
+                    ThemeManager.apply(host, host.window.decorView)
+                    ThemeManager.apply(host, root)
+                    DynamicAccent.refresh(ctx)
+                    renderPreset()
+                    ClayMotion.pulse(root.findViewById(R.id.row_theme_presets))
+                    ctx.toast(chosen.label + " theme applied")
+                    try { dialog.dismiss() } catch (_: Throwable) {}
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+
+        // ---- v2.4: Low power effects ----
+        val lpSwitch = root.findViewById<TextView>(R.id.row_low_power_switch)
+        val lpState = root.findViewById<TextView>(R.id.row_low_power_state)
+        fun styleSwitch(view: TextView, on: Boolean) {
+            val p = ThemeManager.palette(ctx)
+            view.text = if (on) "ON" else "OFF"
+            view.background = ThemeManager.clayChipDrawable(ctx, on)
+            view.setTextColor(if (on) android.graphics.Color.WHITE else p.textSecondary)
+        }
+        fun renderLowPower() {
+            val on = UserData.lowPower(ctx)
+            styleSwitch(lpSwitch, on)
+            lpState.text = if (on) {
+                "On • static background, no ring spin, no visualizer, lighter motion"
+            } else {
+                "Off • all effects, colours and motion are on"
+            }
+        }
+        renderLowPower()
+        root.findViewById<View>(R.id.row_low_power).setOnClickListener {
+            val host = activity
+            val on = !UserData.lowPower(ctx)
+            UserData.setOptBool(ctx, UserData.OPT_LOW_POWER, on)
+            UserData.refreshLowPower(ctx)
+            VisualizerBus.refresh(ctx)
+            host?.let {
+                ThemeManager.apply(it, it.window.decorView)
+                ThemeManager.apply(it, root)
+                it.findViewById<GlowRingView>(R.id.mini_glow)?.setPlaying(Player.current != null && Player.wantsPlay && !on)
+                it.findViewById<EqBarsView>(R.id.mini_eq)?.setPlaying(Player.current != null && Player.wantsPlay && !on)
+                it.findViewById<View>(R.id.mini)?.let { mini -> ClayMotion.pulse(mini) }
+            }
+            renderLowPower()
+            ClayMotion.pulse(root.findViewById(R.id.row_low_power))
+            ctx.toast(if (on) "Low power effects on" else "Low power effects off")
+        }
+
+        // ---- v2.4: Haptic feedback ----
+        val hapSwitch = root.findViewById<TextView>(R.id.row_haptics_switch)
+        val hapState = root.findViewById<TextView>(R.id.row_haptics_state)
+        fun renderHaptics() {
+            val on = UserData.haptics(ctx)
+            styleSwitch(hapSwitch, on)
+            hapState.text = if (on) "On • small tick when you tap buttons and cards" else "Off • no vibration on taps"
+        }
+        renderHaptics()
+        root.findViewById<View>(R.id.row_haptics).setOnClickListener {
+            val on = !UserData.haptics(ctx)
+            UserData.setOptBool(ctx, UserData.OPT_HAPTICS, on)
+            renderHaptics()
+            if (on) {
+                try {
+                    root.findViewById<View>(R.id.row_haptics)
+                        .performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                } catch (_: Throwable) {
+                }
+            }
+            ClayMotion.pulse(root.findViewById(R.id.row_haptics))
+            ctx.toast(if (on) "Haptic feedback on" else "Haptic feedback off")
         }
 
         val crossState = root.findViewById<TextView>(R.id.row_crossfade_state)
@@ -1146,13 +1279,13 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.3.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.4.0"
             } catch (e: Exception) {
-                "2.3.0"
+                "2.4.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nClay music player with a built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.")
                 .setPositiveButton("OK", null)
                 .show()
         }
@@ -1189,6 +1322,20 @@ class SettingsTab : Fragment() {
         super.onResume()
         // Design changes made in the studio show up as soon as this tab is shown again.
         view?.let { activity?.let { a -> ThemeManager.apply(a, it) } }
+        updateSleepLabel()
+        sleepHandler.removeCallbacks(sleepTicker)
+        if (Player.hasSleepTimer()) sleepHandler.post(sleepTicker)
+    }
+
+    override fun onPause() {
+        sleepHandler.removeCallbacks(sleepTicker)
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        sleepHandler.removeCallbacks(sleepTicker)
+        sleepStateView = null
+        super.onDestroyView()
     }
 
     private fun showSleepTimer(ctx: android.content.Context, onChanged: () -> Unit) {

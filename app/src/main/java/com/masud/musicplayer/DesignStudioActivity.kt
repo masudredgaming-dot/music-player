@@ -83,6 +83,25 @@ class DesignStudioActivity : Activity() {
         root.addView(modes, matchWrap())
         renderModeTabs()
 
+        // v2.4: theme presets right inside the studio.
+        root.addView(section("Theme preset"))
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(
+            ThemePresets.NEON to "Neon",
+            ThemePresets.SUNSET to "Sunset",
+            ThemePresets.OCEAN to "Ocean",
+            ThemePresets.MONO to "Mono"
+        ).forEach { (id, label) ->
+            val tab = segment(label, design.preset == id) {
+                update(design.copy(preset = id, accent = ThemePresets.accent(id, editDark), bgShift = 0))
+                buildUi()
+                ThemeManager.apply(this)
+                renderPreview()
+            }
+            presets.addView(tab, weight())
+        }
+        root.addView(presets, matchWrap())
+
         // Live preview
         root.addView(section("Live preview"))
         previewCard = buildPreview()

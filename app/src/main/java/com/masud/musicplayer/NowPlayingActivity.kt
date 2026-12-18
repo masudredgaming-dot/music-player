@@ -38,8 +38,10 @@ class NowPlayingActivity : Activity() {
     private lateinit var playBtn: ImageButton
     private lateinit var favBtn: ImageButton
     private lateinit var unfavBtn: TextView
-    private lateinit var eqBars: EqBarsView
+    private lateinit var eqBars: LiveSpectrumView
     private lateinit var glow: GlowRingView
+    private lateinit var seekPreview: TextView
+    private var closing = false
 
     private val listener: () -> Unit = { render() }
 
@@ -81,7 +83,10 @@ class NowPlayingActivity : Activity() {
         unfavBtn = findViewById(R.id.btn_unfav)
         eqBars = findViewById(R.id.np_eq_bars)
         glow = findViewById(R.id.np_glow)
+        seekPreview = findViewById(R.id.seek_preview)
 
+        // v2.4: glass reflection sheen over the disc.
+        disc.foreground = GlossDrawable()
         art.background = SphereDrawable.accent(ThemeManager.palette(this).accent)
         art.clipToOutline = true
         art.outlineProvider = object : ViewOutlineProvider() {
@@ -89,8 +94,16 @@ class NowPlayingActivity : Activity() {
                 outline.setOval(0, 0, view.width, view.height)
             }
         }
+        // v2.4: hero disc springs in when the screen opens (instant in Low power mode).
+        if (!UserData.lowPower(this)) {
+            disc.scaleX = 0.84f
+            disc.scaleY = 0.84f
+            disc.alpha = 0f
+            disc.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(360L)
+                .setInterpolator(ClayMotion.SpringInterpolator()).start()
+        }
 
-        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
+        findViewById<View>(R.id.btn_back).setOnClickListener { finishWithMotion() }
         // Gestures on the record: tap = play/pause, swipe left = next, swipe right = previous.
         installDiscGestures()
         // Quick win: swipe down anywhere on the background to close Now Playing.
@@ -149,15 +162,20 @@ class NowPlayingActivity : Activity() {
 
         seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) currentTime.text = formatTime(progress.toLong())
+                if (fromUser) {
+                    currentTime.text = formatTime(progress.toLong())
+                    showSeekPreview(progress, bar.max)
+                }
             }
 
             override fun onStartTrackingTouch(bar: android.widget.SeekBar) {
                 seeking = true
+                showSeekPreview(bar.progress, bar.max)
             }
 
             override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
                 seeking = false
+                seekPreview.visibility = View.GONE
                 Player.seekTo(bar.progress)
             }
         })
@@ -233,7 +251,7 @@ class NowPlayingActivity : Activity() {
                     val dx = event.rawX - startX
                     val dy = event.rawY - startY
                     if (dy > closeDist && dy > kotlin.math.abs(dx) * 1.4f && System.currentTimeMillis() - startT < 700L) {
-                        finish()
+                        finishWithMotion()
                     }
                     false
                 }
@@ -303,8 +321,13 @@ class NowPlayingActivity : Activity() {
 
         val playing = Player.wantsPlay
         if (renderedPlaying != null && renderedPlaying != playing) ClayMotion.pulse(playBtn)
+        if (renderedPlaying == null) {
+            playBtn.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        } else if (renderedPlaying != playing) {
+            // v2.4: smooth flip morph between play and pause.
+            ClayMotion.morphPlayIcon(playBtn, playing, android.graphics.Color.WHITE)
+        }
         renderedPlaying = playing
-        playBtn.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
 
         tint(shuffleBtn, Player.shuffle, p)
         val rep = Player.repeat
@@ -319,6 +342,9 @@ class NowPlayingActivity : Activity() {
         unfavBtn.text = if (blocked) "Blocked" else "Block"
         unfavBtn.setTextColor(if (blocked) p.accent else p.textSecondary)
         unfavBtn.alpha = if (blocked) 1f else 0.85f
+        if (eqBars.visibility == View.VISIBLE || eqBars.visibility == View.INVISIBLE) {
+            eqBars.visibility = if (VisualizerBus.available && !UserData.lowPower(this)) View.VISIBLE else View.INVISIBLE
+        }
         eqBars.setPlaying(playing)
 
         val duration = Player.duration
@@ -342,7 +368,7 @@ class NowPlayingActivity : Activity() {
     }
 
     private fun setSpinning(on: Boolean) {
-        if (on) {
+        if (on && !UserData.lowPower(this)) {
             if (!spin.isRunning) {
                 spinBase = disc.rotation
                 spin.start()
@@ -350,6 +376,46 @@ class NowPlayingActivity : Activity() {
         } else if (spin.isRunning) {
             spin.cancel()
         }
+    }
+
+    private fun showSeekPreview(progress: Int, max: Int) {
+        if (max <= 0) return
+        val target = formatTime(progress.toLong())
+        val total = formatTime(max.toLong())
+        val delta = (progress - Player.position) / 1000
+        val sign = if (delta >= 0) "+" else "-"
+        val absSec = kotlin.math.abs(delta)
+        val diff = if (absSec >= 1) "  ($sign${absSec / 60}:${(absSec % 60).toString().padStart(2, '0')})" else ""
+        seekPreview.text = "Jump to $target of $total$diff"
+        if (seekPreview.visibility != View.VISIBLE) {
+            seekPreview.visibility = View.VISIBLE
+            seekPreview.alpha = 0f
+            seekPreview.animate().alpha(1f).setDuration(120L).start()
+        }
+    }
+
+    /** Slides the screen down and fades it before closing, like the sheet collapse. */
+    private fun finishWithMotion() {
+        if (closing || isFinishing) return
+        closing = true
+        if (UserData.lowPower(this)) {
+            finish()
+            return
+        }
+        rootView.animate().cancel()
+        rootView.animate().translationY(resources.displayMetrics.density * 34f)
+            .alpha(0f).scaleX(0.985f).scaleY(0.985f).setDuration(170L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+            .withEndAction {
+                finish()
+                @Suppress("DEPRECATION")
+                overridePendingTransition(0, R.anim.clay_exit)
+            }.start()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        finishWithMotion()
     }
 
     private fun tint(view: ImageButton, active: Boolean, p: ThemeManager.Palette) {
