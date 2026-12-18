@@ -566,12 +566,16 @@ object ThemeManager {
             is TextView -> colorText(view, p)
         }
 
+        // v2.5: ToggleSwitchView draws itself from the palette; repaint it on theme changes.
+        if (view is ToggleSwitchView) view.invalidate()
+
         if (view is ImageView && view.drawable !is BitmapDrawable) {
             val isArt = name.contains("artwork") || name.endsWith("_art") || name == "hero_artwork"
             if (!isArt) {
                 val tint = when {
                     isHero -> Color.WHITE
                     view is ImageButton && isIconButtonName(name) -> if (name.contains("play") || name.contains("pause")) p.accent else p.textPrimary
+                    name == "settings_icon_img" -> p.accent
                     else -> p.iconSecondary
                 }
                 view.imageTintList = ColorStateList.valueOf(tint)
@@ -610,6 +614,35 @@ object ThemeManager {
                     )
                 )
                 view.elevation = p.elevation * 0.8f * d
+            }
+            // v2.5 Settings: grouped glass cards, soft coloured icon circles, flat rows inside a group.
+            name == "settings_group" -> {
+                view.background = claySurface(p, p.radiusDp * d, p.cardTop, p.cardBottom, shadowAlpha = 0.64f)
+                if (view is ViewGroup) view.elevation = p.elevation * 0.45f * d
+            }
+            name == "settings_icon" -> {
+                view.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(withAlpha(p.accent, 0.16f))
+                    setStroke(dp(d, 1.1f), withAlpha(p.accent, 0.38f))
+                }
+            }
+            name == "settings_divider" -> {
+                view.background = GradientDrawable().apply { setColor(withAlpha(p.textMuted, 0.22f)) }
+            }
+            isCardName(name) && isInSettingsGroup(view) -> {
+                val r = (p.radiusDp - 7f).coerceAtLeast(8f) * d
+                val mask = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = r
+                    setColor(Color.WHITE)
+                }
+                view.background = RippleDrawable(
+                    ColorStateList.valueOf(p.ripple),
+                    android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
+                    mask
+                )
+                if (view is ViewGroup) view.elevation = 0f
             }
             isCardName(name) -> {
                 view.background = ripple(p, claySurface(p, p.radiusDp * d, p.cardTop, p.cardBottom, shadowAlpha = 0.64f))
@@ -671,6 +704,18 @@ object ThemeManager {
         name.startsWith("row_") || name.startsWith("tile_") || name == "studio_card" || name == "fx_card" ||
             name == "sheet_panel" || name == "dl_card" || name == "continue_card" || name == "tuner_card" ||
             name == "stat_card"
+
+    private fun isInSettingsGroup(view: View): Boolean {
+        var p: android.view.ViewParent? = view.parent
+        var hops = 0
+        while (p != null && hops < 12) {
+            hops++
+            val v = p as? View ?: return false
+            if (idName(v) == "settings_group") return true
+            p = v.parent
+        }
+        return false
+    }
 
     private fun idName(view: View): String = try {
         if (view.id == View.NO_ID) "" else view.resources.getResourceEntryName(view.id)

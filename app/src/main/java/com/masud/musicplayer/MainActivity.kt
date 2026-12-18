@@ -21,6 +21,11 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_AUDIO = 101
         private const val REQ_NOTIF = 102
+        const val EXTRA_TAB = "open_tab"
+        const val TAB_HOME = 0
+        const val TAB_LIBRARY = 1
+        const val TAB_PLAYLIST = 2
+        const val TAB_SETTINGS = 3
         private val TABS = listOf(R.id.nav_home, R.id.nav_library, R.id.nav_playlist, R.id.nav_settings)
     }
 
@@ -72,7 +77,11 @@ class MainActivity : Activity() {
 
         Player.init(this)
         AudioFx.init(this)
-        if (savedInstanceState == null) selectTab(R.id.nav_home)
+        if (savedInstanceState == null) {
+            val requested = intent?.getIntExtra(EXTRA_TAB, -1) ?: -1
+            selectTab(tabId(requested))
+            intent?.removeExtra(EXTRA_TAB)
+        }
 
         if (hasAudioPermission(this)) {
             LibraryRepository.startWatching(this)
@@ -88,6 +97,19 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingShare(intent)
+        // v2.5: the Bengali guide can jump straight to a real tab (Library, Playlist, Home, Settings).
+        val requested = intent.getIntExtra(EXTRA_TAB, -1)
+        if (requested >= 0) {
+            intent.removeExtra(EXTRA_TAB)
+            selectTab(tabId(requested))
+        }
+    }
+
+    private fun tabId(tab: Int): Int = when (tab) {
+        TAB_LIBRARY -> R.id.nav_library
+        TAB_PLAYLIST -> R.id.nav_playlist
+        TAB_SETTINGS -> R.id.nav_settings
+        else -> R.id.nav_home
     }
 
     private fun handleIncomingShare(source: Intent?) {
@@ -201,7 +223,19 @@ class MainActivity : Activity() {
     /** Called by tabs to switch sections. */
     fun selectTab(itemId: Int) {
         highlight(itemId)
-        if (itemId == currentTab) return
+        if (itemId == currentTab) {
+            // Already on this tab: make sure the matching fragment is still shown (guide jumps).
+            if (fragmentManager.findFragmentById(R.id.fragment_container) == null) {
+                val f: Fragment = when (itemId) {
+                    R.id.nav_library -> LibraryTab()
+                    R.id.nav_playlist -> PlaylistTab()
+                    R.id.nav_settings -> SettingsTab()
+                    else -> HomeTab()
+                }
+                fragmentManager.beginTransaction().replace(R.id.fragment_container, f).commit()
+            }
+            return
+        }
         currentTab = itemId
         val fragment: Fragment = when (itemId) {
             R.id.nav_library -> LibraryTab()
@@ -209,6 +243,8 @@ class MainActivity : Activity() {
             R.id.nav_settings -> SettingsTab()
             else -> HomeTab()
         }
+        // v2.5: allow a guide jump while the target tab is already showing (e.g. Settings
+        // fragment was replaced when returning from another screen).
         // Avoid platform FragmentManager AnimatorInflater incompatibility on Android 16.
         fragmentManager.beginTransaction()
             .replace(R.id.fragment_container, fragment)

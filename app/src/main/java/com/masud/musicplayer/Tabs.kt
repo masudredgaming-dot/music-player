@@ -893,13 +893,21 @@ class SettingsTab : Fragment() {
         root.findViewById<TextView>(R.id.library_summary).text =
             "${LibraryRepository.songs.size} songs in your library"
 
+        // v2.5: the Bengali Feature Guide sits at the very top of Settings.
+        root.findViewById<View>(R.id.row_guide).setOnClickListener {
+            GuideActivity.start(ctx)
+        }
+
         val appearance = root.findViewById<TextView>(R.id.row_theme_state)
+        val themeSwitch = root.findViewById<ToggleSwitchView>(R.id.row_theme_switch)
         fun renderAppearance() {
-            appearance.text = if (ThemeManager.isDark(ctx)) {
+            val dark = ThemeManager.isDark(ctx)
+            appearance.text = if (dark) {
                 "Dark clay • Active  |  Tap for Light clay"
             } else {
                 "Light clay • Active  |  Tap for Dark clay"
             }
+            themeSwitch.setChecked(dark)
         }
         renderAppearance()
         root.findViewById<View>(R.id.row_theme).setOnClickListener {
@@ -999,8 +1007,11 @@ class SettingsTab : Fragment() {
         }
 
         val dynState = root.findViewById<TextView>(R.id.row_dynamic_state)
+        val dynSwitch = root.findViewById<ToggleSwitchView>(R.id.row_dynamic_switch)
         fun renderDynamic() {
-            dynState.text = if (UserData.optBool(ctx, UserData.OPT_DYNAMIC_ACCENT, true)) {
+            val on = UserData.optBool(ctx, UserData.OPT_DYNAMIC_ACCENT, true)
+            dynSwitch.setChecked(on)
+            dynState.text = if (on) {
                 "On • accent glow follows the album cover"
             } else "Off • uses your theme preset accent"
         }
@@ -1059,13 +1070,11 @@ class SettingsTab : Fragment() {
         }
 
         // ---- v2.4: Low power effects ----
-        val lpSwitch = root.findViewById<TextView>(R.id.row_low_power_switch)
+        val lpSwitch = root.findViewById<ToggleSwitchView>(R.id.row_low_power_switch)
         val lpState = root.findViewById<TextView>(R.id.row_low_power_state)
-        fun styleSwitch(view: TextView, on: Boolean) {
-            val p = ThemeManager.palette(ctx)
-            view.text = if (on) "ON" else "OFF"
-            view.background = ThemeManager.clayChipDrawable(ctx, on)
-            view.setTextColor(if (on) android.graphics.Color.WHITE else p.textSecondary)
+        fun styleSwitch(view: ToggleSwitchView, on: Boolean) {
+            // v2.5: one smooth animated switch for every setting.
+            view.setChecked(on)
         }
         fun renderLowPower() {
             val on = UserData.lowPower(ctx)
@@ -1096,7 +1105,7 @@ class SettingsTab : Fragment() {
         }
 
         // ---- v2.4: Haptic feedback ----
-        val hapSwitch = root.findViewById<TextView>(R.id.row_haptics_switch)
+        val hapSwitch = root.findViewById<ToggleSwitchView>(R.id.row_haptics_switch)
         val hapState = root.findViewById<TextView>(R.id.row_haptics_state)
         fun renderHaptics() {
             val on = UserData.haptics(ctx)
@@ -1121,9 +1130,13 @@ class SettingsTab : Fragment() {
 
         val crossState = root.findViewById<TextView>(R.id.row_crossfade_state)
         val gaplessState = root.findViewById<TextView>(R.id.row_gapless_state)
+        val crossSwitch = root.findViewById<ToggleSwitchView>(R.id.row_crossfade_switch)
+        val gaplessSwitch = root.findViewById<ToggleSwitchView>(R.id.row_gapless_switch)
         fun renderPlaybackOpts() {
             val cf = UserData.optBool(ctx, UserData.OPT_CROSSFADE, true)
             val gp = UserData.optBool(ctx, UserData.OPT_GAPLESS, false)
+            crossSwitch.setChecked(cf)
+            gaplessSwitch.setChecked(gp)
             crossState.text = if (cf) "On • short overlap fade between songs" else "Off"
             gaplessState.text = if (gp) "On • album tracks change without a gap" else "Off"
         }
@@ -1257,8 +1270,10 @@ class SettingsTab : Fragment() {
         }
 
         val ringState = root.findViewById<TextView>(R.id.row_ring_state)
+        val ringSwitch = root.findViewById<ToggleSwitchView>(R.id.row_ring_switch)
         fun renderRingState() {
             val on = UserData.optBool(ctx, UserData.OPT_RING_MOTION, true)
+            ringSwitch.setChecked(on)
             ringState.text = if (on) "On • colour ring spins while music plays" else "Off • ring is hidden"
         }
         renderRingState()
@@ -1279,13 +1294,13 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.4.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.5.0"
             } catch (e: Exception) {
-                "2.4.0"
+                "2.5.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v2.5: live Bengali Feature Guide with animated demos and a redesigned, grouped Settings screen.")
                 .setPositiveButton("OK", null)
                 .show()
         }

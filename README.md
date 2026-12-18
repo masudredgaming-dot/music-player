@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.4.0 (versionCode 20)  
+**Version:** 2.5.0 (versionCode 21)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,34 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 2.5.0
+
+This update adds a live Bengali Feature Guide and a clean, grouped Settings screen.
+Every v2.4.0 feature still works.
+
+- **গাইড (Feature Guide):** a new in-app guide in simple Bengali. Open it from the
+  **গাইড (Feature Guide)** card at the top of Settings, or from **More (...)** in Now
+  Playing. Features are grouped into গান ও লাইব্রেরি, প্লেব্যাক, সাউন্ড, ডাউনলোড,
+  ডিজাইন ও অ্যানিমেশন, and আপডেট, উইজেট ও সিস্টেম.
+- **Every guide row is live and real:** Bengali name + English name, one-line Bengali
+  explanation, a "কীভাবে ব্যবহার করবেন" step, a small animated demo drawn fully in
+  code ("লাইভ দেখানো") and a **দেখাও** button that opens the real screen or runs the
+  real action — Now Playing, Library, Queue, Sound screen/sheet, Design Studio,
+  Download, Song list, sleep timer dialog, settings and permissions. Rows with no
+  real screen (widgets, Android Auto) show no button.
+- **Search and what's new:** search by Bengali or English words. At the top of the
+  guide, a local **নতুন কী আছে — v2.5.0** card lists the changes as a numbered Bengali
+  list. No internet is needed for the guide.
+- **Redesigned Settings:** grouped glass cards with small section headers, soft
+  coloured icon circles, bold title + short subtitle, aligned chevrons and badges,
+  subtle dividers and touch ripple. Every old setting ID and action still works.
+- **One smooth switch style:** all switches (Appearance, Rotating glow ring, Accent
+  from album cover, Crossfade, Gapless, Low power, Haptic feedback) use the new
+  animated `ToggleSwitchView` with a gliding thumb, clear ON/OFF colour and the active
+  theme accent in Dark/Light and all four presets.
+- **Version:** 2.5.0 (versionCode 21). Update from v2.4.0 and older shows the in-app
+  update banner.
 
 ## What is new in 2.4.0
 

@@ -155,7 +155,8 @@ class NowPlayingActivity : Activity() {
                 this, song,
                 extras = listOf(
                     "Lyrics" to { LyricsActivity.start(this, song) },
-                    "Edit tags" to { TagEditActivity.start(this, song.id) }
+                    "Edit tags" to { TagEditActivity.start(this, song.id) },
+                    "গাইড (Feature Guide)" to { GuideActivity.start(this) }
                 )
             )
         }

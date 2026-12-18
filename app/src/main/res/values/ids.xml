@@ -14,4 +14,10 @@
     <item name="tag_theme_bg_drawable" type="id" />
     <item name="dl_card" type="id" />
     <item name="dl_input" type="id" />
+    <item name="settings_group" type="id" />
+    <item name="settings_icon" type="id" />
+    <item name="settings_icon_img" type="id" />
+    <item name="settings_chevron" type="id" />
+    <item name="settings_divider" type="id" />
+    <item name="row_guide_chevron" type="id" />
 </resources>

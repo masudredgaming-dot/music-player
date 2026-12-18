@@ -1319,3 +1319,67 @@ NOT TESTED ON A REAL PHONE (no device or emulator here)
 - Low power mode, haptic tick, sheet drag, mini expand animation, seek
   preview text and live sleep countdown on a device.
 - Update banner showing v2.4.0 while v2.3.0 is installed and the installer.
+
+
+================================================================
+MUSIC PLAYER v2.5.0 — BENGALI FEATURE GUIDE + SETTINGS REDESIGN
+================================================================
+
+WHAT CHANGED
+1. New live Bengali Feature Guide (গাইড) opened from a card at the top of
+   Settings and from More (...) in Now Playing. 39 features in 6 groups:
+   গান ও লাইব্রেরি, প্লেব্যাক, সাউন্ড, ডাউনলোড, ডিজাইন ও অ্যানিমেশন,
+   আপডেট, উইজেট ও সিস্টেম.
+2. Every guide row shows Bengali name + English name, one-line Bengali
+   explanation, "কীভাবে ব্যবহার করবেন" step, a code-drawn live animated demo
+   (GuideDemoView, 26 demo styles) and a real "দেখাও" button where a real
+   screen/action exists (Now Playing, Library/Home/Playlist/Settings tabs,
+   Sound screen, Sound sheet, Design Studio, Download, Queue, Unfav, Favorites,
+   sleep timer dialog, permissions). Widgets and Android Auto rows have no
+   button because there is no screen to open in the app.
+3. Local Bengali/English search (GuideData.search) and a local numbered
+   Bengali "নতুন কী আছে — v2.5.0" card at the top of the unfiltered list.
+4. Settings screen redesigned: grouped glass cards (settings_group), small
+   section headers, coloured icon circles (settings_icon), title + subtitle,
+   aligned chevrons/badges, subtle dividers, ripple press feedback. All
+   previous row IDs and actions are kept.
+5. New ToggleSwitchView (animated thumb, blended track, specular thumb, follows
+   palette). Used for Appearance, Rotating glow ring, Accent from album cover,
+   Crossfade, Gapless, Low power effects and Haptic feedback.
+6. MainActivity accepts EXTRA_TAB so guide buttons jump straight to a real tab;
+   GuideActivity handles all other real intents. AndroidManifest lists
+   GuideActivity (exported=false). About fallback version updated to 2.5.0.
+
+NEW FILES
+  GuideData.kt, GuideActivity.kt, GuideDemoView.kt, ToggleSwitchView.kt
+  res/drawable: ic_chevron, ic_book, ic_refresh, ic_search, ic_lock, ic_info,
+  ic_bolt, ic_vibe, ic_folder
+
+CHANGED FILES
+  Tabs.kt (SettingsTab: guide click, new switches, About 2.5.0),
+  fragment_settings.xml (full redesign), ThemeManager.kt (grouped rows,
+  group card, icon circles, dividers, chevron/icon tints, switch repaint),
+  MainActivity.kt (EXTRA_TAB), NowPlayingActivity.kt (guide menu entry),
+  AndroidManifest.xml, ids.xml, app/build.gradle.kts (21 / 2.5.0),
+  README.md, BUILD-REPORT.txt
+
+VALIDATION
+- JVM test work21/jvm/Test25.kt against GuideData.kt: ALL PASS (39 features,
+  unique ids, all groups used, Bengali text on every row, no CJK leftovers,
+  actions labelled, no-action rows honest, all 12 action types covered,
+  Bengali and English search, grouping order, what's-new list).
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0): BUILD SUCCESSFUL.
+- aapt2 dump badging: com.masud.musicplayer, versionCode 21, versionName 2.5.0.
+- APK: MUSIC-PLAYER-2.5.0-debug.apk. Project ZIP: MUSIC-PLAYER-v2.5.0.zip
+  (flat root, no build output, no local.properties).
+- GuideData Bengali strings confirmed inside the built APK dex.
+
+NOT TESTED ON A REAL PHONE (no device or emulator here)
+- Bengali system-font rendering and line wrapping in guide rows, search box
+  and the redesign Settings screen on a real device.
+- Visual look of the Settings grouped glass cards, icon circles, dividers and
+  alignment in Dark/Light and all four theme presets.
+- Switch animation feel, ripple inside grouped rows, guide demo smoothness and
+  frame cost on a 4 GB phone, and every guide button opening its real screen.
+- Low power mode turning off guide demos and switch animation on a device.
