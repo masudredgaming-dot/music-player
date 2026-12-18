@@ -1,4 +1,5 @@
-name: Publish v2.4.0
+# publish v2.4.0
+name: publish-240
 on:
   push:
     branches: [main]
@@ -13,63 +14,73 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Download assets
+      - name: Download and verify assets
         run: |
           set -e
-          curl -sSL -o /tmp/app.apk https://api.pastes.dev/xCqlfYdHbv
-          curl -sSL -o /tmp/source.zip https://api.pastes.dev/7HS8vNH8gH
-          echo "30418ddec21d2aa33eb0256290ba8603  /tmp/app.apk" | md5sum -c -
-          echo "4d38ba0332e0f5426b061edf336d1624  /tmp/source.zip" | md5sum -c -
-      - name: Commit source
+          curl -fsSL -o /tmp/apk "https://api.pastes.dev/xCqlfYdHbv"
+          curl -fsSL -o /tmp/zip "https://api.pastes.dev/7HS8vNH8gH"
+          A=$(md5sum /tmp/apk | cut -d' ' -f1); Z=$(md5sum /tmp/zip | cut -d' ' -f1)
+          echo "APK md5 $A"; echo "ZIP md5 $Z"
+          [ "$A" = "30418ddec21d2aa33eb0256290ba8603" ] || { echo "APK md5 mismatch"; exit 1; }
+          [ "$Z" = "4d38ba0332e0f5426b061edf336d1624" ] || { echo "ZIP md5 mismatch"; exit 1; }
+          unzip -q -o /tmp/zip -d /tmp/src
+      - name: Commit source to main
         run: |
           set -e
-          mkdir -p /tmp/src
-          unzip -q /tmp/source.zip -d /tmp/src
-          rsync -a /tmp/src/ ./
           git config user.name "masud-actions"
           git config user.email "actions@users.noreply.github.com"
+          rsync -a --delete --exclude .git --exclude .github /tmp/src/ ./
           git add -A
-          git commit -m "Music Player v2.4.0 source"
-          git push origin main
-      - name: Tag and remove workflow
+          git commit -m "Music Player v2.4.0 source" || true
+          git push origin HEAD:main
+      - name: Remove temporary workflow and tag
         run: |
           set -e
-          git rm .github/workflows/publish-240.yml
+          git rm -q .github/workflows/publish-240.yml
           git commit -m "Remove temporary publish workflow [skip ci]"
-          git push origin main
+          git push origin HEAD:main
           git tag -f v2.4.0
           git push -f origin v2.4.0
-      - name: Create release
+      - name: Create release and upload assets
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
+          cp /tmp/apk /tmp/MUSIC-PLAYER-2.4.0-debug.apk
+          cp /tmp/zip /tmp/MUSIC-PLAYER-v2.4.0.zip
           python3 - <<'PY'
           import json, os, urllib.request
-          token = os.environ["GITHUB_TOKEN"]
+          token = os.environ["GH_TOKEN"]
           repo = "masudredgaming-dot/music-player"
-          body = """1. Big colour boost with four theme presets in Settings and Design Studio: Midnight Neon, Sunset Glow, Deep Ocean and Mono Steel. Each has its own deep gradient background, glass cards and accent glow in Dark and Light mode.
-2. Slow living background: soft colour blobs and ribbons drift gently while a screen is open, and theme changes morph smoothly.
-3. Accent glow now follows the album cover by default. The cover colour drives buttons, rings, progress, glow and the notification. You can still turn it off in Settings.
-4. Real audio visualizer on Now Playing, the glow ring and the mini player bars. It uses the Android Visualizer API on the app's own audio session with no extra permission, and hides quietly if a phone does not allow it.
-5. Low power effects switch in Settings: static background, no ring spin, no visualizer and lighter motion for weak phones.
-6. Haptic feedback switch in Settings: a small tick on taps, on by default.
-7. Smooth play and pause morph on the mini player, Home hero and Now Playing.
-8. The mini player card now lifts and expands smoothly into Now Playing, and Now Playing slides down when you close it or swipe down.
-9. Drag the sound sheet handle down to close the sheet, with a spring back if you release early.
-10. Seek bar time preview while dragging, glass sheen on the Now Playing disc, shimmer while cover art loads, gradient initial avatars, a code-drawn empty state illustration, live sleep timer countdown, and widget title in the live theme colour.
-11. All v2.3.0 features still work: sound reset and auto reset, crisp upright text, title and artist cleanup, 3D sphere icons, live ring, long-press song menu.
-12. Version 2.4.0 (versionCode 20). Update from v2.3.0 and older shows the in-app update banner."""
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{repo}/releases",
-              data=json.dumps({"tag_name": "v2.4.0", "name": "Music Player v2.4.0 - Big Visual + Feel Upgrade", "body": body, "make_latest": "true"}).encode(),
-              headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
-              method="POST")
-          rel = json.load(urllib.request.urlopen(req))
-          up = rel["upload_url"].split("{")[0]
-          for path, name, ctype in [("/tmp/app.apk", "MUSIC-PLAYER-2.4.0-debug.apk", "application/vnd.android.package-archive"), ("/tmp/source.zip", "MUSIC-PLAYER-v2.4.0.zip", "application/zip")]:
-              with open(path, "rb") as f:
-                  data = f.read()
-              r = urllib.request.Request(f"{up}?name={name}", data=data, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "Content-Type": ctype}, method="POST")
-              res = json.load(urllib.request.urlopen(r))
-              print("uploaded", res.get("name"), res.get("size"))
+          notes = "\n".join([
+            "1. Big colour boost with four theme presets in Settings and Design Studio: Midnight Neon, Sunset Glow, Deep Ocean and Mono Steel. Each has its own deep gradient background, glass cards and accent glow in Dark and Light mode.",
+            "2. Slow living background: soft colour blobs and ribbons drift gently while a screen is open, and theme changes morph smoothly.",
+            "3. Accent glow now follows the album cover by default. The cover colour drives buttons, rings, progress, glow and the notification. You can still turn it off in Settings.",
+            "4. Real audio visualizer on Now Playing, the glow ring and the mini player bars. It uses the Android Visualizer API on the app's own audio session with no extra permission, and hides quietly if a phone does not allow it.",
+            "5. Low power effects switch in Settings: static background, no ring spin, no visualizer and lighter motion for weak phones.",
+            "6. Haptic feedback switch in Settings: a small tick on taps, on by default.",
+            "7. Smooth play and pause morph on the mini player, Home hero and Now Playing.",
+            "8. The mini player card now lifts and expands smoothly into Now Playing, and Now Playing slides down when you close it or swipe down.",
+            "9. Drag the sound sheet handle down to close the sheet, with a spring back if you release early.",
+            "10. Seek bar time preview while dragging, glass sheen on the Now Playing disc, shimmer while cover art loads, gradient initial avatars, a code-drawn empty state illustration, live sleep timer countdown, and widget title in the live theme colour.",
+            "11. All v2.3.0 features still work: sound reset and auto reset, crisp upright text, title and artist cleanup, 3D sphere icons, live ring, long-press song menu.",
+            "12. Version 2.4.0 (versionCode 20). Update from v2.3.0 and older shows the in-app update banner.",
+          ])
+          def api(url, method="GET", data=None, ctype="application/json"):
+              req = urllib.request.Request(url, data=data, method=method, headers={
+                  "Authorization": "Bearer " + token,
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": ctype,
+              })
+              with urllib.request.urlopen(req) as r:
+                  return json.loads(r.read().decode())
+          payload = json.dumps({"tag_name": "v2.4.0", "name": "Music Player v2.4.0 - Big Visual + Feel Upgrade", "body": notes, "draft": False, "prerelease": False}).encode()
+          rel = api(f"https://api.github.com/repos/{repo}/releases", "POST", payload)
+          for path, name in [("/tmp/MUSIC-PLAYER-2.4.0-debug.apk", "MUSIC-PLAYER-2.4.0-debug.apk"), ("/tmp/MUSIC-PLAYER-v2.4.0.zip", "MUSIC-PLAYER-v2.4.0.zip")]:
+              data = open(path, "rb").read()
+              url = rel["upload_url"].split("{")[0] + "?name=" + name
+              out = api(url, "POST", data, "application/octet-stream")
+              print("uploaded", out["name"], out["size"])
+          print("release", rel["html_url"])
           PY
