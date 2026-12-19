@@ -1,0 +1,73 @@
+name: Publish Music Player v2.6.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-260.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify assets
+        run: |
+          curl -fsSL https://api.pastes.dev/OuMhjPDNnZ -o /tmp/apk
+          curl -fsSL https://api.pastes.dev/hYfyRUsi4W -o /tmp/zip
+          echo "51817004706756b373de474d0712cdc2  /tmp/apk" | md5sum -c -
+          echo "050f00d40d762ffbd8472877b36c8630  /tmp/zip" | md5sum -c -
+      - name: Commit source to main
+        run: |
+          unzip -q -o /tmp/zip -d /tmp/src
+          rsync -a --delete --exclude .git --exclude .github /tmp/src/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v2.6.0 source"
+          git push origin main
+      - name: Remove temporary workflow and tag
+        run: |
+          git rm -q .github/workflows/publish-260.yml
+          git commit -m "Remove temporary publish workflow [skip ci]"
+          git push origin main
+          git tag -f v2.6.0
+          git push -f origin v2.6.0
+      - name: Create GitHub release and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ['GH_TOKEN']
+          repo = 'masudredgaming-dot/music-player'
+          notes = "\n".join([
+              "1. Fixed the in-app update system: GitHub API with retry, then Atom feed fallback when the API is rate limited or blocked.",
+              "2. Update checks can no longer get stuck. A slow check resets after 25 seconds and real errors show a clear Bengali message with a Retry button.",
+              "3. The installer now carries the APK grant in ClipData too. The APK is checked for size, zip header, package name, version and signing key; a bad file downloads again once.",
+              "4. Android 8+ 'Install unknown apps' opens the system setting, remembers the APK, and continues the install by itself when you come back.",
+              "5. Added a 'Download in browser' fallback on the update banner, in the new All updates screen and in error dialogs.",
+              "6. New 'সব আপডেট' (All updates) screen lists every release newest first with date, size, numbered notes, an 'আপনার ফোনে আছে' badge and a 'নতুন' badge.",
+              "7. Every release has a Download APK button: the newest installs inside the app, older versions open in the browser. Source ZIP opens in the browser too. Offline shows the cached list and Retry.",
+              "8. Fixed signing key: every release APK uses the same debug key saved in keystore/debug.keystore.b64, so a new APK installs over the old app.",
+              "9. More colourful design: flowing pink, purple, blue and gold gradients on headings, Home cards, buttons, bottom nav and Settings, readable in Dark, Light and all four presets.",
+              "10. Beautiful Now Playing while a song plays: gradient stage from the cover colour, glowing rings, floating light particles, glass reflection sweep, glowing title, waving colour bars and a soft beat pulse.",
+              "11. Low power mode keeps Now Playing static and light; effects stop when paused or hidden; the frame rate is capped near 30 fps for 4 GB phones.",
+              "12. Kept all v2.5.0 features and the Bengali guide, with a new guide row for All updates. Version 2.6.0, versionCode 22. Download the APK below to install this version.",
+          ])
+          body = json.dumps({"tag_name": "v2.6.0", "name": "Music Player v2.6.0 - Update Fix, All Updates, Colour Boost, Living Now Playing", "body": notes, "draft": False, "prerelease": False}).encode()
+          req = urllib.request.Request('https://api.github.com/repos/' + repo + '/releases', data=body, method='POST', headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json'})
+          release = json.load(urllib.request.urlopen(req))
+          upload = release['upload_url'].split('{')[0]
+          for path, name, mime in [('/tmp/apk', 'MUSIC-PLAYER-2.6.0-debug.apk', 'application/vnd.android.package-archive'), ('/tmp/zip', 'MUSIC-PLAYER-v2.6.0.zip', 'application/zip')]:
+              data = open(path, 'rb').read()
+              req2 = urllib.request.Request(upload + '?name=' + name, data=data, method='POST', headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': mime})
+              json.load(urllib.request.urlopen(req2))
+              print('uploaded', name, len(data))
+          print('release', release['html_url'])
+          PY
