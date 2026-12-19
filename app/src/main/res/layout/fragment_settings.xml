@@ -15,13 +15,14 @@
     android:paddingBottom="30dp">
 
     <!-- ===== Header ===== -->
-    <TextView
+    <com.masud.musicplayer.GradientTextView
+        android:id="@+id/settings_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:text="Settings"
         android:textColor="@color/text_primary"
-        android:textSize="26sp"
+        android:textSize="27sp"
         android:textStyle="bold" />
 
     <TextView
@@ -105,6 +106,7 @@
         android:layout_marginTop="18dp"
         android:layout_marginBottom="6dp"
         android:letterSpacing="0.06"
+        android:tag="section_header"
         android:text="গান ও লাইব্রেরি"
         android:textColor="@color/accent_purple"
         android:textSize="12sp"
@@ -403,6 +405,7 @@
         android:layout_marginTop="18dp"
         android:layout_marginBottom="6dp"
         android:letterSpacing="0.06"
+        android:tag="section_header"
         android:text="সাউন্ড, লুক ও প্লেব্যাক"
         android:textColor="@color/accent_purple"
         android:textSize="12sp"
@@ -1132,6 +1135,7 @@
         android:layout_marginTop="18dp"
         android:layout_marginBottom="6dp"
         android:letterSpacing="0.06"
+        android:tag="section_header"
         android:text="সিস্টেম ও আপডেট"
         android:textColor="@color/accent_purple"
         android:textSize="12sp"
@@ -1187,7 +1191,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Check for updates"
+                    android:text="সব আপডেট (Check for updates)"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -1197,7 +1201,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:text="Look for a newer MUSIC PLAYER version"
+                    android:text="নতুন APK, পুরোনো সব সংস্করণ ও নোট দেখো"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -1568,6 +1572,7 @@
         android:layout_marginTop="18dp"
         android:layout_marginBottom="6dp"
         android:letterSpacing="0.06"
+        android:tag="section_header"
         android:text="সম্পর্কে"
         android:textColor="@color/accent_purple"
         android:textSize="12sp"

@@ -205,6 +205,10 @@ class MainActivity : Activity() {
             LibraryRepository.refreshIfStale(this)
         }
         renderMini()
+        // v2.6: returning from "Install unknown apps" continues the waiting install at once.
+        UpdateChecker.resumePendingInstall(this)?.let { outcome ->
+            if (!isFinishing) ClaySnack.show(this, UpdateChecker.outcomeMessage(outcome))
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -307,10 +311,19 @@ class MainActivity : Activity() {
 
     // ---- in-app update banner ----
 
+    private fun openUpdateCenter() {
+        startActivity(Intent(this, UpdateCenterActivity::class.java))
+    }
+
     private fun setupUpdateBanner() {
         val btn = findViewById<TextView>(R.id.update_banner_btn)
         val later = findViewById<TextView>(R.id.update_banner_later)
         val skip = findViewById<TextView>(R.id.update_banner_skip)
+        val browser = findViewById<TextView>(R.id.update_banner_browser)
+        val title = findViewById<TextView>(R.id.update_banner_title)
+        val sub = findViewById<TextView>(R.id.update_banner_sub)
+        val notes = findViewById<TextView>(R.id.update_banner_notes)
+        val banner = findViewById<View>(R.id.update_banner)
         val p = ThemeManager.palette(this)
         btn.background = ThemeManager.clayButtonDrawable(this, primary = true)
         btn.setTextColor(android.graphics.Color.WHITE)
@@ -318,33 +331,80 @@ class MainActivity : Activity() {
         later.setTextColor(p.textPrimary)
         skip.background = ThemeManager.clayButtonDrawable(this, primary = false)
         skip.setTextColor(p.textPrimary)
-        btn.setOnClickListener { startUpdateDownload() }
+        browser.background = ThemeManager.clayButtonDrawable(this, primary = false)
+        browser.setTextColor(p.accent)
+        btn.setOnClickListener {
+            if (updateInfo == null) {
+                setupUpdateBanner()
+            } else {
+                startUpdateDownload()
+            }
+        }
         val hideForNow = View.OnClickListener {
             updateDismissed = true
-            ClayMotion.hide(findViewById(R.id.update_banner))
+            ClayMotion.hide(banner)
         }
         later.setOnClickListener(hideForNow)
         findViewById<View>(R.id.update_banner_close).setOnClickListener(hideForNow)
+        // v2.6: tapping the banner title opens the full "সব আপডেট" screen.
+        findViewById<View>(R.id.update_banner_head).setOnClickListener { openUpdateCenter() }
+        browser.setOnClickListener {
+            val info = updateInfo
+            if (info == null) {
+                openUpdateCenter()
+            } else if (!UpdateChecker.openInBrowser(this, info.apkUrl)) {
+                ClaySnack.show(this, "ব্রাউজার পাওয়া যায়নি")
+            }
+        }
         skip.setOnClickListener {
             val info = updateInfo ?: return@setOnClickListener
             UserData.skipUpdate(this, info.versionName)
             updateDismissed = true
-            ClayMotion.hide(findViewById(R.id.update_banner))
-            ClaySnack.show(this, "v${info.versionName} skipped. The next newer version will show here.")
+            ClayMotion.hide(banner)
+            ClaySnack.show(this, "v${info.versionName} স্কিপ করা হলো। পরের নতুন ভার্সন আবার দেখাবে।")
         }
-        UpdateChecker.check(this) { info, reachable ->
-            if (!reachable || info == null || updateDismissed || isFinishing) return@check
+        UpdateChecker.check(this) { res ->
+            if (updateDismissed || isFinishing || isDestroyed) return@check
+            if (!res.ok) {
+                // Never silent on a real error: show the reason and a Retry button.
+                if (res.busy) return@check
+                updateInfo = null
+                title.text = "আপডেট চেক করা যায়নি"
+                sub.maxLines = 3
+                sub.text = res.errorBn ?: "ইন্টারনেট চেক করে আবার চেষ্টা করো।"
+                notes.visibility = View.GONE
+                btn.text = "আবার চেষ্টা করো"
+                btn.isEnabled = true
+                later.text = "পরে"
+                skip.visibility = View.GONE
+                browser.visibility = View.GONE
+                if (banner.visibility != View.VISIBLE) {
+                    ClayMotion.show(banner)
+                    updateShown = true
+                }
+                return@check
+            }
+            val info = res.info
+            if (info == null) {
+                // Already on the latest version: hide an older banner quietly.
+                if (updateShown && banner.visibility == View.VISIBLE) ClayMotion.hide(banner)
+                return@check
+            }
             if (UserData.skippedUpdate(this) == info.versionName) return@check
             updateInfo = info
             val size = info.sizeText()
-            findViewById<TextView>(R.id.update_banner_title).text = "New version available"
-            findViewById<TextView>(R.id.update_banner_sub).text =
-                "v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "")
-            val notes = findViewById<TextView>(R.id.update_banner_notes)
-            notes.text = UpdateChecker.numberedNotesText(info.notes)
-            btn.text = "Update now"
+            title.text = "নতুন আপডেট: v${info.versionName}"
+            sub.maxLines = 1
+            sub.text = (if (size.isNotBlank()) "$size  •  " else "") + "সব আপডেট দেখতে ট্যাপ করো"
+            notes.visibility = View.VISIBLE
+            notes.text = info.notesText()
+            btn.text = "এখনই আপডেট"
             btn.isEnabled = true
-            val banner = findViewById<View>(R.id.update_banner)
+            later.text = "পরে"
+            skip.visibility = View.VISIBLE
+            skip.text = "স্কিপ"
+            skip.isEnabled = true
+            browser.visibility = View.VISIBLE
             if (banner.visibility != View.VISIBLE) {
                 ClayMotion.show(banner)
                 updateShown = true
@@ -356,39 +416,38 @@ class MainActivity : Activity() {
         val info = updateInfo ?: return
         if (updateBusy) return
         val btn = findViewById<TextView>(R.id.update_banner_btn)
-        val cached = UpdateChecker.cachedApk(this, info)
-        if (cached != null) {
-            val opened = UpdateChecker.install(this, cached)
-            if (!opened) ClaySnack.show(this, "Allow installs from Music Player, then tap Update now again.")
-            return
-        }
+        val skip = findViewById<TextView>(R.id.update_banner_skip)
         updateBusy = true
         btn.isEnabled = false
-        btn.text = "0%"
-        UpdateChecker.download(this, info, object : UpdateChecker.DownloadCallback {
-            override fun onProgress(percent: Int, done: Long, total: Long) {
+        skip.isEnabled = false
+        btn.text = "সংযোগ…"
+        UpdateChecker.downloadAndInstall(this, info, object : UpdateChecker.InstallListener {
+            override fun onStage(text: String) {
+                if (isFinishing) return
+                btn.text = when {
+                    text.startsWith("যাচাই") -> "যাচাই…"
+                    text.startsWith("সংযোগ") -> "সংযোগ…"
+                    text.contains("ডাউনলোড") -> "ডাউনলোড…"
+                    else -> "অপেক্ষা…"
+                }
+            }
+
+            override fun onProgress(percent: Int) {
                 if (isFinishing) return
                 btn.text = if (percent >= 0) "$percent%" else "…"
             }
 
-            override fun onDone(file: java.io.File) {
+            override fun onFinished(outcome: UpdateChecker.InstallOutcome, messageBn: String) {
                 updateBusy = false
                 btn.isEnabled = true
-                btn.text = "Install"
+                skip.isEnabled = true
                 if (isFinishing) return
-                val opened = UpdateChecker.install(this@MainActivity, file)
-                if (!opened) {
-                    ClaySnack.show(this@MainActivity, "Allow installs from Music Player, then tap Update now again.")
+                btn.text = when (outcome) {
+                    UpdateChecker.InstallOutcome.OPENED,
+                    UpdateChecker.InstallOutcome.NEED_PERMISSION -> "ইনস্টল"
+                    else -> "আবার চেষ্টা"
                 }
-            }
-
-            override fun onError(message: String) {
-                updateBusy = false
-                btn.isEnabled = true
-                btn.text = "Update now"
-                if (!isFinishing) {
-                    ClaySnack.show(this@MainActivity, "Update not downloaded: ${message.ifBlank { "check your internet and try again" }}")
-                }
+                ClaySnack.show(this@MainActivity, messageBn)
             }
         })
     }

@@ -2,6 +2,7 @@ package com.masud.musicplayer
 
 import android.app.AlertDialog
 import android.app.Fragment
+import android.content.Context
 import android.content.Intent
 import android.content.ContentValues
 import android.database.Cursor
@@ -1194,79 +1195,13 @@ class SettingsTab : Fragment() {
             DownloadActivity.open(ctx)
         }
         val updateState = root.findViewById<TextView>(R.id.row_update_state)
+        fun renderUpdateRow() {
+            val current = UpdateChecker.installedVersion(ctx)
+            updateState.text = "আপনার ফোনে v$current • সব আপডেট, APK ও নোট দেখতে ট্যাপ করো"
+        }
+        renderUpdateRow()
         root.findViewById<View>(R.id.row_update).setOnClickListener {
-            val host = activity ?: return@setOnClickListener
-            ClayMotion.swapText(updateState, "Checking GitHub for the latest version…")
-            UpdateChecker.check(ctx) { info, reachable ->
-                if (rootView == null || host.isFinishing) return@check
-                val current = UpdateChecker.installedVersion(ctx)
-                if (!reachable) {
-                    ClayMotion.swapText(updateState, "Could not check for updates. Check your internet.")
-                    ctx.toast("Offline. Check your internet and try again.")
-                } else if (info == null) {
-                    ClayMotion.swapText(updateState, "You are on the latest version (v$current)")
-                    ctx.toast("You are on the latest version (v$current)")
-                } else if (UserData.skippedUpdate(ctx) == info.versionName) {
-                    ClayMotion.swapText(updateState, "v${info.versionName} skipped. A newer version will be offered here.")
-                    ctx.toast("v${info.versionName} is skipped. You will see the next newer version.")
-                } else {
-                    val size = info.sizeText()
-                    ClayMotion.swapText(updateState, "New version ${info.versionName} is available")
-                    val notes = UpdateChecker.numberedNotesText(info.notes)
-                    val message = "MUSIC PLAYER v${info.versionName}" + (if (size.isNotBlank()) "  •  $size" else "") +
-                        "\n\nWhat's new\n$notes"
-                    val dialog = AlertDialog.Builder(ctx)
-                        .setTitle("New version available")
-                        .setMessage(message)
-                        .setPositiveButton("Update now", null)
-                        .setNeutralButton("Later", null)
-                        .setNegativeButton("Skip this version", null)
-                        .create()
-                    dialog.show()
-                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
-                        UserData.skipUpdate(ctx, info.versionName)
-                        ClayMotion.swapText(updateState, "v${info.versionName} skipped. A newer version will be offered here.")
-                        ctx.toast("v${info.versionName} skipped")
-                        try { dialog.dismiss() } catch (_: Throwable) {}
-                    }
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-                        val pos = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                        pos?.isEnabled = false
-                        val cached = UpdateChecker.cachedApk(ctx, info)
-                        if (cached != null) {
-                            try { dialog.dismiss() } catch (_: Throwable) {}
-                            val opened = UpdateChecker.install(host, cached)
-                            if (!opened) ctx.toast("Allow installs from Music Player, then tap Update now again.")
-                            return@setOnClickListener
-                        }
-                        dialog.setMessage(message + "\n\nDownloading update… 0%")
-                        UpdateChecker.download(ctx, info, object : UpdateChecker.DownloadCallback {
-                            override fun onProgress(percent: Int, done: Long, total: Long) {
-                                try {
-                                    dialog.setMessage(message + "\n\nDownloading update… " + (if (percent >= 0) "$percent%" else "…"))
-                                } catch (_: Throwable) {
-                                }
-                            }
-
-                            override fun onDone(file: java.io.File) {
-                                try { dialog.dismiss() } catch (_: Throwable) {}
-                                ClayMotion.swapText(updateState, "Update downloaded. Opening installer…")
-                                val opened = UpdateChecker.install(host, file)
-                                if (!opened) ctx.toast("Allow installs from Music Player, then tap Update now again.")
-                            }
-
-                            override fun onError(message2: String) {
-                                pos?.isEnabled = true
-                                try {
-                                    dialog.setMessage(message + "\n\nDownload failed: " + message2.ifBlank { "check your internet" })
-                                } catch (_: Throwable) {
-                                }
-                                ctx.toast("Update not downloaded. Check your internet and try again.")
-                            }
-                        })
-                    }
-                }
-            }
+            startActivity(Intent(ctx, UpdateCenterActivity::class.java))
         }
 
         val ringState = root.findViewById<TextView>(R.id.row_ring_state)
@@ -1294,13 +1229,13 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.5.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.6.0"
             } catch (e: Exception) {
-                "2.5.0"
+                "2.6.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v2.5: live Bengali Feature Guide with animated demos and a redesigned, grouped Settings screen.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v2.6: fixed in-app update system with সব আপডেট screen, colourful design and a living Now Playing stage with glowing rings, floating lights, reflection sweep and audio-reactive bars.")
                 .setPositiveButton("OK", null)
                 .show()
         }
@@ -1338,9 +1273,23 @@ class SettingsTab : Fragment() {
         // Design changes made in the studio show up as soon as this tab is shown again.
         view?.let { activity?.let { a -> ThemeManager.apply(a, it) } }
         updateSleepLabel()
+        // Refresh the installed version text (for example after returning from an update).
+        view?.findViewById<TextView>(R.id.row_update_state)?.let {
+            val current = UpdateChecker.installedVersion(ctxSafe())
+            it.text = "আপনার ফোনে v$current • সব আপডেট, APK ও নোট দেখতে ট্যাপ করো"
+        }
+        // Returning from the "Install unknown apps" page: continue the waiting install.
+        activity?.let { a ->
+            UpdateChecker.resumePendingInstall(a)?.let { outcome ->
+                if (!a.isFinishing) ctxSafe().toast(UpdateChecker.outcomeMessage(outcome))
+            }
+        }
         sleepHandler.removeCallbacks(sleepTicker)
         if (Player.hasSleepTimer()) sleepHandler.post(sleepTicker)
     }
+
+    private fun ctxSafe(): Context = context ?: activity?.applicationContext
+        ?: throw IllegalStateException("Settings tab has no context")
 
     override fun onPause() {
         sleepHandler.removeCallbacks(sleepTicker)

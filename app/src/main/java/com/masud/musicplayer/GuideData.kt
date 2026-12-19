@@ -16,7 +16,8 @@ enum class GuideAction {
     OPEN_QUEUE,
     OPEN_UNFAV,
     OPEN_FAVORITES,
-    OPEN_PERMISSIONS
+    OPEN_PERMISSIONS,
+    OPEN_UPDATES
 }
 
 /** Animated demo styles drawn in code by [GuideDemoView]. */
@@ -41,12 +42,12 @@ data class GuideFeature(
 )
 
 /**
- * The local content for the Bengali Feature Guide (v2.5).
+ * The local content for the Bengali Feature Guide (v2.6).
  * Every line here matches real code in this app. Update the lists each release.
  */
 object GuideData {
 
-    const val APP_VERSION = "2.5.0"
+    const val APP_VERSION = "2.6.0"
 
     val groups: List<String> = listOf(
         "গান ও লাইব্রেরি",
@@ -58,12 +59,12 @@ object GuideData {
     )
 
     val whatsNew: List<String> = listOf(
-        "নতুন গাইড (Feature Guide): প্রতিটি ফিচারের কাজ, কীভাবে ব্যবহার করবেন, লাইভ অ্যানিমেটেড ডেমো আর আসল স্ক্রিন খোলার বাটন। উপরে বাংলা/ইংরেজি সার্চ বক্স আর 'নতুন কী আছে' তালিকা আছে।",
-        "সেটিংস পুরোপুরি নতুন সাজে: সেকশন অনুযায়ী গ্রুপ করা গ্লাস কার্ড, প্রতিটি রো-তে নরম গোল আইকন, পরিষ্কার শিরোনাম ও ছোট বর্ণনা।",
-        "সব সুইচ একই রকম আর মসৃণ: ধীরে ধীরে সরে যাওয়া থাম্ব, স্পষ্ট ON/OFF রং, আর ডান দিকে সমান করে সাজানো শেভরন।",
-        "গাইড খোলার সহজ পথ: সেটিংসের একেবারে উপরে 'গাইড (Feature Guide)' রো, আর Now Playing-এর মেনুতেও 'গাইড' আছে।",
-        "থিম প্রিসেট, কভার কালার গ্লো, লাইভ ভিজ্যুয়ালাইজার, লো পাওয়ার মোড, হ্যাপটিক, স্লিপ টাইমার, ডাউনলোড আর বাকি সব v2.4.0 ফিচার আগের মতোই কাজ করে।",
-        "সংস্করণ 2.5.0 (versionCode 21)। পুরোনো সংস্করণ থেকে আপডেট করলে অ্যাপের ভেতরে নতুন ভার্সনের ব্যানার দেখা যাবে।"
+        "ইন-অ্যাপ আপডেট সিস্টেম ঠিক করা হয়েছে: GitHub API কাজ না করলে Atom ফিড থেকে চেক হয়, চেক আটকে থাকলে সময়মতো ছেড়ে দেয়, আর ভুল হলে বাংলায় পরিষ্কার বার্তা দেখায়।",
+        "নতুন 'সব আপডেট' স্ক্রিন: v2.6.0 থেকে পুরোনো সব রিলিজ, তারিখ, সাইজ, নম্বর দেওয়া নোট, 'আপনার ফোনে আছে' আর 'নতুন' ব্যাজ, Download APK ও Source ZIP বাটন একসাথে দেখা যায়।",
+        "APK ডাউনলোডের পরে সাইজ, প্যাকেজ, ভার্সন আর সই যাচাই হয়। অনুমতি না থাকলে সেটিংস খোলে আর ফিরে এলে ইনস্টল নিজেই চলে। দরকারে 'ব্রাউজারে ডাউনলোড' কাজ করে।",
+        "আরও রঙিন ডিজাইন: গোলাপি, বেগুনি, নীল আর সোনালি অ্যাকসেন্ট গ্রেডিয়েন্ট শিরোনাম, হোম কার্ড, বাটন, নেভিগেশন পিল আর সেটিংস কার্ডে।",
+        "গান চললে Now Playing আরও সুন্দর: অ্যালবাম কভারের রঙে বদলানো গ্রেডিয়েন্ট স্টেজ, ভাসমান আলোর কণা, ঘূর্ণায়মান গ্লো রিং, ডিস্কে আলোর প্রতিফলন, জ্বলজ্বলে শিরোনাম, ঢেউ খেলানো সাউন্ড বার আর বেসের সাথে হালকা স্পন্দন। লো পাওয়ার মোডে সব স্থির ও হালকা থাকে।",
+        "সংস্করণ 2.6.0 (versionCode 22)। আগের সব ফিচার ও গাইড আগের মতোই কাজ করে, আর প্রতিটি APK একই ডিবাগ চাবিতে সই করা থাকে।"
     )
 
     val features: List<GuideFeature> = listOf(
@@ -268,8 +269,14 @@ object GuideData {
         GuideFeature(
             "updates", "আপডেট, উইজেট ও সিস্টেম", "আপডেট চেক ও ব্যানার", "Updates & Banner",
             "GitHub-এ নতুন সংস্করণ এলে অ্যাপ নিজেই জানায় আর ডাউনলোড করে ইনস্টল করতে দেয়।",
-            "সেটিংস > Check for updates ট্যাপ করুন। নতুন সংস্করণ থাকলে উপরের ব্যানার থেকে Update now, Later বা Skip version বেছে নিন।",
-            GuideDemo.UPDATE, R.drawable.ic_download, GuideAction.OPEN_SETTINGS, "সেটিংসে যান"
+            "নতুন ভার্সন এলে উপরের ব্যানারে 'এখনই আপডেট' ট্যাপ করুন। API কাজ না করলে Atom ফিড থেকে চেক হয়, আর ভুল হলে বাংলায় কারণ দেখায়।",
+            GuideDemo.UPDATE, R.drawable.ic_download, GuideAction.OPEN_UPDATES, "সব আপডেট খুলুন"
+        ),
+        GuideFeature(
+            "all_updates", "আপডেট, উইজেট ও সিস্টেম", "সব আপডেট ও APK", "All Updates & APK",
+            "সব রিলিজ এক জায়গায় দেখুন, নম্বর দেওয়া নোট পড়ুন আর যেকোনো সংস্করণের APK ডাউনলোড করুন।",
+            "সেটিংস > সব আপডেট (Check for updates) অথবা উপরের আপডেট ব্যানারে ট্যাপ করুন। নতুন রিলিজে Download APK, পুরোনোতে ব্রাউজার ডাউনলোড, আর Source ZIP আলাদা বাটনে আছে।",
+            GuideDemo.UPDATE, R.drawable.ic_refresh, GuideAction.OPEN_UPDATES, "সব আপডেট খুলুন"
         ),
         GuideFeature(
             "backup", "আপডেট, উইজেট ও সিস্টেম", "ব্যাকআপ ও রিস্টোর", "Backup & Restore",

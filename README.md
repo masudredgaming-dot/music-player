@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.5.0 (versionCode 21)  
+**Version:** 2.6.0 (versionCode 22)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,58 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 2.6.0
+
+This update fixes the in-app update system, adds a **সব আপডেট** screen, makes the whole
+look more colourful and turns Now Playing into a living stage while a song plays.
+Every v2.5.0 feature (including the Bengali guide) still works.
+
+- **Update system fixed (whole chain):**
+  - GitHub API first with two tries, then the public Atom feed
+    (`releases.atom`) as fallback, so a rate limit (HTTP 403/429) or a blocked API still
+    finds the newest release.
+  - The `checking` flag always clears. A slow worker times out after 25 seconds, a newer
+    check wins over an older one, and real errors show a clear Bengali message and a
+    Retry button instead of staying silent.
+  - The installer Intent now carries `ClipData.newRawUri` **and**
+    `FLAG_GRANT_READ_URI_PERMISSION`.
+  - Downloaded APKs are verified before install: size, ZIP header, package name,
+    version code / name, and the signing certificate. A bad file is deleted and
+    downloaded again once; a clear Bengali reason is shown.
+  - Android 8+ **Install unknown apps**: the app opens the system page, remembers the
+    APK, and continues the install automatically when you come back.
+  - **ব্রাউজারে ডাউনলোড** fallback opens the APK URL in the system browser on the banner,
+    in the সব আপডেট screen and in error dialogs.
+  - Clear Bengali text for checking, connecting, downloading %, verifying, and
+    "উপরের সেটিংসে অনুমতি দাও, ফিরে এলে ইনস্টল নিজেই চলবে".
+  - **Fixed signing key:** every release APK is signed with the same debug key,
+    stored as base64 in `keystore/debug.keystore.b64` and used by Gradle for both
+    Termux `build.sh` and CI builds. See "Signing key" below.
+- **সব আপডেট (All updates) screen:** open it from Settings → সব আপডেট (Check for
+  updates) or by tapping the update banner. It lists every GitHub release, newest first,
+  with version, date, size, numbered notes, **আপনার ফোনে আছে** and **নতুন** badges.
+  The newest release has in-app **Download APK** (plus browser fallback); older releases
+  open their APK in the browser. Every release with a ZIP has a **Source ZIP** button.
+  Offline it keeps the last cached list, shows your installed version and a Retry button.
+- **More colourful design:** the palette now has four theme-linked colours (accent,
+  purple-blue partner, cool partner, gold). Flowing gradient headings on Home, Settings,
+  Guide, সব আপডেট and Now Playing; each Home quick card has its own gradient and glowing
+  border; the bottom-nav pill, primary buttons, icon spheres, Settings icon circles and
+  cards carry richer colour in Dark, Light and all four presets.
+- **Beautiful Now Playing while a song plays:**
+  - gradient stage built from the current song accent (album cover colour), drifting
+    bokeh glows and floating light particles;
+  - glass reflection sweep over the disc;
+  - bigger glowing gradient title;
+  - waving colour bars that use the real Visualizer spectrum when the phone provides it
+    (gentle decorative wave otherwise);
+  - soft beat pulse from the real bass when available;
+  - smooth entry for stage, disc and title. Low power mode keeps a static lighter frame
+    with no particles or animators; paused or hidden stops all effects.
+  - Effects run at about 30 fps, reuse their arrays and shaders, and do not allocate in
+    `onDraw` (palette is cached).
+- **Version:** 2.6.0 (versionCode 22).
 
 ## What is new in 2.5.0
 
@@ -272,9 +324,19 @@ Requirements: Android SDK platform 34, build-tools 34.0.0, Gradle 8.2, JDK 17, `
 override (the script passes `-Pandroid.aapt2FromMavenOverride`). On a PC use the same Gradle
 and SDK with `gradle assembleDebug`.
 
-The debug APK is signed with the debug key and is fine for personal use. For a release
-build, make your own keystore and keep it private. No keystore or password is stored in
-this repository.
+### Signing key (important for updates)
+
+Every APK from v1.6.0 to v2.6.0 is signed with the **same Android debug key**
+(SHA-256 `06:B7:D2:9B:9B:3A:98:90:F7:5E:DF:B0:65:B5:3C:15:41:24:FA:E6:5C:BF:DB:54:2B:A7:05:C5:7E:5A:9D:DA`).
+The key is stored as base64 in `keystore/debug.keystore.b64` (alias `androiddebugkey`,
+store and key password `android`). `app/build.gradle.kts` decodes it into
+`build/signing/debug.keystore` and signs both debug and release builds with it.
+
+This keeps the signature chain, so a new APK installs over the old app. **Do not replace
+this key for future updates** — Android rejects an APK signed with a different key with
+"App not installed". The same file works in Termux `build.sh` and CI, so a fresh build
+machine cannot create a new key by accident. This is a public debug key for this personal
+app only; do not use it for Play Store or other apps.
 
 ## Project structure
 
@@ -284,7 +346,7 @@ README.md
 .gitignore
 BUILD-REPORT.txt              Build report for every version
 app/
-  build.gradle.kts            versionCode 16, versionName 2.0.0, empty dependencies
+  build.gradle.kts            versionCode 22, versionName 2.6.0, fixed debug signing key, empty dependencies
   src/main/
     AndroidManifest.xml
     java/com/masud/musicplayer/
@@ -299,8 +361,15 @@ app/
       Downloads.kt            Download queue, resume, MediaStore save
       DownloadService.kt      Foreground dataSync service with progress notification
       DownloadActivity.kt     Download screen and history
-      UpdateChecker.kt        GitHub release check, APK download and installer hand-off
+      UpdateChecker.kt        GitHub API + Atom fallback, timeout-safe check, APK verify, installer hand-off, pending-install resume
+      ReleaseParser.kt        Pure Kotlin release/Atom/notes parsers (JVM testable)
+      UpdateCenterActivity.kt সব আপডেট screen: every release, notes, badges, APK/ZIP buttons
       UpdateFileProvider.kt   Framework provider that shares the update APK
+      NowPlayingStageView.kt  Living Now Playing stage: gradient, bokeh, particles, beat pulse
+      DiscSweepView.kt        Reflection sweep over the record
+      WaveBarsView.kt         Waving colour bars (real spectrum or gentle fallback)
+      GradientText.kt         Gradient headings and glowing title
+keystore/debug.keystore.b64   Fixed public debug signing key (base64)
       EqBarsView.kt           Light live equalizer bars
       LinkFallback.kt         Open / share a failed link in another app
       ThemeManager.kt         Clay theme engine
@@ -369,8 +438,11 @@ sent only to the site you paste.
   app does not rewrite tags inside the audio bytes.
 - URL-encoded names (`%F0%9F...`) are decoded into readable text for downloads and for
   MediaStore titles, and the album of a downloaded file is `Music+` (never "Downloads").
-- The update check needs the phone to be online. Android asks once for permission to
-  install apps from MUSIC PLAYER the first time you install an update.
+- The update check needs the phone to be online. It tries the GitHub API first and the
+  public Atom feed when the API is rate limited or blocked. Android asks once for
+  permission to install apps from MUSIC PLAYER the first time you install an update; the
+  app continues the waiting install when you return from that settings page. Every
+  release APK must stay signed with the fixed debug key in `keystore/debug.keystore.b64`.
 - ReplayGain only changes files that already carry ReplayGain tags. Loudness is not measured.
 - `.lrc` lyric files next to songs can be blocked by Android 13+ storage rules; embedded
   lyrics are read when the file path is readable. No online lyrics lookup.

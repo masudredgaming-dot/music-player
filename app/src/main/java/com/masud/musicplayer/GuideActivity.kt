@@ -83,9 +83,9 @@ class GuideActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), 0, 0, 0)
         }
-        val title = TextView(this).apply {
+        val title = GradientTextView(this).apply {
             text = "গাইড"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
             setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
         }
         val sub = TextView(this).apply {
@@ -203,6 +203,7 @@ class GuideActivity : Activity() {
                 GuideAction.OPEN_PERMISSIONS -> startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 )
+                GuideAction.OPEN_UPDATES -> startActivity(Intent(this, UpdateCenterActivity::class.java))
             }
         } catch (t: Throwable) {
             CrashLog.handled(this, t, "guide action")

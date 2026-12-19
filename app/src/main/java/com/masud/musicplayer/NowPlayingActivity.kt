@@ -25,9 +25,11 @@ class NowPlayingActivity : Activity() {
 
     private lateinit var rootView: View
     private lateinit var aurora: AuroraView
+    private lateinit var stage: NowPlayingStageView
+    private lateinit var sweep: DiscSweepView
     private lateinit var disc: View
     private lateinit var art: ImageView
-    private lateinit var titleView: TextView
+    private lateinit var titleView: GlowTitleView
     private lateinit var artistView: TextView
     private lateinit var albumView: TextView
     private lateinit var seek: GlowSeekBar
@@ -38,7 +40,7 @@ class NowPlayingActivity : Activity() {
     private lateinit var playBtn: ImageButton
     private lateinit var favBtn: ImageButton
     private lateinit var unfavBtn: TextView
-    private lateinit var eqBars: LiveSpectrumView
+    private lateinit var eqBars: WaveBarsView
     private lateinit var glow: GlowRingView
     private lateinit var seekPreview: TextView
     private var closing = false
@@ -68,6 +70,8 @@ class NowPlayingActivity : Activity() {
 
         rootView = findViewById(R.id.np_root)
         aurora = findViewById(R.id.np_aurora)
+        stage = findViewById(R.id.np_stage)
+        sweep = findViewById(R.id.np_sweep)
         disc = findViewById(R.id.disc)
         art = findViewById(R.id.artwork)
         titleView = findViewById(R.id.title)
@@ -81,7 +85,7 @@ class NowPlayingActivity : Activity() {
         playBtn = findViewById(R.id.btn_play_pause)
         favBtn = findViewById(R.id.btn_favorite)
         unfavBtn = findViewById(R.id.btn_unfav)
-        eqBars = findViewById(R.id.np_eq_bars)
+        eqBars = findViewById(R.id.np_eq_bars) as WaveBarsView
         glow = findViewById(R.id.np_glow)
         seekPreview = findViewById(R.id.seek_preview)
 
@@ -95,12 +99,20 @@ class NowPlayingActivity : Activity() {
             }
         }
         // v2.4: hero disc springs in when the screen opens (instant in Low power mode).
+        // v2.6: stage, sweep and glowing title enter together.
         if (!UserData.lowPower(this)) {
+            val enter = resources.displayMetrics.density
             disc.scaleX = 0.84f
             disc.scaleY = 0.84f
             disc.alpha = 0f
             disc.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(360L)
                 .setInterpolator(ClayMotion.SpringInterpolator()).start()
+            titleView.alpha = 0f
+            titleView.translationY = 12f * enter
+            titleView.animate().alpha(1f).translationY(0f).setStartDelay(110L).setDuration(330L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            stage.alpha = 0.35f
+            stage.animate().alpha(1f).setDuration(420L).start()
         }
 
         findViewById<View>(R.id.btn_back).setOnClickListener { finishWithMotion() }
@@ -275,6 +287,9 @@ class NowPlayingActivity : Activity() {
         stopTicker()
         setSpinning(false)
         glow.setPlaying(false)
+        stage.setPlaying(false)
+        sweep.setPlaying(false)
+        titleView.setGlow(false, 0)
         ClayMotion.breathe(playBtn, false)
         ClayMotion.float(disc, false)
         seek.setGlowActive(false)
@@ -285,7 +300,10 @@ class NowPlayingActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (ThemeManager.applyIfChanged(this)) aurora.refresh()
+        if (ThemeManager.applyIfChanged(this)) {
+            aurora.refresh()
+            stage.refreshTheme()
+        }
     }
 
     private fun startTicker() {
@@ -300,6 +318,7 @@ class NowPlayingActivity : Activity() {
     private fun render() {
         if (ThemeManager.applyIfChanged(this)) {
             aurora.refresh()
+            stage.refreshTheme()
         }
         val p = ThemeManager.palette(this)
         val song = Player.current
@@ -329,6 +348,11 @@ class NowPlayingActivity : Activity() {
             ClayMotion.morphPlayIcon(playBtn, playing, android.graphics.Color.WHITE)
         }
         renderedPlaying = playing
+        // v2.6: living stage, reflection sweep and glowing title follow play / pause.
+        titleView.setGlow(playing, p.accent)
+        stage.setPlaying(playing)
+        stage.refreshTheme()
+        sweep.setPlaying(playing)
 
         tint(shuffleBtn, Player.shuffle, p)
         val rep = Player.repeat
@@ -343,9 +367,8 @@ class NowPlayingActivity : Activity() {
         unfavBtn.text = if (blocked) "Blocked" else "Block"
         unfavBtn.setTextColor(if (blocked) p.accent else p.textSecondary)
         unfavBtn.alpha = if (blocked) 1f else 0.85f
-        if (eqBars.visibility == View.VISIBLE || eqBars.visibility == View.INVISIBLE) {
-            eqBars.visibility = if (VisualizerBus.available && !UserData.lowPower(this)) View.VISIBLE else View.INVISIBLE
-        }
+        // v2.6: waving colour bars always show; they use real spectrum data when the
+        // phone provides it, otherwise a gentle decorative wave.
         eqBars.setPlaying(playing)
 
         val duration = Player.duration

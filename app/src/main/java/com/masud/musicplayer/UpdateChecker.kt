@@ -1,12 +1,16 @@
 package com.masud.musicplayer
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import org.json.JSONObject
 import java.io.File
@@ -15,33 +19,64 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-/** One newer GitHub release with an APK asset. */
-data class UpdateInfo(
-    val versionName: String,
-    val tag: String,
-    val apkUrl: String,
-    val sizeBytes: Long,
-    val notes: String
-) {
-    fun sizeText(): String {
-        if (sizeBytes <= 0L) return ""
-        val mb = sizeBytes / 1048576.0
-        return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb)
-        else String.format(java.util.Locale.US, "%.0f KB", sizeBytes / 1024.0)
-    }
-}
-
 /**
- * In-app update check against the public GitHub Releases API (pure Kotlin, org.json).
- * It never throws: offline or rate-limited means "no answer" and the UI stays quiet.
+ * In-app update chain (v2.6, rebuilt):
+ *
+ *  - GitHub API first with retry, then the public Atom feed as fallback, so a rate limit
+ *    (HTTP 403/429) or a blocked API never hides a new release;
+ *  - the "checking" flag always clears: every path finishes, a slow worker times out after
+ *    25 seconds and a newer check wins over an older one;
+ *  - the download is verified (size, zip header, package name, version, signing
+ *    certificate) and downloaded again once when it is bad;
+ *  - the installer Intent carries ClipData + FLAG_GRANT_READ_URI_PERMISSION;
+ *  - "Install unknown apps" opens the system page, remembers the APK, and continues the
+ *    install automatically when the user comes back;
+ *  - every release can also be opened in the system browser as a fallback;
+ *  - all progress and error text is clear Bengali.
  */
 object UpdateChecker {
-    private const val API = "https://api.github.com/repos/masudredgaming-dot/music-player/releases/latest"
-    private val worker = Executors.newSingleThreadExecutor()
+    private const val CHECK_TIMEOUT_MS = 25_000L
+    private const val PREFS = "updates_prefs"
+    private const val KEY_PENDING_APK = "pending_apk"
+    private const val KEY_PENDING_AT = "pending_at"
+    private const val CACHE_FILE = "releases_cache.json"
+    private const val APK_MIME = "application/vnd.android.package-archive"
+
+    private val worker = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
+    private val lock = Any()
 
     @Volatile
     private var checking = false
+    private var checkStartedAt = 0L
+    private var checkToken = 0
+    private var releasesToken = 0
+
+    data class CheckResult(
+        val info: UpdateInfo?,
+        val ok: Boolean,
+        val fallback: Boolean,
+        val errorBn: String?,
+        val busy: Boolean = false
+    )
+
+    data class ReleasesResult(
+        val releases: List<UpdateInfo>,
+        val ok: Boolean,
+        val fromCache: Boolean,
+        val fallback: Boolean,
+        val errorBn: String?
+    )
+
+    enum class InstallOutcome { OPENED, NEED_PERMISSION, BAD_APK, FAILED }
+
+    interface InstallListener {
+        fun onStage(text: String) {}
+        fun onProgress(percent: Int) {}
+        fun onFinished(outcome: InstallOutcome, messageBn: String)
+    }
+
+    private data class HttpResult(val code: Int, val text: String, val error: String?)
 
     fun installedVersion(context: Context): String = try {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -50,64 +85,261 @@ object UpdateChecker {
         "0"
     }
 
-    /** Turns a GitHub release body (markdown headings, bullets, numbered lines) into clean
-     *  numbered points: "1. ...\n2. ...\n3. ...". */
-    fun numberedNotes(body: String): List<String> {
-        val out = ArrayList<String>()
-        var inCode = false
-        for (raw in body.replace("\r\n", "\n").lines()) {
-            val line = raw.trim()
-            if (line.startsWith("```")) {
-                inCode = !inCode
-                continue
-            }
-            if (inCode || line.isEmpty()) continue
-            if (line.startsWith("<!--")) continue
-            // Drop pure separators, markdown tables and asset/file-only lines.
-            if (line.matches(Regex("^[-_*]{3,}$"))) continue
-            if (line.startsWith("|")) continue
-            val isHeading = line.startsWith("#")
-            val isBullet = Regex("^[-*+]\\s+").containsMatchIn(line)
-            val isNumber = Regex("^\\d+[.)]\\s+").containsMatchIn(line)
-            if (!isHeading && !isBullet && !isNumber && !line.startsWith(">")) continue
-            var text = line
-                .replace(Regex("^#{1,6}\\s*"), "")
-                .replace(Regex("^[-*+>]\\s+"), "")
-                .replace(Regex("^\\d+[.)]\\s+"), "")
-            text = cleanInline(text)
-            if (text.length < 2) continue
-            val lower = text.lowercase()
-            if (lower == "assets" || lower == "downloads" || lower == "what's new" || lower == "whats new") continue
-            if (Regex("^[A-Za-z0-9._-]+\\.(apk|zip|txt|md)\\b").containsMatchIn(text)) continue
-            if (text.length > 170) text = text.take(167).trimEnd() + "…"
-            if (out.none { it.equals(text, true) }) out.add(text)
-            if (out.size >= 12) break
+    fun installedVersionCode(context: Context): Long = try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode
+        else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
         }
-        return out
+    } catch (_: Throwable) {
+        0L
     }
 
-    /** Release body as one numbered text block, ready for a TextView or dialog. */
-    fun numberedNotesText(body: String): String {
-        val points = numberedNotes(body)
-        if (points.isEmpty()) return "Bug fixes and improvements."
-        return points.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
+    fun numberedNotes(body: String): List<String> = ReleaseParser.numberedNotes(body)
+
+    fun numberedNotesText(body: String): String = ReleaseParser.numberedNotesText(body)
+
+    fun isNewer(latest: String, current: String): Boolean = ReleaseParser.isNewer(latest, current)
+
+    // ---------------------------------------------------------------- latest release check
+
+    /**
+     * Checks GitHub for the latest release. [onResult] runs on the main thread.
+     * [CheckResult.info] is non-null only when a newer APK exists. [CheckResult.ok] is false
+     * when neither the API nor the Atom feed could be read.
+     */
+    fun check(context: Context, onResult: (CheckResult) -> Unit) {
+        val app = context.applicationContext
+        val token: Int
+        synchronized(lock) {
+            val now = SystemClock.elapsedRealtime()
+            if (checking && now - checkStartedAt < CHECK_TIMEOUT_MS) {
+                main.post {
+                    onResult(CheckResult(null, false, false, "চেক চলছে… একটু পরে আবার চেষ্টা করো।", true))
+                }
+                return
+            }
+            // A stuck older call never blocks new checks.
+            checking = true
+            checkStartedAt = now
+            token = ++checkToken
+        }
+        val timeout = Runnable {
+            val fire: Boolean
+            synchronized(lock) {
+                if (checkToken == token && checking) {
+                    checking = false
+                    checkStartedAt = 0L
+                    checkToken++
+                    fire = true
+                } else {
+                    fire = false
+                }
+            }
+            if (fire) {
+                onResult(CheckResult(null, false, false, "চেক করতে অনেক দেরি হচ্ছে। ইন্টারনেট চেক করে আবার চেষ্টা করো।"))
+            }
+        }
+        main.postDelayed(timeout, CHECK_TIMEOUT_MS + 500L)
+        worker.execute {
+            var info: UpdateInfo? = null
+            var ok = false
+            var fallback = false
+            var error: String? = null
+            try {
+                val current = installedVersion(app)
+                var lastCode = -1
+                var lastReason = ""
+                // 1) GitHub REST API, two tries.
+                for (attempt in 1..2) {
+                    val r = httpGet(ReleaseParser.API_LATEST, "application/vnd.github+json", 8000, 8000)
+                    if (r.code in 200..299) {
+                        val rel = ReleaseParser.parseLatest(r.text)
+                        if (rel != null) {
+                            ok = true
+                            if (ReleaseParser.isNewer(rel.versionName, current)) info = rel
+                            break
+                        }
+                        lastReason = "উত্তর বোঝা যাচ্ছে না"
+                    } else {
+                        lastCode = r.code
+                        lastReason = r.error ?: "HTTP ${r.code}"
+                    }
+                    if (attempt == 1) sleepQuietly(500L)
+                }
+                // 2) Public Atom feed fallback (works when the API is rate limited or blocked).
+                if (!ok) {
+                    for (attempt in 1..2) {
+                        val r = httpGet(ReleaseParser.ATOM, "application/atom+xml, application/xml, text/xml", 10_000, 10_000)
+                        if (r.code in 200..299) {
+                            val rel = ReleaseParser.parseAtom(r.text).firstOrNull()
+                            if (rel != null) {
+                                ok = true
+                                fallback = true
+                                if (ReleaseParser.isNewer(rel.versionName, current)) info = rel
+                                break
+                            }
+                            lastReason = "ফিডে কোনো রিলিজ নেই"
+                        } else {
+                            lastCode = r.code
+                            lastReason = r.error ?: "HTTP ${r.code}"
+                        }
+                        if (attempt == 1) sleepQuietly(500L)
+                    }
+                }
+                if (!ok) {
+                    val reason = when {
+                        lastCode == 403 || lastCode == 429 -> "GitHub API সীমা (rate limit) শেষ"
+                        lastCode < 0 -> "ইন্টারনেট নেই বা GitHub-এ পৌঁছানো যাচ্ছে না"
+                        lastCode > 0 -> "GitHub উত্তর দিচ্ছে না (HTTP $lastCode)"
+                        else -> lastReason.ifBlank { "ইন্টারনেট সমস্যা" }
+                    }
+                    error = "আপডেট চেক করা যায়নি: $reason। ইন্টারনেট চেক করে আবার চেষ্টা করো।"
+                }
+            } catch (t: Throwable) {
+                error = "আপডেট চেক করা যায়নি: ${t.message ?: "ইন্টারনেট সমস্যা"}। আবার চেষ্টা করো।"
+                ok = false
+            }
+            val finalInfo = info
+            val finalOk = ok
+            val finalFallback = fallback
+            val finalError = error
+            main.post {
+                main.removeCallbacks(timeout)
+                val deliver: Boolean
+                synchronized(lock) {
+                    if (checkToken == token && checking) {
+                        checking = false
+                        checkStartedAt = 0L
+                        deliver = true
+                    } else {
+                        deliver = false
+                    }
+                }
+                if (deliver) onResult(CheckResult(finalInfo, finalOk, finalFallback, finalError))
+            }
+        }
     }
 
-    private fun cleanInline(s: String): String {
-        var t = s
-        t = Regex("!?\\[([^\\]]*)\\]\\([^)]*\\)").replace(t) { it.groupValues[1] }
-        t = t.replace(Regex("\\*\\*([^*]+)\\*\\*")) { it.groupValues[1] }
-        t = t.replace(Regex("__([^_]+)__")) { it.groupValues[1] }
-        t = t.replace(Regex("`([^`]*)`")) { it.groupValues[1] }
-        t = t.replace(Regex("(?<!\\w)[*_]([^*_]+)[*_](?!\\w)")) { it.groupValues[1] }
-        t = t.replace(Regex("\\s+"), " ").trim()
-        return FormatPicker.sanitizeText(t)
+    // ---------------------------------------------------------------- all releases list
+
+    fun cacheFile(context: Context): File =
+        File(File(context.applicationContext.cacheDir, "updates"), CACHE_FILE)
+
+    /** Last fetched release list; parse errors give an empty list, never a crash. */
+    fun cachedReleases(context: Context): List<UpdateInfo> = try {
+        val f = cacheFile(context)
+        if (f.exists() && f.length() > 0L) ReleaseParser.parseReleases(f.readText()) else emptyList()
+    } catch (_: Throwable) {
+        emptyList()
     }
+
+    private fun saveCache(context: Context, list: List<UpdateInfo>) {
+        try {
+            val f = cacheFile(context)
+            f.parentFile?.mkdirs()
+            val tmp = File(f.parentFile, "$CACHE_FILE.tmp")
+            tmp.writeText(ReleaseParser.toCacheJson(list))
+            if (f.exists()) f.delete()
+            if (!tmp.renameTo(f)) {
+                tmp.copyTo(f, true)
+                tmp.delete()
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Fetches every release, newest first. API first, then Atom feed merged with the cached
+     * older releases. When both fail, returns the cached list and a clear Bengali error.
+     */
+    fun fetchReleases(context: Context, onResult: (ReleasesResult) -> Unit) {
+        val app = context.applicationContext
+        val token: Int
+        synchronized(lock) { token = ++releasesToken }
+        worker.execute {
+            val cached = cachedReleases(app)
+            var list: List<UpdateInfo> = emptyList()
+            var ok = false
+            var fallback = false
+            var error: String? = null
+            var lastCode = -1
+            var lastReason = ""
+            try {
+                for (attempt in 1..2) {
+                    val r = httpGet(ReleaseParser.API_RELEASES, "application/vnd.github+json", 10_000, 10_000)
+                    if (r.code in 200..299) {
+                        val parsed = ReleaseParser.parseReleases(r.text)
+                        if (parsed.isNotEmpty()) {
+                            list = parsed
+                            ok = true
+                            saveCache(app, list)
+                            break
+                        }
+                        lastReason = "রিলিজ তালিকা খালি"
+                    } else {
+                        lastCode = r.code
+                        lastReason = r.error ?: "HTTP ${r.code}"
+                    }
+                    if (attempt == 1) sleepQuietly(500L)
+                }
+                if (!ok) {
+                    for (attempt in 1..2) {
+                        val r = httpGet(ReleaseParser.ATOM, "application/atom+xml, application/xml, text/xml", 10_000, 10_000)
+                        if (r.code in 200..299) {
+                            val feed = ReleaseParser.parseAtom(r.text)
+                            if (feed.isNotEmpty()) {
+                                val known = feed.map { it.versionName }.toSet()
+                                list = ReleaseParser.sortReleases(
+                                    feed + cached.filter { it.versionName !in known }
+                                )
+                                ok = true
+                                fallback = true
+                                saveCache(app, list)
+                                break
+                            }
+                            lastReason = "ফিডে কোনো রিলিজ নেই"
+                        } else {
+                            lastCode = r.code
+                            lastReason = r.error ?: "HTTP ${r.code}"
+                        }
+                        if (attempt == 1) sleepQuietly(500L)
+                    }
+                }
+                if (!ok) {
+                    val reason = when {
+                        lastCode == 403 || lastCode == 429 -> "GitHub API সীমা (rate limit) শেষ"
+                        lastCode < 0 -> "ইন্টারনেট নেই বা GitHub-এ পৌঁছানো যাচ্ছে না"
+                        lastCode > 0 -> "GitHub উত্তর দিচ্ছে না (HTTP $lastCode)"
+                        else -> lastReason.ifBlank { "ইন্টারনেট সমস্যা" }
+                    }
+                    error = "আপডেটের তালিকা আনা যায়নি: $reason।"
+                }
+            } catch (t: Throwable) {
+                ok = false
+                error = "আপডেটের তালিকা আনা যায়নি: ${t.message ?: "ইন্টারনেট সমস্যা"}।"
+            }
+            val finalList = if (ok) list else cached
+            val finalOk = ok
+            val finalFallback = fallback
+            val finalError = error
+            main.post {
+                val current: Boolean
+                synchronized(lock) { current = releasesToken == token }
+                if (current) onResult(ReleasesResult(finalList, finalOk, !finalOk && finalList.isNotEmpty(), finalFallback, finalError))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- download + verify + install
+
+    private fun updateDir(context: Context): File = File(context.applicationContext.cacheDir, "updates")
 
     /** A finished, version-matching update APK already in the cache, or null. */
     fun cachedApk(context: Context, info: UpdateInfo?): File? {
         if (info == null) return null
-        val dir = File(context.applicationContext.cacheDir, "updates")
+        val dir = updateDir(context)
         val apk = File(dir, "update.apk")
         val ver = File(dir, "update.version")
         if (!apk.exists() || apk.length() <= 0L) return null
@@ -117,180 +349,421 @@ object UpdateChecker {
         return apk
     }
 
-    /** Numeric compare: "2.1.0" is newer than "2.0.0". */
-    fun isNewer(latest: String, current: String): Boolean {
-        val a = Regex("\\d+").findAll(latest).map { it.value.toIntOrNull() ?: 0 }.toList()
-        val b = Regex("\\d+").findAll(current).map { it.value.toIntOrNull() ?: 0 }.toList()
-        if (a.isEmpty()) return false
-        for (i in 0 until maxOf(a.size, b.size)) {
-            val x = a.getOrElse(i) { 0 }
-            val y = b.getOrElse(i) { 0 }
-            if (x != y) return x > y
-        }
-        return false
-    }
-
-    /**
-     * Checks GitHub for the latest release. Calls [onResult] on the main thread.
-     * [UpdateInfo] is non-null only when a newer APK exists. [reachable] is false when the
-     * check could not reach GitHub (offline, no permission, rate limit).
-     */
-    fun check(context: Context, onResult: (UpdateInfo?, Boolean) -> Unit) {
-        val app = context.applicationContext
-        if (checking) {
-            main.post { onResult(null, false) }
-            return
-        }
-        checking = true
-        worker.execute {
-            var found: UpdateInfo? = null
-            var ok = false
-            try {
-                val conn = URL(API).openConnection() as HttpURLConnection
-                conn.connectTimeout = 8000
-                conn.readTimeout = 8000
-                conn.useCaches = false
-                conn.setRequestProperty("User-Agent", "MusicPlayer-Android")
-                conn.setRequestProperty("Accept", "application/vnd.github+json")
-                val code = conn.responseCode
-                if (code in 200..299) {
-                    val text = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                    conn.disconnect()
-                    val o = JSONObject(text)
-                    val tag = o.optString("tag_name").trim()
-                    val name = o.optString("name").trim()
-                    val version = tag.removePrefix("v").ifBlank { name.removePrefix("v") }.trim()
-                    var url = ""
-                    var size = 0L
-                    val assets = o.optJSONArray("assets")
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val a = assets.optJSONObject(i) ?: continue
-                            val n = a.optString("name")
-                            if (n.endsWith(".apk", true)) {
-                                url = a.optString("browser_download_url")
-                                size = a.optLong("size", 0L)
-                                break
-                            }
-                        }
-                    }
-                    ok = true
-                    if (url.isNotBlank() && version.isNotBlank() && isNewer(version, installedVersion(app))) {
-                        found = UpdateInfo(version, tag, url, size, o.optString("body"))
-                    }
-                } else {
-                    conn.disconnect()
-                }
-            } catch (_: Throwable) {
-                found = null
-                ok = false
-            }
-            checking = false
-            main.post { onResult(found, ok) }
-        }
+    private fun clearCached(context: Context) {
+        try { File(updateDir(context), "update.apk").delete() } catch (_: Throwable) {}
+        try { File(updateDir(context), "update.version").delete() } catch (_: Throwable) {}
     }
 
     interface DownloadCallback {
         fun onProgress(percent: Int, done: Long, total: Long)
+        fun onStage(text: String) {}
         fun onDone(file: File)
         fun onError(message: String)
     }
 
-    /** Downloads the release APK into the app cache with progress (main-thread callbacks). */
+    /** Downloads and verifies the release APK with up to two attempts (main-thread callbacks). */
     fun download(context: Context, info: UpdateInfo, cb: DownloadCallback) {
         val app = context.applicationContext
         worker.execute {
-            val dir = File(app.cacheDir, "updates")
-            try {
-                if (!dir.exists()) dir.mkdirs()
-                val tmp = File(dir, "update.apk.part")
-                val out = File(dir, "update.apk")
-                if (tmp.exists()) tmp.delete()
-                val conn = URL(info.apkUrl).openConnection() as HttpURLConnection
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 30_000
-                conn.instanceFollowRedirects = true
-                conn.useCaches = false
-                conn.setRequestProperty("User-Agent", "MusicPlayer-Android")
-                conn.setRequestProperty("Accept", "application/octet-stream")
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    conn.disconnect()
-                    main.post { cb.onError("The server returned HTTP $code") }
-                    return@execute
+            var lastError = "ইন্টারনেট সমস্যা"
+            for (attempt in 1..2) {
+                if (attempt == 2) {
+                    main.post { cb.onStage("ফাইল ঠিক নেই। আবার ডাউনলোড হচ্ছে…") }
+                    sleepQuietly(500L)
                 }
-                val total = conn.contentLengthLong.takeIf { it > 0L } ?: info.sizeBytes
-                conn.inputStream.use { input ->
-                    FileOutputStream(tmp).use { output ->
-                        val buf = ByteArray(32 * 1024)
-                        var done = 0L
-                        var last = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            output.write(buf, 0, n)
-                            done += n
-                            val now = System.currentTimeMillis()
-                            if (now - last >= 200L) {
-                                last = now
-                                val pct = if (total > 0L) ((done * 100L) / total).toInt().coerceIn(0, 100) else -1
-                                main.post { cb.onProgress(pct, done, total) }
-                            }
-                        }
-                        output.flush()
+                val result = downloadOnce(app, info, cb)
+                if (result == null) {
+                    // Valid APK ready at cacheDir/updates/update.apk.
+                    val out = File(updateDir(app), "update.apk")
+                    main.post {
+                        cb.onProgress(100, out.length(), out.length())
+                        cb.onDone(out)
                     }
-                }
-                conn.disconnect()
-                if (tmp.length() <= 0L) {
-                    main.post { cb.onError("The downloaded file is empty") }
                     return@execute
                 }
-                if (out.exists()) out.delete()
-                if (!tmp.renameTo(out)) {
-                    tmp.copyTo(out, true)
-                    tmp.delete()
-                }
-                try {
-                    File(dir, "update.version").writeText(info.versionName)
-                } catch (_: Throwable) {
-                }
-                main.post {
-                    cb.onProgress(100, out.length(), out.length())
-                    cb.onDone(out)
-                }
-            } catch (t: Throwable) {
-                try { File(dir, "update.apk.part").delete() } catch (_: Throwable) {}
-                main.post { cb.onError(t.message ?: "No connection") }
+                lastError = result
             }
+            main.post { cb.onError(lastError) }
+        }
+    }
+
+    /** Returns null when the APK is downloaded and verified, otherwise the Bengali error. */
+    private fun downloadOnce(app: Context, info: UpdateInfo, cb: DownloadCallback): String? {
+        val dir = updateDir(app)
+        try {
+            if (!dir.exists()) dir.mkdirs()
+            val tmp = File(dir, "update.apk.part")
+            val out = File(dir, "update.apk")
+            if (tmp.exists()) tmp.delete()
+            main.post { cb.onStage("সংযোগ করা হচ্ছে…") }
+            val conn = URL(info.apkUrl).openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.instanceFollowRedirects = true
+            conn.useCaches = false
+            conn.setRequestProperty("User-Agent", "MUSIC-PLAYER-Android/2.6")
+            conn.setRequestProperty("Accept", "application/octet-stream")
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return "সার্ভার HTTP $code দিয়েছে"
+            }
+            val total = conn.contentLengthLong.takeIf { it > 0L } ?: info.sizeBytes
+            conn.inputStream.use { input ->
+                FileOutputStream(tmp).use { output ->
+                    val buf = ByteArray(32 * 1024)
+                    var done = 0L
+                    var last = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        output.write(buf, 0, n)
+                        done += n
+                        val now = System.currentTimeMillis()
+                        if (now - last >= 200L) {
+                            last = now
+                            val pct = if (total > 0L) ((done * 100L) / total).toInt().coerceIn(0, 100) else -1
+                            main.post { cb.onProgress(pct, done, total) }
+                        }
+                    }
+                    output.flush()
+                }
+            }
+            conn.disconnect()
+            if (tmp.length() <= 0L) {
+                tmp.delete()
+                return "ডাউনলোড করা ফাইল খালি"
+            }
+            main.post { cb.onStage("যাচাই করা হচ্ছে…") }
+            if (out.exists()) out.delete()
+            if (!tmp.renameTo(out)) {
+                tmp.copyTo(out, true)
+                tmp.delete()
+            }
+            val bad = validateApk(app, out, info)
+            if (bad != null) {
+                out.delete()
+                return bad
+            }
+            try { File(dir, "update.version").writeText(info.versionName) } catch (_: Throwable) {}
+            return null
+        } catch (t: Throwable) {
+            try { File(dir, "update.apk.part").delete() } catch (_: Throwable) {}
+            try { File(dir, "update.apk").delete() } catch (_: Throwable) {}
+            return t.message?.takeIf { it.isNotBlank() } ?: "ইন্টারনেট সমস্যা"
         }
     }
 
     /**
-     * Opens the Android installer for the downloaded APK. When the phone has not allowed
-     * installs from this app yet, it opens that settings page and returns false.
+     * Full check of a downloaded APK before it goes to the installer.
+     * Returns null when good, otherwise a clear Bengali reason.
      */
-    fun install(activity: Activity, apk: File): Boolean {
+    fun validateApk(context: Context, file: File, info: UpdateInfo?): String? {
+        val pm = context.packageManager
+        if (!file.exists() || file.length() <= 0L) return "ডাউনলোড করা APK পাওয়া যায়নি"
+        if (info != null && info.sizeBytes > 0L && file.length() != info.sizeBytes) {
+            return "ডাউনলোড অসম্পূর্ণ: সাইজ মিলছে না (${file.length()} / ${info.sizeBytes})"
+        }
+        try {
+            file.inputStream().use { input ->
+                val a = input.read()
+                val b = input.read()
+                if (a != 'P'.code || b != 'K'.code) return "ফাইলটি ঠিক APK নয়"
+            }
+        } catch (_: Throwable) {
+            return "ফাইলটি পড়া যায়নি"
+        }
+        val archive: PackageInfo? = try {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(file.absolutePath, 0)
+        } catch (_: Throwable) {
+            null
+        }
+        if (archive == null) return "APK-টি পড়া যায়নি, ফাইলটি ঠিক নেই"
+        if (archive.packageName != context.packageName) {
+            return "এই APK অন্য অ্যাপের (${archive.packageName}), তাই ইনস্টল হবে না"
+        }
+        val installedCode = installedVersionCode(context)
+        val archiveCode = if (Build.VERSION.SDK_INT >= 28) archive.longVersionCode else {
+            @Suppress("DEPRECATION")
+            archive.versionCode.toLong()
+        }
+        if (archiveCode > 0L && installedCode > 0L && archiveCode < installedCode) {
+            return "এই APK পুরোনো সংস্করণ, তাই ইনস্টল হবে না"
+        }
+        val archiveVer = archive.versionName ?: ""
+        val installedVer = installedVersion(context)
+        if (archiveCode <= 0L && archiveVer.isNotBlank() && ReleaseParser.compareVersions(archiveVer, installedVer) < 0) {
+            return "এই APK পুরোনো সংস্করণ ($archiveVer), তাই ইনস্টল হবে না"
+        }
+        if (archiveVer.isBlank() || archiveCode <= 0L) {
+            return "APK-এর সংস্করণ পড়া যায়নি"
+        }
+        if (info != null && info.versionName.isNotBlank() &&
+            ReleaseParser.compareVersions(archiveVer, info.versionName) != 0
+        ) {
+            return "APK-এর ভার্সন মিলছে না ($archiveVer, দরকার ${info.versionName})"
+        }
+        // Same signing certificate as the installed app is required, or Android says
+        // "App not installed". Check it early and explain it clearly. API 28+ uses the
+        // modern signing info; the old signatures field is the fallback.
+        val installedSigs = installedCertificates(context)
+        val archiveSigs = archiveCertificates(context, file)
+        if (installedSigs.isNotEmpty() && archiveSigs.isNotEmpty()) {
+            val same = archiveSigs.any { a -> installedSigs.any { i -> i.contentEquals(a) } }
+            if (!same) {
+                return "এই APK অন্য চাবিতে সই করা, তাই পুরোনো অ্যাপের উপর ইনস্টল হবে না"
+            }
+        }
+        return null
+    }
+
+    private fun installedCertificates(context: Context): List<ByteArray> {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val si = info.signingInfo
+                val arr = si?.apkContentsSigners ?: si?.signingCertificateHistory
+                if (arr != null && arr.isNotEmpty()) return arr.map { it.toByteArray() }
+            } catch (_: Throwable) {
+            }
+        }
+        return try {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            @Suppress("DEPRECATION")
+            info.signatures?.map { it.toByteArray() } ?: emptyList()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun archiveCertificates(context: Context, file: File): List<ByteArray> {
+        val pm = context.packageManager
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                val info = pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+                val si = info?.signingInfo
+                val arr = si?.apkContentsSigners ?: si?.signingCertificateHistory
+                if (arr != null && arr.isNotEmpty()) return arr.map { it.toByteArray() }
+            } catch (_: Throwable) {
+            }
+        }
+        return try {
+            @Suppress("DEPRECATION")
+            val info = pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNATURES)
+            @Suppress("DEPRECATION")
+            info?.signatures?.map { it.toByteArray() } ?: emptyList()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Opens the Android installer. When installs from this app are not allowed, opens that
+     * settings page, remembers the APK and continues automatically on return.
+     */
+    fun install(activity: Activity, apk: File, info: UpdateInfo? = null): InstallOutcome {
         val ctx = activity.applicationContext
         return try {
-            if (!apk.exists() || apk.length() <= 0L) return false
+            val bad = validateApk(ctx, apk, info)
+            if (bad != null) {
+                if (apk.exists()) apk.delete()
+                clearCached(ctx)
+                return InstallOutcome.BAD_APK
+            }
             if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
+                rememberPending(ctx, apk)
                 try {
                     activity.startActivity(
                         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
                     )
                 } catch (_: Throwable) {
+                    openInBrowser(activity, ReleaseParser.RELEASES_PAGE)
                 }
-                return false
+                return InstallOutcome.NEED_PERMISSION
             }
+            clearPending(ctx)
+            return launchInstaller(activity, ctx, apk)
+        } catch (t: Throwable) {
+            CrashLog.handled(ctx, t, "update install")
+            InstallOutcome.FAILED
+        }
+    }
+
+    private fun launchInstaller(activity: Activity, ctx: Context, apk: File): InstallOutcome {
+        return try {
             val uri = Uri.parse("content://${ctx.packageName}.updates/update.apk")
             val intent = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .setDataAndType(uri, APK_MIME)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            // Android 11+ package installer often reads the grant from ClipData only.
+            intent.clipData = ClipData.newRawUri("update.apk", uri)
+            activity.startActivity(intent)
+            InstallOutcome.OPENED
+        } catch (t: Throwable) {
+            CrashLog.handled(ctx, t, "update install launch")
+            InstallOutcome.FAILED
+        }
+    }
+
+    private fun rememberPending(context: Context, apk: File) {
+        try {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_PENDING_APK, apk.absolutePath)
+                .putLong(KEY_PENDING_AT, System.currentTimeMillis())
+                .apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun pendingApk(context: Context): File? {
+        val path = try {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_PENDING_APK, null)
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+        val f = File(path)
+        return if (f.exists() && f.length() > 0L) f else null
+    }
+
+    fun clearPending(context: Context) {
+        try {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(KEY_PENDING_APK).remove(KEY_PENDING_AT).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Called from onResume. If an install waited for the "Install unknown apps" setting and
+     * the permission is now granted, opens the installer right away. Never loops back to
+     * settings when the permission is still off.
+     */
+    fun resumePendingInstall(activity: Activity): InstallOutcome? {
+        val ctx = activity.applicationContext
+        val apk = pendingApk(ctx) ?: return null
+        if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) return null
+        val bad = validateApk(ctx, apk, null)
+        if (bad != null) {
+            clearPending(ctx)
+            if (apk.exists()) apk.delete()
+            clearCached(ctx)
+            return InstallOutcome.BAD_APK
+        }
+        clearPending(ctx)
+        return launchInstaller(activity, ctx, apk)
+    }
+
+    fun outcomeMessage(outcome: InstallOutcome): String = when (outcome) {
+        InstallOutcome.OPENED -> "ইনস্টলার খোলা হয়েছে। Install ট্যাপ করো।"
+        InstallOutcome.NEED_PERMISSION -> "উপরের সেটিংসে অনুমতি দাও, ফিরে এলে ইনস্টল নিজেই চলবে।"
+        InstallOutcome.BAD_APK -> "ডাউনলোড করা APK যাচাইয়ে পাশ করেনি। আবার চেষ্টা করো বা ব্রাউজারে ডাউনলোড করো।"
+        InstallOutcome.FAILED -> "ইনস্টলার খোলা যায়নি। ব্রাউজারে ডাউনলোড করে ইনস্টল করো।"
+    }
+
+    /** Opens any URL (APK, ZIP or release page) in the phone's system browser. */
+    fun openInBrowser(activity: Activity, url: String): Boolean {
+        if (url.isBlank()) return false
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.startActivity(intent)
             true
         } catch (t: Throwable) {
-            CrashLog.handled(ctx, t, "update install")
+            CrashLog.handled(activity, t, "update browser")
             false
+        }
+    }
+
+    /**
+     * One call for the whole "download + verify + install" flow. Uses a valid cached APK
+     * at once, otherwise downloads with verification and retry. All callbacks run on the
+     * main thread.
+     */
+    fun downloadAndInstall(activity: Activity, info: UpdateInfo, listener: InstallListener) {
+        val app = activity.applicationContext
+        val cached = cachedApk(app, info)
+        if (cached != null) {
+            val bad = validateApk(app, cached, info)
+            if (bad == null) {
+                listener.onStage("যাচাই সম্পন্ন। ইনস্টলার খোলা হচ্ছে…")
+                finishInstall(activity, cached, info, listener)
+                return
+            }
+            clearCached(app)
+        }
+        listener.onStage("সংযোগ করা হচ্ছে…")
+        download(app, info, object : DownloadCallback {
+            override fun onProgress(percent: Int, done: Long, total: Long) {
+                listener.onProgress(percent)
+            }
+
+            override fun onStage(text: String) {
+                listener.onStage(text)
+            }
+
+            override fun onDone(file: File) {
+                if (activity.isFinishing) {
+                    listener.onFinished(InstallOutcome.FAILED, "স্ক্রিন বন্ধ ছিল, তাই ইনস্টল হয়নি। আবার চেষ্টা করো।")
+                    return
+                }
+                listener.onStage("যাচাই সম্পন্ন। ইনস্টলার খোলা হচ্ছে…")
+                finishInstall(activity, file, info, listener)
+            }
+
+            override fun onError(message: String) {
+                clearCached(app)
+                listener.onFinished(InstallOutcome.FAILED, "আপডেট ডাউনলোড হয়নি: $message। ইন্টারনেট চেক করে আবার চেষ্টা করো।")
+            }
+        })
+    }
+
+    private fun finishInstall(activity: Activity, apk: File, info: UpdateInfo, listener: InstallListener) {
+        val outcome = install(activity, apk, info)
+        listener.onFinished(outcome, outcomeMessage(outcome))
+    }
+
+    // ---------------------------------------------------------------- network helper
+
+    private fun httpGet(url: String, accept: String, connectMs: Int, readMs: Int): HttpResult {
+        return try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.connectTimeout = connectMs
+            conn.readTimeout = readMs
+            conn.instanceFollowRedirects = true
+            conn.useCaches = false
+            conn.setRequestProperty("User-Agent", "MUSIC-PLAYER-Android/2.6 (+https://github.com/${ReleaseParser.OWNER_REPO})")
+            conn.setRequestProperty("Accept", accept)
+            conn.setRequestProperty("Cache-Control", "no-cache")
+            if (url.contains("api.github.com")) conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = try {
+                stream?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            } catch (_: Throwable) {
+                ""
+            }
+            conn.disconnect()
+            val err = when {
+                code in 200..299 -> null
+                code == 403 || code == 429 -> "GitHub API সীমা (rate limit) শেষ"
+                code == 404 -> "রিলিজ পাওয়া যায়নি (HTTP 404)"
+                else -> "HTTP $code"
+            }
+            HttpResult(code, text, err)
+        } catch (t: Throwable) {
+            HttpResult(-1, "", t.message ?: "নেটওয়ার্ক সমস্যা")
+        }
+    }
+
+    private fun sleepQuietly(ms: Long) {
+        try {
+            Thread.sleep(ms)
+        } catch (_: Throwable) {
         }
     }
 }

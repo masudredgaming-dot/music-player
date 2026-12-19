@@ -8,12 +8,13 @@
     android:paddingTop="14dp"
     android:paddingBottom="4dp">
 
-    <TextView
+    <com.masud.musicplayer.GradientTextView
+        android:id="@+id/home_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="MUSIC PLAYER"
         android:textColor="@color/text_primary"
-        android:textSize="22sp"
+        android:textSize="25sp"
         android:textStyle="bold" />
 
     <TextView

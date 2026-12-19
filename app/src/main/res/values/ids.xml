@@ -20,4 +20,5 @@
     <item name="settings_chevron" type="id" />
     <item name="settings_divider" type="id" />
     <item name="row_guide_chevron" type="id" />
+    <item name="tag_keep_text_color" type="id" />
 </resources>

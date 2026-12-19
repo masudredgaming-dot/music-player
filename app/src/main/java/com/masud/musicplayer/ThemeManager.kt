@@ -56,6 +56,7 @@ object ThemeManager {
         val raisedTop: Int, val raisedBottom: Int,
         val textPrimary: Int, val textSecondary: Int, val textMuted: Int,
         val accent: Int, val accentDeep: Int, val accentSoft: Int,
+        val accent2: Int, val accent3: Int, val accent4: Int,
         val iconSecondary: Int,
         val ripple: Int,
         val inputBg: Int,
@@ -95,6 +96,25 @@ object ThemeManager {
         val accent = design.accent
         val shift = (design.bgShift / 100f * 18f).toInt()
         val preset = ThemePresets.find(design.preset).id
+        // v2.6 colour family: accent (cover / preset), purple-blue partner, cool partner, gold.
+        val hsv = FloatArray(3)
+        Color.colorToHSV(accent, hsv)
+        val mutedAccent = hsv[1] < 0.28f
+        val partnerVal = if (dark) 0.96f else 0.80f
+        val partnerSat = if (dark) 0.78f else 0.74f
+        val goldVal = if (dark) 1.0f else 0.86f
+        val accent2: Int
+        val accent3: Int
+        var accent4: Int
+        if (mutedAccent) {
+            accent2 = Color.HSVToColor(floatArrayOf(262f, partnerSat, partnerVal))
+            accent3 = Color.HSVToColor(floatArrayOf(199f, partnerSat, partnerVal))
+            accent4 = Color.HSVToColor(floatArrayOf(40f, 0.84f, goldVal))
+        } else {
+            accent2 = Color.HSVToColor(floatArrayOf((hsv[0] - 52f + 360f) % 360f, partnerSat, partnerVal))
+            accent3 = Color.HSVToColor(floatArrayOf((hsv[0] - 105f + 360f) % 360f, partnerSat, partnerVal))
+            accent4 = Color.HSVToColor(floatArrayOf(42f, 0.84f, goldVal))
+        }
         val textScale = when (design.textStep) {
             0 -> 0.88f
             2 -> 1.15f
@@ -157,6 +177,7 @@ object ThemeManager {
                 accent = accent,
                 accentDeep = blend(accent, Color.BLACK, 0.45f),
                 accentSoft = blend(accent, bgTop, 0.72f),
+                accent2 = accent2, accent3 = accent3, accent4 = accent4,
                 iconSecondary = iconSecondary,
                 ripple = withAlpha(accent, 0.32f),
                 inputBg = withAlpha(shiftColor(inputBase, shift / 2), 0.88f),
@@ -223,6 +244,7 @@ object ThemeManager {
                 accent = accent,
                 accentDeep = blend(accent, Color.BLACK, 0.40f),
                 accentSoft = blend(accent, bgTop, 0.78f),
+                accent2 = accent2, accent3 = accent3, accent4 = accent4,
                 iconSecondary = iconSecondary,
                 ripple = withAlpha(accent, 0.22f),
                 inputBg = shiftColor(inputBase, shift / 2),
@@ -253,6 +275,8 @@ object ThemeManager {
             textMuted = blend(a.textMuted, b.textMuted, f),
             accent = blend(a.accent, b.accent, f), accentDeep = blend(a.accentDeep, b.accentDeep, f),
             accentSoft = blend(a.accentSoft, b.accentSoft, f),
+            accent2 = blend(a.accent2, b.accent2, f), accent3 = blend(a.accent3, b.accent3, f),
+            accent4 = blend(a.accent4, b.accent4, f),
             iconSecondary = blend(a.iconSecondary, b.iconSecondary, f),
             ripple = blend(a.ripple, b.ripple, f), inputBg = blend(a.inputBg, b.inputBg, f),
             vinylTop = blend(a.vinylTop, b.vinylTop, f), vinylBottom = blend(a.vinylBottom, b.vinylBottom, f),
@@ -380,7 +404,9 @@ object ThemeManager {
         bottom: Int,
         shadowAlpha: Float = 0.62f,
         glow: Boolean = false,
-        oval: Boolean = false
+        oval: Boolean = false,
+        strokeColor: Int = p.highlight,
+        glowColor: Int = p.accent
     ): Drawable {
         val d = radiusPx.coerceAtLeast(1f)
         val dpi = DISPLAY_DENSITY
@@ -410,7 +436,7 @@ object ThemeManager {
         ).apply {
             this.shape = shape
             cornerRadius = d
-            setStroke(maxOf(1, (1.3f * dpi).toInt()), p.highlight)
+            setStroke(maxOf(1, (1.5f * dpi).toInt()), strokeColor)
         }
         val gloss = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -425,11 +451,11 @@ object ThemeManager {
         if (hasGlow) {
             layers.add(GradientDrawable().apply {
                 this.shape = shape; cornerRadius = d + 6f * dpi; setColor(Color.TRANSPARENT)
-                setStroke((6f * dpi).toInt(), withAlpha(p.accent, 0.12f))
+                setStroke((6f * dpi).toInt(), withAlpha(glowColor, 0.12f))
             })
             layers.add(GradientDrawable().apply {
                 this.shape = shape; cornerRadius = d + 2f * dpi; setColor(Color.TRANSPARENT)
-                setStroke((3f * dpi).toInt(), withAlpha(p.accent, 0.24f))
+                setStroke((3f * dpi).toInt(), withAlpha(glowColor, 0.24f))
             })
         }
         layers.add(dark)   // shadow
@@ -475,10 +501,14 @@ object ThemeManager {
         val p = palette(context)
         DISPLAY_DENSITY = context.resources.displayMetrics.density
         val r = 999f * DISPLAY_DENSITY
-        val top = if (primary) lighten(p.accent, 0.30f) else p.raisedTop
+        val top = if (primary) {
+            if (p.dark) blend(lighten(p.accent, 0.24f), p.accent2, 0.26f)
+            else blend(p.accent, p.accent2, 0.28f)
+        } else p.raisedTop
         val midTop = if (primary) blend(p.accent, p.accentDeep, 0.30f) else blend(p.raisedTop, p.raisedBottom, 0.35f)
-        val bottom = if (primary) p.accentDeep else p.raisedBottom
-        val normal = claySurface(p, r, top, bottom, shadowAlpha = if (primary) 0.58f else 0.48f, glow = primary)
+        val bottom = if (primary) blend(p.accentDeep, p.accent3, 0.28f) else p.raisedBottom
+        val normal = claySurface(p, r, top, bottom, shadowAlpha = if (primary) 0.58f else 0.48f, glow = primary,
+            strokeColor = if (primary) withAlpha(Color.WHITE, 0.50f) else p.highlight, glowColor = if (primary) p.accent2 else p.accent)
         val pressed = claySurface(p, r, mixTo(bottom, midTop), bottom, shadowAlpha = 0.22f, glow = false)
         val sl = StateListDrawable()
         sl.addState(intArrayOf(android.R.attr.state_pressed, android.R.attr.state_enabled), ripple(p, pressed))
@@ -495,10 +525,10 @@ object ThemeManager {
         val d = context.resources.displayMetrics.density
         val body = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(lighten(p.accent, 0.26f), p.accent, p.accentDeep)
+            intArrayOf(lighten(p.accent, 0.18f), p.accent2, p.accent3)
         ).apply {
             cornerRadius = 20f * d
-            setStroke(dp(d, 1.2f), withAlpha(Color.WHITE, 0.45f))
+            setStroke(dp(d, 1.2f), withAlpha(Color.WHITE, 0.50f))
         }
         return ripple(p, body)
     }
@@ -507,7 +537,8 @@ object ThemeManager {
     fun clayIconDrawable(context: Context): Drawable {
         val p = palette(context)
         DISPLAY_DENSITY = context.resources.displayMetrics.density
-        val sphere = SphereDrawable(lighten(p.raisedTop, 0.60f), p.raisedTop, p.raisedBottom)
+        val topBody = blend(p.raisedTop, p.accent2, 0.24f)
+        val sphere = SphereDrawable(lighten(topBody, 0.60f), blend(p.raisedTop, p.accent, 0.16f), p.raisedBottom)
         return ripple(p, sphere)
     }
 
@@ -531,7 +562,11 @@ object ThemeManager {
         DISPLAY_DENSITY = context.resources.displayMetrics.density
         val r = 999f * DISPLAY_DENSITY
         val d = if (active) {
-            claySurface(p, r, blend(p.accent, p.cardTop, 0.35f), blend(p.accentDeep, p.cardBottom, 0.35f), shadowAlpha = 0.40f)
+            claySurface(
+                p, r,
+                blend(p.accent, p.accent2, 0.30f), blend(p.accentDeep, p.accent3, 0.32f),
+                shadowAlpha = 0.40f, glowColor = p.accent2
+            )
         } else {
             claySurface(p, r, p.raisedTop, p.raisedBottom, shadowAlpha = 0.35f)
         }
@@ -568,12 +603,27 @@ object ThemeManager {
 
         // v2.5: ToggleSwitchView draws itself from the palette; repaint it on theme changes.
         if (view is ToggleSwitchView) view.invalidate()
+        // v2.6: gradient headings and Now Playing effects refresh their own palette cache.
+        if (view is GradientTextView) view.refreshTheme()
+        if (view is NowPlayingStageView) view.refreshTheme()
+        if (view is DiscSweepView || view is WaveBarsView) view.invalidate()
 
         if (view is ImageView && view.drawable !is BitmapDrawable) {
             val isArt = name.contains("artwork") || name.endsWith("_art") || name == "hero_artwork"
             if (!isArt) {
+                val parentName = (view.parent as? View)?.let { idName(it) } ?: ""
+                val tileTint = when (parentName) {
+                    "tile_all" -> p.accent
+                    "tile_favorites" -> p.accent2
+                    "tile_recent" -> p.accent3
+                    "tile_playlists" -> p.accent4
+                    "tile_import" -> p.accent2
+                    "continue_card" -> p.accent2
+                    else -> 0
+                }
                 val tint = when {
                     isHero -> Color.WHITE
+                    tileTint != 0 -> if (p.dark) lighten(tileTint, 0.22f) else blend(tileTint, Color.BLACK, 0.28f)
                     view is ImageButton && isIconButtonName(name) -> if (name.contains("play") || name.contains("pause")) p.accent else p.textPrimary
                     name == "settings_icon_img" -> p.accent
                     else -> p.iconSecondary
@@ -605,26 +655,78 @@ object ThemeManager {
                 view.elevation = p.elevation * 0.55f * d
             }
             name == "hero_card" -> {
+                // v2.6: colourful hero with a glowing multi-colour border.
+                val dark = p.dark
                 view.background = ripple(
                     p,
                     claySurface(
                         p, (p.radiusDp + 8f) * d,
-                        blend(p.accentSoft, p.cardTop, 0.38f), blend(p.accentSoft, p.cardBottom, 0.55f),
-                        shadowAlpha = 0.70f, glow = true
+                        blend(p.cardTop, p.accent, if (dark) 0.30f else 0.18f),
+                        blend(p.cardBottom, p.accent3, if (dark) 0.26f else 0.14f),
+                        shadowAlpha = 0.70f, glow = true, glowColor = p.accent2,
+                        strokeColor = withAlpha(blend(p.accent4, p.highlight, 0.35f), if (dark) 0.72f else 0.55f)
                     )
                 )
                 view.elevation = p.elevation * 0.8f * d
             }
+            name == "continue_card" -> {
+                val dark = p.dark
+                view.background = ripple(
+                    p,
+                    claySurface(
+                        p, p.radiusDp * d,
+                        blend(p.cardTop, p.accent2, if (dark) 0.28f else 0.16f),
+                        blend(p.cardBottom, p.accent4, if (dark) 0.18f else 0.12f),
+                        shadowAlpha = 0.62f, glow = true, glowColor = p.accent2,
+                        strokeColor = withAlpha(blend(p.accent2, p.highlight, 0.40f), if (dark) 0.68f else 0.55f)
+                    )
+                )
+                view.elevation = p.elevation * 0.45f * d
+            }
+            name == "tile_all" || name == "tile_favorites" || name == "tile_recent" ||
+                name == "tile_playlists" || name == "tile_import" -> {
+                // v2.6: each Home quick card has its own colour, gradient and glow.
+                val dark = p.dark
+                val tint: Int
+                val tint2: Int
+                when (name) {
+                    "tile_all" -> { tint = p.accent; tint2 = p.accent2 }
+                    "tile_favorites" -> { tint = p.accent2; tint2 = p.accent4 }
+                    "tile_recent" -> { tint = p.accent3; tint2 = p.accent }
+                    "tile_playlists" -> { tint = p.accent4; tint2 = p.accent2 }
+                    else -> { tint = p.accent2; tint2 = p.accent3 }
+                }
+                val top = blend(p.cardTop, tint, if (dark) 0.30f else 0.18f)
+                val bottom = blend(p.cardBottom, tint2, if (dark) 0.24f else 0.14f)
+                view.background = ripple(
+                    p,
+                    claySurface(
+                        p, p.radiusDp * d, top, bottom, shadowAlpha = 0.68f, glow = true,
+                        glowColor = tint,
+                        strokeColor = withAlpha(blend(tint, p.highlight, 0.42f), if (dark) 0.66f else 0.55f)
+                    )
+                )
+                view.elevation = p.elevation * 0.55f * d
+            }
             // v2.5 Settings: grouped glass cards, soft coloured icon circles, flat rows inside a group.
             name == "settings_group" -> {
-                view.background = claySurface(p, p.radiusDp * d, p.cardTop, p.cardBottom, shadowAlpha = 0.64f)
+                val dark = p.dark
+                view.background = claySurface(
+                    p, p.radiusDp * d,
+                    blend(p.cardTop, p.accent, if (dark) 0.09f else 0.05f),
+                    blend(p.cardBottom, p.accent3, if (dark) 0.07f else 0.04f),
+                    shadowAlpha = 0.64f,
+                    strokeColor = withAlpha(blend(p.accent2, p.highlight, 0.45f), if (dark) 0.55f else 0.40f)
+                )
                 if (view is ViewGroup) view.elevation = p.elevation * 0.45f * d
             }
             name == "settings_icon" -> {
                 view.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(withAlpha(p.accent, 0.16f))
-                    setStroke(dp(d, 1.1f), withAlpha(p.accent, 0.38f))
+                    colors = intArrayOf(withAlpha(p.accent, 0.30f), withAlpha(p.accent3, 0.24f))
+                    gradientType = GradientDrawable.LINEAR_GRADIENT
+                    orientation = GradientDrawable.Orientation.TL_BR
+                    setStroke(dp(d, 1.2f), withAlpha(p.accent2, 0.55f))
                 }
             }
             name == "settings_divider" -> {
@@ -743,13 +845,17 @@ object ThemeManager {
         }
         view.setTextSize(TypedValue.COMPLEX_UNIT_PX, base * p.textScale)
         val sp = view.textSize / view.resources.displayMetrics.scaledDensity
-        // Active bottom-nav label sits on a bright pink pill: always keep it white.
+        // Custom badges and coloured buttons keep the colour chosen by their screen.
+        if (view.getTag(R.id.tag_keep_text_color) == true) return
+        // Active bottom-nav label sits on a bright pill: always keep it white.
         val navItem = (view.parent as? View)?.let { idName(it) }?.startsWith("nav_") == true
         val navSelected = navItem && view.isSelected
+        val sectionHeader = view.tag == "section_header"
         view.setTextColor(
             when {
                 navSelected -> Color.WHITE
                 navItem -> p.textSecondary
+                sectionHeader -> p.accent
                 view.isSelected -> p.accent
                 sp <= 11.9f -> p.textMuted
                 sp <= 14.4f -> p.textSecondary

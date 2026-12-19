@@ -1383,3 +1383,109 @@ NOT TESTED ON A REAL PHONE (no device or emulator here)
 - Switch animation feel, ripple inside grouped rows, guide demo smoothness and
   frame cost on a 4 GB phone, and every guide button opening its real screen.
 - Low power mode turning off guide demos and switch animation on a device.
+
+================================================================================
+v2.6.0 (versionCode 22) - Update system fix, All updates screen, colour boost,
+                          living Now Playing
+================================================================================
+
+WHAT CHANGED
+1. Update system chain rebuilt in UpdateChecker.kt + new pure ReleaseParser.kt:
+   - check(): GitHub API /releases/latest (2 tries) then Atom feed
+     releases.atom fallback (2 tries) when API fails, rate limits (403/429)
+     or is blocked. Returns ok/fallback/errorBn so real errors are shown in
+     Bengali with a Retry button (banner) or clear status (All updates).
+   - The checking flag can no longer stick: every path clears it, a 25 s
+     timeout resets it, and a newer check token wins over an older worker.
+   - fetchReleases(): /releases?per_page=100, newest version first; Atom
+     fallback merged with cache; last list saved in cacheDir/updates/
+     releases_cache.json for offline use.
+   - download(): two attempts, progress + stage callbacks in Bengali
+     (সংযোগ করা হচ্ছে, ডাউনলোড হচ্ছে %, যাচাই করা হচ্ছে), size check, ZIP
+     header check, package name, version code/name and signing certificate
+     check (GET_SIGNING_CERTIFICATES on API 28+, old signatures fallback).
+     Bad APK is deleted and downloaded again once.
+   - install(): verifies first; uses ClipData.newRawUri + FLAG_GRANT_READ_
+     URI_PERMISSION; when "Install unknown apps" is off it opens the system
+     page, remembers the APK and resumePendingInstall() in onResume (Main,
+     All updates, Settings tab) continues the install automatically.
+   - openInBrowser(): browser fallback for APK, ZIP and release page.
+   - downloadAndInstall(): one flow used by banner and All updates screen.
+2. New UpdateCenterActivity ("সব আপডেট"): every release newest first with
+   version, date, size, numbered notes, "আপনার ফোনে আছে" / "নতুন" / "সর্বশেষ"
+   badges, Download APK (newest = in-app install + browser; older = browser),
+   Source ZIP (browser), installed version, loading/error text, Retry button
+   and offline cache. Opened from Settings > সব আপডেট (Check for updates) and
+   by tapping the update banner. AndroidManifest entry exported=false.
+3. Fixed signing key for every build: keystore/debug.keystore.b64 (same key
+   as v1.6.0-v2.5.0, SHA-256 06b7...9dda). app/build.gradle.kts decodes it to
+   build/signing/debug.keystore and signs debug and release builds. Works in
+   Termux build.sh and CI. README documents why it must not change.
+4. Colourful design: ThemeManager Palette now has accent2 (purple-blue),
+   accent3 (cool) and accent4 (gold) derived from accent/preset; richer
+   ClayBackdropDrawable blobs; GradientTextView flowing gradient headings on
+   Home, Settings, Guide, সব আপডেট and Now Playing; colourful Home quick cards
+   each with own gradient + glow border; colourful icons; gradient nav pill,
+   primary buttons, chips and icon spheres; Settings icon circles and group
+   cards tinted; section headers accent colour; badges dark enough for white
+   text. Works in Dark/Light and all 4 presets.
+5. Living Now Playing: NowPlayingStageView (gradient stage from accent,
+   drifting bokeh glows, floating particles, central bass beat pulse),
+   DiscSweepView (reflection sweep over record), GlowTitleView (bigger
+   gradient glowing title), WaveBarsView (waving colour bars using real
+   VisualizerBus spectrum or gentle decorative fallback). All stop when
+   paused/hidden, static lighter frame in Low power, ~30 fps cap, no
+   allocations in onDraw (cached palette/shaders/arrays). Vinyl resized to
+   270/246/164 dp for small screens.
+6. GuideData updated to 2.6.0 with new v2.6 what's-new list and new guide row
+   "সব আপডেট ও APK" with GuideAction.OPEN_UPDATES. Tabs About text updated.
+   Version name 2.6.0, versionCode 22.
+
+NEW FILES
+  ReleaseParser.kt, UpdateCenterActivity.kt, NowPlayingStageView.kt,
+  DiscSweepView.kt, WaveBarsView.kt, GradientText.kt,
+  keystore/debug.keystore.b64
+CHANGED FILES
+  UpdateChecker.kt, MainActivity.kt, Tabs.kt, NowPlayingActivity.kt,
+  ThemeManager.kt, ClayBackdropDrawable.kt, GuideData.kt, GuideActivity.kt,
+  AndroidManifest.xml, ids.xml, activity_main.xml, activity_now_playing.xml,
+  fragment_settings.xml, home_header.xml, app/build.gradle.kts, README.md,
+  BUILD-REPORT.txt
+
+VALIDATION
+- gradle --no-daemon assembleDebug (Gradle 8.2, JDK 17, compileSdk 34,
+  build-tools 34.0.0, aapt2 override): BUILD SUCCESSFUL (final run 48 s,
+  only deprecation warnings). Framework-only dependencies { } empty.
+- aapt2 dump badging: package com.masud.musicplayer, versionCode 22,
+  versionName 2.6.0, minSdk 24, targetSdk 34.
+- apksigner verify --print-certs: signed with C=US, O=Android, CN=Android
+  Debug, SHA-256 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda
+  = same key as v2.0.0-v2.5.0 (checked with apksigner on old APKs).
+- APK manifest: UpdateCenterActivity exported=false and UpdateFileProvider
+  grantUriPermissions=true present. DEX contains UpdateCenterActivity,
+  ReleaseParser, NowPlayingStageView, DiscSweepView, WaveBarsView,
+  GlowTitleView, GradientTextView and the Bengali update strings.
+- JVM test work22/jvm/Test26.kt on real GitHub release list JSON and Atom
+  feed + 7 release bodies: ALL PASS (70 checks: version compare, markdown /
+  numbered notes on every real release, Atom fallback parsing, cache round
+  trip, source checks for ClipData/atom/browser/permission/signature/timeout
+  and Bengali text).
+- JVM test work21/jvm/Test25.kt on GuideData: ALL PASS (24 checks, 40 guide
+  features, 6 groups, 2.6.0 what's-new, new all_updates action).
+- APK: MUSIC-PLAYER-2.6.0-debug.apk, 1,891,642 bytes,
+  md5 51817004706756b373de474d0712cdc2.
+- Source ZIP: MUSIC-PLAYER-v2.6.0.zip (flat root, includes
+  keystore/debug.keystore.b64; no build output, no local.properties).
+
+NOT TESTED ON A REAL PHONE (no device or emulator here)
+- The real in-app download + install on the phone, the "Install unknown apps"
+  settings round trip and auto-continue, the Android installer accepting
+  ClipData + provider grant, and installing v2.6.0 over the installed v2.5.0.
+- GitHub API rate-limit / offline / Atom fallback on the phone network; real
+  browser fallback opening.
+- Bengali font rendering, wrapping and contrast of the new colourful Home,
+  Settings, সব আপডেট, Guide and Now Playing screens in Dark/Light and all 4
+  presets; badges and buttons.
+- Now Playing stage/particles/sweep/bars/beat pulse smoothness and frame cost
+  on the 4 GB phone, Low power static mode, Visualizer availability, small
+  screen spacing.

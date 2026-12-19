@@ -113,21 +113,23 @@ class ClayBackdropDrawable : Drawable() {
         if (w <= 0f || h <= 0f) return
         blobs.clear()
         val deep = p.dark
-        val hueA = ThemeManager.shiftHue(p.accent, -24f, 0.95f)
-        val hueB = ThemeManager.shiftHue(p.accent, 26f, 0.92f)
+        val hueA = p.accent2
+        val hueB = p.accent3
+        val hueC = p.accent4
         val scale = 0.86f + p.elevation * 0.022f
-        val a1 = if (deep) 0.24f else 0.15f
+        val a1 = if (deep) 0.27f else 0.17f
         blobs.add(Blob(w * 0.12f, h * 0.10f, w * 1.10f * scale, ThemeManager.withAlpha(p.accent, a1)))
         blobs.add(Blob(w * 0.95f, h * 0.26f, w * 0.92f * scale, ThemeManager.withAlpha(ThemeManager.lighten(p.accent, 0.32f), a1 * 0.70f)))
         blobs.add(Blob(w * 0.42f, h * 0.94f, w * 1.05f * scale, ThemeManager.withAlpha(p.accentDeep, a1 * 0.78f)))
         blobs.add(Blob(w * 0.84f, h * 0.74f, w * 0.74f * scale, ThemeManager.withAlpha(hueA, a1 * 0.48f)))
         blobs.add(Blob(w * 0.18f, h * 0.62f, w * 0.68f * scale, ThemeManager.withAlpha(hueB, a1 * 0.44f)))
+        blobs.add(Blob(w * 0.62f, h * 0.54f, w * 0.52f * scale, ThemeManager.withAlpha(hueC, a1 * 0.32f)))
         blobs.add(Blob(w * 0.58f, h * 0.36f, w * 0.50f * scale, ThemeManager.withAlpha(Color.WHITE, if (deep) 0.045f else 0.18f)))
     }
 
     private fun rebuildShaders(p: ThemeManager.Palette) {
         if (w <= 0f || h <= 0f) return
-        val mid = ThemeManager.blend(p.bgTop, p.accent, if (p.dark) 0.17f else 0.10f)
+        val mid = ThemeManager.blend(p.bgTop, p.accent2, if (p.dark) 0.20f else 0.12f)
         bgShader = LinearGradient(
             0f, 0f, w * 0.25f, h,
             intArrayOf(p.bgTop, mid, p.bgBottom),
@@ -155,8 +157,8 @@ class ClayBackdropDrawable : Drawable() {
             }
             blobShaders = arr
         }
-        val c1 = ThemeManager.withAlpha(p.accent, if (p.dark) 0.30f else 0.16f)
-        val c2 = ThemeManager.withAlpha(ThemeManager.lighten(p.accent, 0.40f), if (p.dark) 0.18f else 0.10f)
+        val c1 = ThemeManager.withAlpha(p.accent, if (p.dark) 0.32f else 0.17f)
+        val c2 = ThemeManager.withAlpha(p.accent2, if (p.dark) 0.22f else 0.13f)
         val none = ThemeManager.withAlpha(p.accent, 0f)
         ribbonShader = LinearGradient(
             0f, 0f, w, 0f, intArrayOf(none, c1, c2, none), floatArrayOf(0f, 0.30f, 0.68f, 1f), Shader.TileMode.CLAMP
