@@ -1,0 +1,78 @@
+name: publish-500
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: "github.event.head_commit.message == 'Add temporary publish workflow for v5.0.0'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace source with v5.0.0 tree
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip "https://api.pastes.dev/u7K4GDr6B8"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/src/. .
+          ls -la
+          git config user.name "Masud Studio Builder"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v5.0.0 - Premium Motion, iOS Feel & 360 Degree Colour Upgrade"
+          git push origin HEAD:main
+          git tag -f v5.0.0
+          git push -f origin refs/tags/v5.0.0
+      - name: Fetch release assets and verify md5
+        run: |
+          set -e
+          curl -fsSL -o /tmp/MUSIC-PLAYER-5.0.0-debug.apk "https://api.pastes.dev/bJJL1gZEnF"
+          curl -fsSL -o /tmp/MUSIC-PLAYER-v5.0.0.zip "https://api.pastes.dev/u7K4GDr6B8"
+          md5sum /tmp/MUSIC-PLAYER-5.0.0-debug.apk /tmp/MUSIC-PLAYER-v5.0.0.zip
+          echo "08612bd498485f637f1081d2cb215ef6  /tmp/MUSIC-PLAYER-5.0.0-debug.apk" | md5sum -c -
+          echo "78910d76422c1c7da78f11807a90057f  /tmp/MUSIC-PLAYER-v5.0.0.zip" | md5sum -c -
+      - name: Create release with notes and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cat > /tmp/notes.md <<'EOF'
+          1. New Motion Engine: one shared engine gives springs on presses, sheets, sliders and page moves (snappy, smooth, gentle). Every animation jumps straight to its end state when Animations is off, Low power is on or Android has Remove animations on.
+
+          2. iOS feel: new screens push in from the right with parallax and dim. Swipe from the left 20 dp edge to go back. The Sound sheet snaps to peek (25%), half (55%) and full (92%). Tabs cross-fade and the nav pill glides with a small stretch.
+
+          3. Shared element morph: tap the mini player artwork and it grows into the Now Playing disc. Closing reverses it. It still works when the song changes during the morph. The Home title collapses from 34 sp to 17 sp while you scroll.
+
+          4. Row swipe actions: swipe a song row left for Play next (blue) and Favorite (pink), with a haptic tick. Past 50% runs Play next, past 85% runs Favorite.
+
+          5. New 360 degree Colour cycle setting: choose Off, Album or Cycle 360, and a period of 30, 60 or 120 seconds. Colours move smoothly in OKLCH with chroma 0.12 to 0.18. Text contrast stays at least 4.5:1 at every step. The clock pauses in the background, on Low power and on battery saver, and resumes with a 300 ms fade.
+
+          6. Living Now Playing: the stage gradient sits 120 degrees from the accent. The disc spins at 0.25 turns per second and eases to a stop in 400 ms. There is a beat pulse, a glass sweep every 6 seconds and up to 24 particles (8 in Low power).
+
+          7. Safer updates: the app only downloads from the fixed GitHub release URL of this app. It checks the SHA-256 hash before install, refuses older versions, and uses one version constant for the User-Agent.
+
+          8. Bug and safety sweep: force unwraps are replaced with null checks and Bengali messages. The Player queue and order have one lock and immutable snapshots. Background work uses one shared executor and checks if the screen is still alive. Empty harmless catch blocks have a comment.
+
+          9. Downloader consent: the first time you open Downloads, a consent screen explains that you must own or have the right to save what you download. Your answer is saved. No new sites were added.
+
+          10. Structure split: the old Tabs.kt is now HomeTab.kt, LibraryTab.kt, PlaylistTab.kt and SettingsTab.kt. ThemeManager.kt is split into Palette.kt, Surfaces.kt and Buttons.kt. Pure colour and motion maths live in V5Core.kt.
+
+          11. Settings has a new "নতুন (v5.0.0)" section with Colour cycle and Colour cycle period. The Bengali Feature Guide has a new "নতুন (v5.0.0)" group with 9 entries, and Home shows the new What's new card.
+
+          12. Version 5.0.0 (versionCode 25). All v4.0.0 features still work. The APK uses the same fixed debug key, so it installs over v4.0.0. No new libraries were added.
+
+          Checks: JVM tests 126 + 72 + 116 + 70 pass with 0 fail. Robolectric UI smoke test passes 4 of 4 (Home and Settings rows, Guide 82 rows, Stats, 9 more screens draw). Motion, colour cycle, sheets, morph and update hash check were NOT tested on a real phone, so please check touch feel, smoothness and readability on your phone.
+
+          SHA-256: 17b50bb8e2ef8ab9acdf75b6de8247a456a57fedf46629ca5373792d6fe95e7c
+
+          Files:
+          - MUSIC-PLAYER-5.0.0-debug.apk: install this on your phone.
+          - MUSIC-PLAYER-v5.0.0.zip: clean source code (app/build.gradle.kts, build.sh, keystore/debug.keystore.b64, Kotlin files, resources, JVM tests, README, BUILD-REPORT, SECURITY.md).
+          EOF
+          gh release create v5.0.0 --repo masudredgaming-dot/music-player --title "Music Player v5.0.0 - Premium Motion, iOS Feel & 360° Colour Upgrade" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-5.0.0-debug.apk /tmp/MUSIC-PLAYER-v5.0.0.zip
+          gh release view v5.0.0 --repo masudredgaming-dot/music-player --json tagName,name,assets,url
