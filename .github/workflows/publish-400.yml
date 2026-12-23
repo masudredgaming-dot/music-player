@@ -1,0 +1,74 @@
+name: publish-400
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: "github.event.head_commit.message == 'Add temporary publish workflow for v4.0.0'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace source with v4.0.0 tree
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip "https://api.pastes.dev/m8uNBKvPVn"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/src/. .
+          ls -la
+          git config user.name "Masud Studio Builder"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v4.0.0 - Premium Upgrade"
+          git push origin HEAD:main
+          git tag -f v4.0.0
+          git push -f origin refs/tags/v4.0.0
+      - name: Fetch release assets and verify md5
+        run: |
+          set -e
+          curl -fsSL -o /tmp/MUSIC-PLAYER-4.0.0-debug.apk "https://api.pastes.dev/RtsrH4TfqX"
+          curl -fsSL -o /tmp/MUSIC-PLAYER-v4.0.0.zip "https://api.pastes.dev/m8uNBKvPVn"
+          md5sum /tmp/MUSIC-PLAYER-4.0.0-debug.apk /tmp/MUSIC-PLAYER-v4.0.0.zip
+          echo "29d89c375255583f017fd9b1612dbadd  /tmp/MUSIC-PLAYER-4.0.0-debug.apk" | md5sum -c -
+          echo "dbdc9efb8638d76e113165f610953340  /tmp/MUSIC-PLAYER-v4.0.0.zip" | md5sum -c -
+      - name: Create release with notes and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cat > /tmp/notes.md <<'EOF'
+          1. Guide crash fixed: the Feature Guide closed the app as soon as you tapped it. The screen built its list adapter before Android attached the context, so it hit a NullPointerException. Now it opens normally, and search, all 72 rows, the live demos and every action button work.
+
+          2. Auto DJ: when the queue ends and Auto DJ is on, the app adds more songs by itself. It picks the same artist first, then the same album, then your favorites, then the rest of the library. Unfav songs are never picked and no song repeats in the same session. Turn it on in Settings, or use "Play similar (Auto DJ)" in every song menu.
+
+          3. Recent plays: Listening Stats has a new RECENT PLAYS card. It shows your last plays with the time (just now, 12 min ago, 3 hr ago, yesterday). Reset clears it too.
+
+          4. Notification Favorite: favorite or unfavorite the playing song from the notification, without opening the app.
+
+          5. Home search bar and greeting: a new search box at the top of Home opens Global Search in one tap. The home subtitle greets you with Good morning, Good afternoon, Good evening or Good night.
+
+          6. Cache cleaner: Settings has a new "Cache & temp files" row. It shows the cache size and clears artwork previews and temp files in one tap. Your songs, downloads, playlists and favorites are not touched.
+
+          7. 4 new theme presets, 12 in total: Royal Crimson, Rose Gold, Cyber Lime and Electric Cobalt join the 8 existing presets. Each has its own dark and light colours.
+
+          8. Premium backdrop: soft glowing stars that twinkle and a slow light sheen over the aurora ribbons. When Animations or Low power is off, everything stays still.
+
+          9. More motion: the Listening Stats bar chart grows in, Home staggers the new search pill with the hero block, and Now Playing has a new gesture. Swipe up on the record to open the Queue.
+
+          10. Settings has a new "নতুন (v4.0.0)" section with the Auto DJ switch and the Cache cleaner. The Bengali Feature Guide has a new "নতুন (v4.0.0)" group with 8 entries, and the one-time What's new card on Home shows the 13 v4.0.0 notes.
+
+          11. Version 4.0.0 (versionCode 24). All v3.0.0 and older features still work. The APK is signed with the same fixed debug key as before, so it installs over v3.0.0 and older. No new libraries were added.
+
+          Checks: JVM tests 72 + 116 + 70 pass with 0 fail. Robolectric UI smoke tests pass: Guide opens, all rows draw and click; Home and Settings work; Listening Stats saves plays and history. The APK was not installed on a real phone, so the touch feel, sound flow, notification button and look on a device still need your check.
+
+          Files:
+          - MUSIC-PLAYER-4.0.0-debug.apk: install this on your phone.
+          - MUSIC-PLAYER-v4.0.0.zip: full clean source code (app/build.gradle.kts, build.sh, keystore/debug.keystore.b64, all resources and Kotlin files, JVM tests, docs).
+          EOF
+          gh release create v4.0.0 --repo masudredgaming-dot/music-player --title "Music Player v4.0.0 - Premium Upgrade" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-4.0.0-debug.apk /tmp/MUSIC-PLAYER-v4.0.0.zip
+          gh release view v4.0.0 --repo masudredgaming-dot/music-player --json tagName,name,assets,url
