@@ -185,6 +185,7 @@ class SearchActivity : Activity() {
         frame.addView(root, FrameLayout.LayoutParams(-1, -1))
         frame.addView(emptyView, FrameLayout.LayoutParams(-1, dp(160), Gravity.CENTER))
         setContentView(frame)
+        MotionEngine.installEdgeBack(this)
         input.requestFocus()
     }
 
@@ -292,6 +293,7 @@ class SearchActivity : Activity() {
         try {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 }

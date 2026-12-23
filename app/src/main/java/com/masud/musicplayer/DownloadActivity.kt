@@ -79,7 +79,29 @@ class DownloadActivity : Activity() {
         buildUi()
         ThemeManager.apply(this)
         ClayMotion.install(window.decorView)
+        MotionEngine.installEdgeBack(this)
         handleIntent(intent)
+        if (!UserData.downloadConsent(this)) showFirstRunConsent()
+    }
+
+    /** v5.0.0: one time downloader consent screen. Stored as a setting. */
+    private fun showFirstRunConsent() {
+        if (isFinishing) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Download consent / ডাউনলোডের অনুমতি")
+            .setMessage(
+                "Only download audio or video that you own or have the right to save.\n" +
+                    "You are responsible for what you download and how you use it.\n\n" +
+                    "শুধু সেই অডিও বা ভিডিও ডাউনলোড করুন যার মালিক আপনি, অথবা যা সংরক্ষণের অধিকার আপনার আছে। " +
+                    "কী ডাউনলোড করছেন এবং কীভাবে ব্যবহার করছেন তার দায়িত্ব আপনার।"
+            )
+            .setCancelable(false)
+            .setPositiveButton("I understand / আমি বুঝেছি") { _, _ ->
+                UserData.setDownloadConsent(this, true)
+                ClaySnack.show(this, "Consent saved. ডাউনলোড চালু হয়েছে।")
+            }
+            .setNegativeButton("Close / বন্ধ") { _, _ -> finish() }
+            .show()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -745,6 +767,7 @@ class DownloadActivity : Activity() {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
                 .hideSoftInputFromWindow(input.windowToken, 0)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 

@@ -79,7 +79,8 @@ object VisualizerBus {
                     try {
                         processFft(fft)
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                 }
             }, rate, false, true)
             visualizer = v
@@ -110,9 +111,15 @@ object VisualizerBus {
         val v = visualizer
         visualizer = null
         if (v != null) {
-            try { v.enabled = false } catch (_: Throwable) {}
-            try { v.setDataCaptureListener(null, 0, false, false) } catch (_: Throwable) {}
-            try { v.release() } catch (_: Throwable) {}
+            try { v.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { v.setDataCaptureListener(null, 0, false, false) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { v.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 

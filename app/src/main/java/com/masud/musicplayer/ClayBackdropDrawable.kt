@@ -81,7 +81,9 @@ class ClayBackdropDrawable : Drawable() {
     }
 
     fun setPalette(newPalette: ThemeManager.Palette, animate: Boolean) {
-        try { morph?.cancel() } catch (_: Throwable) {}
+        try { morph?.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         morph = null
         val old = palette
         if (animate && old != null && !lowPower && animates(old, newPalette)) {
@@ -227,9 +229,13 @@ class ClayBackdropDrawable : Drawable() {
         val run = visible && !lowPower
         if (run && !drift.isRunning) {
             lastAt = 0L
-            try { drift.start() } catch (_: Throwable) {}
+            try { drift.start() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         } else if (!run && drift.isRunning) {
-            try { drift.cancel() } catch (_: Throwable) {}
+            try { drift.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             phase = 0f
             invalidateSelf()
         }

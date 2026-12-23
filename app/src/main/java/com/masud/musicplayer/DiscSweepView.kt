@@ -36,7 +36,7 @@ class DiscSweepView @JvmOverloads constructor(
     private var lastAt = 0L
 
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 3000L
+        duration = MotionSpec.SWEEP_PERIOD_MS
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {

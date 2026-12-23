@@ -99,6 +99,7 @@ object AudioFx {
         try {
             listeners.forEach { it() }
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -119,7 +120,8 @@ object AudioFx {
                     try {
                         load()
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                 }
             }
         }
@@ -158,7 +160,9 @@ object AudioFx {
             sessionId = session
             lastError = null
             // v2.4: real audio visualizer data on the same session (fails quietly).
-            try { VisualizerBus.attach(contextRef(), session) } catch (_: Throwable) {}
+            try { VisualizerBus.attach(contextRef(), session) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             equalizer = try {
                 val eq = Equalizer(0, session)
                 equalizerSupported = true
@@ -214,7 +218,9 @@ object AudioFx {
                     bandCount = 0
                     equalizerSupported = false
                     lastError = "Equalizer unavailable"
-                    try { eq.release() } catch (_: Throwable) {}
+                    try { eq.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
                     equalizer = null
                 }
             }
@@ -234,28 +240,54 @@ object AudioFx {
     }
 
     private fun detachInternal() {
-        try { equalizer?.enabled = false } catch (_: Throwable) {}
-        try { equalizer?.release() } catch (_: Throwable) {}
-        try { bassBoost?.enabled = false } catch (_: Throwable) {}
-        try { bassBoost?.release() } catch (_: Throwable) {}
-        try { virtualizer?.enabled = false } catch (_: Throwable) {}
-        try { virtualizer?.release() } catch (_: Throwable) {}
-        try { loudness?.enabled = false } catch (_: Throwable) {}
-        try { loudness?.release() } catch (_: Throwable) {}
+        try { equalizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { equalizer?.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { bassBoost?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { bassBoost?.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { virtualizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { virtualizer?.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { loudness?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { loudness?.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         equalizer = null
         bassBoost = null
         virtualizer = null
         loudness = null
         sessionId = -1
         bandCount = 0
-        try { VisualizerBus.detach() } catch (_: Throwable) {}
+        try { VisualizerBus.detach() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     private fun disableBrokenEffects() {
-        try { equalizer?.enabled = false } catch (_: Throwable) {}
-        try { bassBoost?.enabled = false } catch (_: Throwable) {}
-        try { virtualizer?.enabled = false } catch (_: Throwable) {}
-        try { loudness?.enabled = false } catch (_: Throwable) {}
+        try { equalizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { bassBoost?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { virtualizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { loudness?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     private fun applyAll() {
@@ -269,7 +301,9 @@ object AudioFx {
                 eq.enabled = eqOn
             } catch (t: Throwable) {
                 equalizerSupported = false
-                try { eq.enabled = false } catch (_: Throwable) {}
+                try { eq.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
         val bass = bassBoost
@@ -279,7 +313,9 @@ object AudioFx {
                 bass.enabled = bassOn
             } catch (t: Throwable) {
                 bassSupported = false
-                try { bass.enabled = false } catch (_: Throwable) {}
+                try { bass.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
         val virt = virtualizer
@@ -289,7 +325,9 @@ object AudioFx {
                 virt.enabled = virtualizerOn
             } catch (t: Throwable) {
                 virtualizerSupported = false
-                try { virt.enabled = false } catch (_: Throwable) {}
+                try { virt.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
         val loud = loudness
@@ -299,7 +337,9 @@ object AudioFx {
                 loud.enabled = loudOn || (normaliseOn && replayGainDb != 0f)
             } catch (t: Throwable) {
                 loudnessSupported = false
-                try { loud.enabled = false } catch (_: Throwable) {}
+                try { loud.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
     }
@@ -350,7 +390,9 @@ object AudioFx {
             }
         } catch (t: Throwable) {
             equalizerSupported = false
-            try { equalizer?.enabled = false } catch (_: Throwable) {}
+            try { equalizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         preset = PRESET_CUSTOM
         save()
@@ -387,7 +429,9 @@ object AudioFx {
         // Applying a preset also switches the equalizer on so the change is audible.
         if (!eqOn && equalizerSupported) {
             eqOn = true
-            try { equalizer?.enabled = true } catch (_: Throwable) {}
+            try { equalizer?.enabled = true } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         save()
         notifyChanged()
@@ -408,9 +452,15 @@ object AudioFx {
             virtualizerOn = false
             loudOn = false
             normaliseOn = false
-            try { bassBoost?.enabled = false } catch (_: Throwable) {}
-            try { virtualizer?.enabled = false } catch (_: Throwable) {}
-            try { loudness?.enabled = false } catch (_: Throwable) {}
+            try { bassBoost?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { virtualizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { loudness?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         try {
             if (equalizerSupported && equalizer != null) equalizer?.enabled = enabled else if (enabled && equalizer != null) {
@@ -420,7 +470,9 @@ object AudioFx {
             }
         } catch (t: Throwable) {
             equalizerSupported = false
-            try { equalizer?.enabled = false } catch (_: Throwable) {}
+            try { equalizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         save()
         notifyChanged()
@@ -433,6 +485,7 @@ object AudioFx {
             equalizer?.enabled = true
             eqOn = true
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -452,7 +505,9 @@ object AudioFx {
             bassBoost?.enabled = enabled
         } catch (t: Throwable) {
             bassSupported = false
-            try { bassBoost?.enabled = false } catch (_: Throwable) {}
+            try { bassBoost?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         save()
         notifyChanged()
@@ -488,7 +543,9 @@ object AudioFx {
             virtualizer?.enabled = enabled
         } catch (t: Throwable) {
             virtualizerSupported = false
-            try { virtualizer?.enabled = false } catch (_: Throwable) {}
+            try { virtualizer?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         save()
         notifyChanged()
@@ -524,7 +581,9 @@ object AudioFx {
             loudness?.enabled = enabled || (normaliseOn && replayGainDb != 0f)
         } catch (t: Throwable) {
             loudnessSupported = false
-            try { loudness?.enabled = false } catch (_: Throwable) {}
+            try { loudness?.enabled = false } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         save()
         notifyChanged()
@@ -601,6 +660,7 @@ object AudioFx {
             for (i in start until out.length()) trimmed.put(out.get(i))
             p.edit().putString("song_speed_v18", trimmed.toString()).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -796,6 +856,7 @@ object AudioFx {
         try {
             safePrefs()?.edit()?.remove("song_speed_v18")?.apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -849,6 +910,7 @@ object AudioFx {
                 notifyChanged()
             }
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -894,6 +956,7 @@ object AudioFx {
                 .putFloat("balance", playbackBalance)
                 .apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 }

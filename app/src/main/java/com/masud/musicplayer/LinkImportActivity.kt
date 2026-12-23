@@ -116,8 +116,13 @@ class LinkImportActivity : Activity() {
             status.text = "Please enter a valid http:// or https:// media URL."
             return
         }
-        if (isKnownPlatform(uri.host!!.lowercase(Locale.ROOT))) {
-            status.text = "This is a ${platformName(uri.host!!)} page link, not a direct media file. Use the platform's own permitted download/offline option, or share a direct media-file URL you are authorized to download."
+        val host = uri.host
+        if (host.isNullOrBlank()) {
+            status.text = "ঠিকানা খালি বা ভুল। একটি http:// অথবা https:// লিংক দিন।"
+            return
+        }
+        if (isKnownPlatform(host.lowercase(Locale.ROOT))) {
+            status.text = "This is a ${platformName(host)} page link, not a direct media file. Use the platform's own permitted download/offline option, or share a direct media-file URL you are authorized to download."
             return
         }
         val path = uri.lastPathSegment.orEmpty()
@@ -194,7 +199,9 @@ class LinkImportActivity : Activity() {
     }
 
     private fun hideKeyboard() {
-        try { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0) } catch (_: Exception) {}
+        try { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0) } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

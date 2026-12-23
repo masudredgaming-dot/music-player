@@ -90,6 +90,7 @@ object StatsStore {
                 }
             }
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         historyList = loaded
         return loaded
@@ -101,6 +102,7 @@ object StatsStore {
             historyList?.forEach { e -> arr.put(JSONObject().put("id", e.songId).put("at", e.atMs)) }
             prefs(context).edit().putString(KEY_HISTORY, arr.toString()).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -117,6 +119,7 @@ object StatsStore {
         try {
             prefs(context).edit().putString(KEY_SNAPSHOT, encode(snap)).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 

@@ -40,6 +40,12 @@ class MainActivity : Activity() {
     private var navPillReady = false
     private var miniAccent = 0
     private var miniRenderedPlaying: Boolean? = null
+    /** v5.0.0: live repaint for the shared colour cycle clock (backdrop, aurora, nav pill). */
+    private val cycleListener: () -> Unit = {
+        ThemeManager.applyLiveAccent(this)
+        aurora.refresh()
+        findViewById<View>(R.id.nav_pill)?.background = ThemeManager.navPillDrawable(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
@@ -184,12 +190,16 @@ class MainActivity : Activity() {
         renderMini()
         miniTicker.removeCallbacks(miniTick)
         miniTicker.post(miniTick)
+        ColourCycle.addListener(cycleListener)
+        ColourCycle.onActivityStarted(this)
     }
 
     override fun onStop() {
         Player.removeListener(stateListener)
         AudioFx.removeListener(stateListener)
         miniTicker.removeCallbacks(miniTick)
+        ColourCycle.removeListener(cycleListener)
+        ColourCycle.onActivityStopped(this)
         aurora.setActive(false)
         super.onStop()
     }
@@ -207,7 +217,10 @@ class MainActivity : Activity() {
     private fun openNowPlaying() {
         val mini = findViewById<View>(R.id.mini)
         val start = Runnable {
-            startActivity(Intent(this, NowPlayingActivity::class.java))
+            val intent = Intent(this, NowPlayingActivity::class.java)
+            // v5.0.0: shared element morph from the mini artwork to the Now Playing disc.
+            MotionEngine.putMorphSource(intent, findViewById<View>(R.id.mini_artwork))
+            startActivity(intent)
             @Suppress("DEPRECATION")
             overridePendingTransition(R.anim.clay_enter, R.anim.clay_exit)
         }
@@ -351,9 +364,24 @@ class MainActivity : Activity() {
                 pill.translationX = target
                 navPillReady = true
             } else if (Math.abs(pill.translationX - target) > 0.5f) {
+                val dx = Math.abs(target - pill.translationX)
                 pill.animate().cancel()
-                pill.animate().translationX(target).setDuration(240L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
+                if (!MotionEngine.motionOn(this@MainActivity)) {
+                    pill.translationX = target
+                } else {
+                    // v5.0.0: the pill glides on the snappy spring and stretches at speed.
+                    pill.animate().translationX(target).setDuration(360L)
+                        .setInterpolator(MotionEngine.snappy).start()
+                    if (dx > w * 0.05f) {
+                        pill.scaleX = 1f
+                        pill.animate().scaleX(1f + MotionSpec.PILL_STRETCH).setDuration(90L)
+                            .setInterpolator(MotionEngine.smooth)
+                            .withEndAction {
+                                pill.animate().scaleX(1f).setDuration(240L)
+                                    .setInterpolator(MotionEngine.snappy).start()
+                            }.start()
+                    }
+                }
             }
         }
         TABS.forEach { id -> if (id == activeId && navPillReady) ClayMotion.pulse(findViewById(id)) }

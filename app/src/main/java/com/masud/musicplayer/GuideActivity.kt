@@ -145,6 +145,7 @@ class GuideActivity : Activity() {
         listView.emptyView = emptyView
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        MotionEngine.installEdgeBack(this)
     }
 
     private fun applyFilter(query: String) {
@@ -166,6 +167,7 @@ class GuideActivity : Activity() {
         try {
             listView.setSelection(0)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -524,7 +526,8 @@ class GuideActivity : Activity() {
 
     companion object {
         fun start(context: Context) {
-            context.startActivity(Intent(context, GuideActivity::class.java))
+            val intent = Intent(context, GuideActivity::class.java)
+            if (context is Activity) MotionEngine.startPush(context, intent) else context.startActivity(intent)
         }
     }
 }

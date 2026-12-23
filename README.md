@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 4.0.0 (versionCode 24)  
+**Version:** 5.0.0 (versionCode 25)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,57 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 5.0.0
+
+Version 5.0.0 is the "Premium Motion, iOS Feel & 360 degree Colour Upgrade". It keeps every
+v4.0.0 feature and adds:
+
+1. **One shared MotionEngine (`MotionEngine.kt`).** Physics springs with presets snappy
+   (520, 0.82), smooth (300, 0.90) and gentle (160, 0.95); tween tokens 120 / 220 / 380 ms;
+   iOS-like easing curves; press scale 0.94 with a light haptic on every tappable view; the
+   play/pause morph gets a 40 ms bounce; the seek thumb grows 1.35 on touch and ticks a haptic
+   at 0:00, every 30 s and at the end; time labels use tabular digits. Every motion honours
+   the Animations switch, Low power AND Android's system "Remove animations"
+   (`ANIMATOR_DURATION_SCALE = 0` jumps straight to the end state). Only translation, scale,
+   alpha, rotation and colour are animated.
+2. **iOS feel.** Push screens (Guide, Song list, Listening Stats and others) slide in from
+   the right with 30% parallax and 12% dim. Edge-swipe back follows the finger 1:1 from the
+   left 20 dp edge and completes past 40% width or 800 dp/s. The Sound sheet has three
+   detents (peek 25%, half 55%, full 92%) with rubber-band 0.35 and spring snapping. Tabs
+   cross-fade with a 4% scale-in and the nav pill glides on the snappy spring with an 8%
+   stretch. The mini player artwork morphs into the Now Playing disc (shared element), and
+   still works when the song changes mid-morph. Home has a collapsing title (34 sp to 17 sp).
+   Song rows swipe left for Play next (blue) and Favorite (pink) with haptic ticks.
+3. **360 degree Colour cycle (signature feature).** New Settings rows: Colour cycle
+   (Off / Album / Cycle 360, default Cycle 360) and period (30 / 60 / 120 s, default 60 s).
+   OKLCH maths with chroma 0.12-0.18 and a 180-step (2 degree) palette precomputed once.
+   Text contrast is kept at least 4.5:1 on every step (checked for all 360 hues in both
+   modes). One shared Choreographer clock throttled to 30 fps owns the phase; it pauses in
+   the background, with the screen off, on Low power and on battery saver, and resumes with
+   a 300 ms colour fade.
+4. **Living Now Playing.** Stage gradient sits 120 degrees from the accent; disc spins at
+   0.25 rev/s and eases to 0 over 400 ms on pause; beat pulse 1.0 to 1.02 from the bass bin
+   or a 60 BPM sine; reflection sweep every 6 s; up to 24 particles (8 in Low power).
+5. **Bug, safety and threading fixes.**
+   - Force unwraps `!!` replaced with null checks and Bengali messages (CrashLog, LinkImport,
+     TagEdit, Library/Playlist/Settings tabs, ToggleSwitchView).
+   - `Player.queue` and `Player.order` have one lock (`queueLock`) and expose immutable
+     snapshots (`queueSnapshot()`, `orderSnapshot()`).
+   - Raw `Thread {}` blocks replaced with the shared `AppExecutors.bg` pool and every UI
+     update checks `isFinishing` / `isDestroyed`.
+   - Catch audit: 385 catch blocks counted; 159 empty harmless ones got a one-line comment,
+     72 log with `CrashLog.handled`, 145 handle locally, 9 had comments only.
+   - Updates: allow-listed GitHub release URL only, SHA-256 verified before install, no
+     downgrades, single `AppVersion.USER_AGENT`.
+   - Downloader first-run consent screen (English + Bengali), stored as a setting.
+6. **Structure split.** `Tabs.kt` (1,564 lines) is now `HomeTab.kt`, `LibraryTab.kt`,
+   `PlaylistTab.kt` and `SettingsTab.kt`. `ThemeManager.kt` (1,056 lines) is split into
+   `Palette.kt`, `Surfaces.kt` and `Buttons.kt`; pure colour maths live in `V5Core.kt`.
+
+See `SECURITY.md` for the signing key note and the update safety rules. See
+`BUILD-REPORT.txt` section "VERSION 5.0.0 (versionCode 25)" for the full file list, tests,
+code-level performance reasoning and the NOT DEVICE-TESTED list.
 
 ## What is new in 4.0.0
 
@@ -624,7 +675,21 @@ sent only to the site you paste.
   the library also rescans by itself when files change.
 - Equalizer bands and effects depend on the phone's audio system. Unsupported effects are
   shown as unavailable instead of dead sliders.
-- The debug APK is not Play Store signed.
+- The debug APK is not Play Store signed. The signing key is public by design; see
+  `SECURITY.md`. v5.0.0 keeps the same key so it installs over v4.0.0.
+- v5.0.0 motion, the colour cycle, sheet detents, the shared element morph and the update
+  SHA-256 check were built and checked with JVM + Robolectric tests only. They are
+  NOT DEVICE-TESTED on a real phone, so real frame times and touch feel are not measured.
+- Blur-behind on sheets needs Android 12 (API 31) or newer; older versions keep the dim.
+- Edge-swipe back is installed on Guide, Song list, Queue, Update Center, Listening Stats,
+  Search and Downloads. MainActivity (tabs) and Now Playing keep their own gestures.
+- The row swipe is two-zone: release past 50% runs Play next (blue), past 85% runs Favorite
+  (pink). A full tap-and-slide reveal with separate buttons is not used.
+- The colour cycle updates the backdrop, aurora, Now Playing stage and nav pill live at
+  30 fps; other accent-coloured widgets pick up the new accent on the next normal repaint.
+- The Sound sheet scrim uses the window dim and does not animate its alpha with the drag.
+- Album art colour bloom behind the disc and per-fragment collapsing titles on Library and
+  Settings were left out of v5.0.0 (Home has the collapsing title).
 
 ## Credits
 

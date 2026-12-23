@@ -173,6 +173,7 @@ class ListeningStatsActivity : Activity() {
         scroll.addView(col)
         root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        MotionEngine.installEdgeBack(this)
         uiReady = true
     }
 
@@ -350,7 +351,9 @@ class ListeningStatsActivity : Activity() {
         fun setData(data: List<Pair<Long, Long>>, p: ThemeManager.Palette) {
             values = data
             palette = p
-            try { growAnim?.cancel() } catch (_: Throwable) {}
+            try { growAnim?.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             growAnim = null
             if (isAttachedToWindow && !UserData.effectsOff(context)) {
                 val a = android.animation.ValueAnimator.ofFloat(0f, 1f)
@@ -370,7 +373,9 @@ class ListeningStatsActivity : Activity() {
         }
 
         override fun onDetachedFromWindow() {
-            try { growAnim?.cancel() } catch (_: Throwable) {}
+            try { growAnim?.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             growAnim = null
             super.onDetachedFromWindow()
         }

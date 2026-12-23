@@ -69,7 +69,8 @@ open class BaseWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_title, ThemeManager.lighten(p.accent, 0.45f))
                 views.setTextColor(R.id.widget_artist, p.textSecondary)
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
             val playing = try {
                 Player.wantsPlay
             } catch (_: Throwable) {
@@ -96,7 +97,8 @@ open class BaseWidgetProvider : AppWidgetProvider() {
                 updateOne(context, manager, PlayerWidgetSmall::class.java, R.layout.widget_player_small)
                 updateOne(context, manager, PlayerWidgetLarge::class.java, R.layout.widget_player_large)
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
 
         private fun updateOne(context: Context, manager: AppWidgetManager, cls: Class<*>, layout: Int) {

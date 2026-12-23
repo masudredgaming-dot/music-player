@@ -36,7 +36,7 @@ class NowPlayingStageView @JvmOverloads constructor(
 
     private companion object {
         const val TWO_PI = (PI * 2.0).toFloat()
-        const val PARTICLES = 18
+        const val PARTICLES = MotionSpec.MAX_PARTICLES
     }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -167,12 +167,14 @@ class NowPlayingStageView @JvmOverloads constructor(
             (if (p.dark) 1 else 0)) * 131 + w.toInt() * 7 + h.toInt() * 13 + p.bgTop * 3
         if (bgShader != null && key == shaderKey) return
         shaderKey = key
-        colors[0] = p.accent
+        // v5.0.0: the stage gradient sits 120 degrees from the accent.
+        val stageAccent = ThemeManager.shiftHue(p.accent, 120f)
+        colors[0] = stageAccent
         colors[1] = p.accent2
         colors[2] = p.accent3
         colors[3] = p.accent4
         val dark = p.dark
-        val top = ThemeManager.blend(p.bgTop, p.accent, if (dark) 0.56f else 0.32f)
+        val top = ThemeManager.blend(p.bgTop, stageAccent, if (dark) 0.56f else 0.32f)
         val mid = ThemeManager.blend(p.bgTop, p.accent2, if (dark) 0.44f else 0.24f)
         val low = ThemeManager.blend(p.bgBottom, p.accent3, if (dark) 0.48f else 0.26f)
         bgShader = LinearGradient(
@@ -181,7 +183,7 @@ class NowPlayingStageView @JvmOverloads constructor(
             floatArrayOf(0f, 0.34f, 0.72f, 1f),
             Shader.TileMode.CLAMP
         )
-        glowColor[0] = p.accent
+        glowColor[0] = stageAccent
         glowColor[1] = p.accent2
         glowColor[2] = p.accent4
         glowRadius[0] = w * 0.92f
@@ -240,10 +242,11 @@ class NowPlayingStageView @JvmOverloads constructor(
             canvas.restore()
         }
 
-        // 3) Floating light particles (none in Low power mode).
-        if (!lp) {
+        // 3) Floating light particles: up to 24, only 8 in Low power mode.
+        run {
             val d = resources.displayMetrics.density
-            for (i in 0 until PARTICLES) {
+            val limit = if (lp) MotionSpec.LOW_POWER_PARTICLES else PARTICLES
+            for (i in 0 until limit) {
                 val raw = py[i] - t * speed[i]
                 val y = raw - kotlin.math.floor(raw)
                 val x = px[i] + sin(t * TWO_PI * drift[i] + seed[i] * TWO_PI) * 0.045f

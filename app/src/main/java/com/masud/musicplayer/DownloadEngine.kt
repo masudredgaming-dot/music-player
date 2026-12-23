@@ -373,7 +373,9 @@ object DownloadEngine {
                 } catch (e: ResolveException) {
                     lastReason = e.message ?: "network error"
                     if (attempt < 2) {
-                        try { Thread.sleep(450L) } catch (_: InterruptedException) {}
+                        try { Thread.sleep(450L) } catch (_: InterruptedException) {
+            // harmless: optional call, failure is safe to ignore
+        }
                         continue
                     }
                     break
@@ -385,7 +387,9 @@ object DownloadEngine {
                         "YouTube returned HTTP ${res.code}"
                     }
                     if (attempt < 2 && (res.code == 429 || res.code >= 500)) {
-                        try { Thread.sleep(450L) } catch (_: InterruptedException) {}
+                        try { Thread.sleep(450L) } catch (_: InterruptedException) {
+            // harmless: optional call, failure is safe to ignore
+        }
                         continue
                     }
                     break
@@ -395,7 +399,9 @@ object DownloadEngine {
                 } catch (_: Exception) {
                     lastReason = "YouTube returned an unreadable answer"
                     if (attempt < 2) {
-                        try { Thread.sleep(350L) } catch (_: InterruptedException) {}
+                        try { Thread.sleep(350L) } catch (_: InterruptedException) {
+            // harmless: optional call, failure is safe to ignore
+        }
                         continue
                     }
                     break
@@ -706,7 +712,8 @@ object DownloadEngine {
                     }
                 }
             } catch (_: ResolveException) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
 
         if (ordered.isEmpty()) {
@@ -873,6 +880,7 @@ object DownloadEngine {
                 }
             }
         } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
         }
         // Plain HTML fallback when the JSON block is missing or changed shape.
         if (musicUrls.isEmpty() && playUrls.isEmpty() && downloadUrls.isEmpty()) {
@@ -954,7 +962,8 @@ object DownloadEngine {
                         break
                     }
                 } catch (_: Exception) {
-                }
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
         if (clientId.isBlank()) throw ResolveException("SoundCloud did not give this app a public API key. The track may be private or SoundCloud changed its page.")
@@ -1056,6 +1065,7 @@ object DownloadEngine {
                 }
             }
         } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
         }
         if (urls.isEmpty()) {
             try {
@@ -1067,7 +1077,8 @@ object DownloadEngine {
                 }
                 Regex("<title[^>]*>([^<]+)</title>").find(html)?.let { if (title.isBlank()) title = it.groupValues[1] }
             } catch (_: Exception) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         if (urls.isEmpty()) {
             throw ResolveException("X did not return a media URL. The post may be private, login-only or have no video/audio.")

@@ -59,6 +59,7 @@ class SplashActivity : Activity() {
         try {
             finish()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 

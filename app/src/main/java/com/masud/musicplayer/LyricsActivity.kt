@@ -46,17 +46,17 @@ class LyricsActivity : Activity() {
             return
         }
         status.text = "Loading lyrics..."
-        Thread {
+        AppExecutors.bg {
             val result = try {
                 Lyrics.load(song)
             } catch (_: Throwable) {
-                emptyList()
+                emptyList() // harmless: a missing or broken lyrics file shows "no lyrics"
             }
             runOnUiThread {
-                if (isFinishing) return@runOnUiThread
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 render(result)
             }
-        }.start()
+        }
     }
 
     override fun onStart() {

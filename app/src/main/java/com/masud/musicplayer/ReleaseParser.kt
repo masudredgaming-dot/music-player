@@ -16,7 +16,9 @@ data class UpdateInfo(
     val zipUrl: String = "",
     val zipName: String = "",
     val zipSize: Long = 0L,
-    val pageUrl: String = ""
+    val pageUrl: String = "",
+    /** v5.0.0: SHA-256 of the APK, from the asset digest or the release notes. */
+    val apkSha256: String = ""
 ) {
     fun sizeText(): String = ReleaseParser.formatSize(sizeBytes)
     fun dateText(): String = ReleaseParser.formatDate(publishedAt)
@@ -162,6 +164,7 @@ object ReleaseParser {
         val safeTag = tag.ifBlank { "v$version" }
         var apk = ""
         var apkSize = 0L
+        var apkDigest = ""
         var zip = ""
         var zipName = ""
         var zipSize = 0L
@@ -175,6 +178,7 @@ object ReleaseParser {
                 if (n.endsWith(".apk", true) && apk.isBlank()) {
                     apk = u
                     apkSize = sz
+                    apkDigest = a.optString("digest")
                 } else if (n.endsWith(".zip", true) && zip.isBlank()) {
                     zip = u
                     zipName = n
@@ -183,18 +187,22 @@ object ReleaseParser {
             }
         }
         if (apk.isBlank()) apk = apkUrl(safeTag, version)
+        val body = o.optString("body")
+        val digestHex = Sha256.normalize(apkDigest)
+        val apkSha = if (digestHex.length == 64) digestHex else Sha256.fromNotes(body)
         return UpdateInfo(
             versionName = version,
             tag = safeTag,
             apkUrl = apk,
             sizeBytes = apkSize,
-            notes = o.optString("body"),
+            notes = body,
             title = name.ifBlank { "Music Player v$version" },
             publishedAt = o.optString("published_at"),
             zipUrl = zip,
             zipName = zipName,
             zipSize = zipSize,
-            pageUrl = o.optString("html_url")
+            pageUrl = o.optString("html_url"),
+            apkSha256 = apkSha
         )
     }
 
@@ -251,7 +259,8 @@ object ReleaseParser {
                     zipUrl = zipUrl(tag, version),
                     zipName = "MUSIC-PLAYER-v$version.zip",
                     zipSize = 0L,
-                    pageUrl = href
+                    pageUrl = href,
+                    apkSha256 = Sha256.fromNotes(notes)
                 )
             )
         }

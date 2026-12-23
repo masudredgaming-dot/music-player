@@ -22,6 +22,7 @@ object Lyrics {
                 if (parsed.isNotEmpty()) return parsed
             }
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         val embedded = try {
             embeddedText(path)

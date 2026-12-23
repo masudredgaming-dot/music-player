@@ -38,7 +38,7 @@ object ClayMotion {
 
     private val spring = SpringInterpolator()
     private val softDecel = DecelerateInterpolator()
-    private const val PRESS_SCALE = 0.96f
+    private const val PRESS_SCALE = MotionSpec.PRESS_SCALE
     private const val PRESS_MS = 80L
     private const val RELEASE_MS = 220L
 
@@ -60,10 +60,11 @@ object ClayMotion {
                     MotionEvent.ACTION_DOWN -> {
                         try {
                             if (UserData.haptics(view.context)) {
-                                view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                                view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                             }
                         } catch (_: Throwable) {
-                        }
+            // harmless: optional call, failure is safe to ignore
+        }
                         view.animate().cancel()
                         if (!lowPower(view)) {
                             view.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE)
@@ -100,8 +101,8 @@ object ClayMotion {
     }
 
     fun lowPower(view: View): Boolean = try {
-        // v3.0.0: the Animations switch also turns every motion effect off.
-        UserData.effectsOffFlag || UserData.effectsOff(view.context)
+        // v5.0.0: one global switch also honours Android "Remove animations".
+        !MotionEngine.motionOn(view.context)
     } catch (_: Throwable) {
         false
     }
@@ -109,7 +110,7 @@ object ClayMotion {
     fun release(view: View) {
         view.animate().cancel()
         val a = view.animate().scaleX(1f).scaleY(1f)
-            .setDuration(if (lowPower(view)) 90L else RELEASE_MS).setInterpolator(if (lowPower(view)) softDecel else spring)
+            .setDuration(if (lowPower(view)) 0L else 280L).setInterpolator(if (lowPower(view)) softDecel else MotionEngine.snappy)
         if (view.rotationX != 0f || view.rotationY != 0f) {
             a.rotationX(0f).rotationY(0f)
         }
@@ -138,6 +139,7 @@ object ClayMotion {
         try {
             button.cameraDistance = 9000f * button.resources.displayMetrics.density
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         if (lowPower(button)) {
             button.setImageResource(target)
@@ -150,7 +152,17 @@ object ClayMotion {
                 button.setImageResource(target)
                 if (tint != null) button.imageTintList = ColorStateList.valueOf(tint)
                 button.rotationY = -90f
-                button.animate().rotationY(0f).setDuration(230L).setInterpolator(spring).start()
+                button.animate().rotationY(0f).setDuration(230L).setInterpolator(MotionEngine.snappy)
+                    .withEndAction {
+                        // v5.0.0: 40 ms bounce when the morph completes.
+                        if (!lowPower(button)) {
+                            button.animate().scaleX(1.06f).scaleY(1.06f).setDuration(40L)
+                                .withEndAction {
+                                    button.animate().scaleX(1f).scaleY(1f).setDuration(140L)
+                                        .setInterpolator(MotionEngine.snappy).start()
+                                }.start()
+                        }
+                    }.start()
             }.start()
     }
 
@@ -195,14 +207,14 @@ object ClayMotion {
             container.scaleY = 1f
             return
         }
-        val d = container.resources.displayMetrics.density
+        // v5.0.0: tab switch is a cross-fade with a 4% scale-in on the new page.
         container.animate().cancel()
-        container.alpha = 0.2f
-        container.translationY = d * 16f
-        container.scaleX = 0.992f
-        container.scaleY = 0.992f
+        container.alpha = 0f
+        container.translationY = 0f
+        container.scaleX = 1f - MotionSpec.TAB_SCALE_IN
+        container.scaleY = 1f - MotionSpec.TAB_SCALE_IN
         container.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setDuration(260L).setInterpolator(spring).start()
+            .setDuration(MotionSpec.STANDARD_MS).setInterpolator(MotionEngine.smooth).start()
     }
 
     /** Staggered header entrance. Offsets are capped so it never feels slow. */

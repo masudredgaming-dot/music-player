@@ -99,6 +99,7 @@ object LibraryRepository {
             observer = obs
             watcherRegistered = true
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -110,7 +111,9 @@ object LibraryRepository {
         appContextRef = app
         worker.execute {
             val result = try {
-                try { UserData.cleanTagOverrides(app) } catch (_: Throwable) {}
+                try { UserData.cleanTagOverrides(app) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
                 val raw = queryAudio(app)
                 applyOverridesAndHidden(app, raw).map { cleanSong(it) }
             } catch (_: OutOfMemoryError) {

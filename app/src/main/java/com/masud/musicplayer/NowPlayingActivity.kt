@@ -47,6 +47,40 @@ class NowPlayingActivity : Activity() {
     private lateinit var abState: TextView
     private lateinit var sleepChip: TextView
     private var closing = false
+    // v5.0.0: living Now Playing state (disc speed, beat, colour cycle listener).
+    private var liveSpin = false
+    private var spinSpeed = 0f
+    private var spinAngle = 0f
+    private var spinLast = 0L
+    private var lastSeekTick = -1L
+    private val cycleListener: () -> Unit = {
+        ThemeManager.applyLiveAccent(this)
+        aurora.refresh()
+        stage.refreshTheme()
+    }
+    /** Disc spins at 0.25 rev/s and eases to 0 over 400 ms on pause; beat pulse 1.0 to 1.02. */
+    private val spinTicker = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (spinLast == 0L) spinLast = now
+            val dt = (now - spinLast).coerceAtMost(64L)
+            spinLast = now
+            val target = if (liveSpin) 1f else 0f
+            val step = dt / MotionSpec.DISC_STOP_MS.toFloat()
+            spinSpeed = if (spinSpeed < target) (spinSpeed + step).coerceAtMost(target)
+                else (spinSpeed - step).coerceAtLeast(target)
+            spinAngle = (spinAngle + spinSpeed * MotionSpec.DISC_REV_PER_SEC * 360f * dt / 1000f) % 360f
+            disc.rotation = spinAngle
+            // Beat pulse: real bass bin when the visualizer is available, else 60 BPM sine.
+            val bass = if (VisualizerBus.available) VisualizerBus.bass else 0.14f
+            val beat = liveSpin && (if (VisualizerBus.available) bass > 0.55f else (now % 1000L) < 130L)
+            val beatScale = if (beat) 1.02f else 1f
+            val s = disc.scaleX + (beatScale - disc.scaleX) * 0.28f
+            disc.scaleX = s
+            disc.scaleY = s
+            if (liveSpin || spinSpeed > 0.001f) handler.postDelayed(this, 16L)
+        }
+    }
 
     private val listener: () -> Unit = { render() }
 
@@ -95,6 +129,11 @@ class NowPlayingActivity : Activity() {
         abState = findViewById(R.id.np_ab_state)
         sleepChip = findViewById(R.id.np_sleep_chip)
 
+        // v5.0.0: tabular digits so the time labels do not shift width.
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            currentTime.fontFeatureSettings = "tnum"
+            totalTime.fontFeatureSettings = "tnum"
+        }
         // v2.4: glass reflection sheen over the disc.
         disc.foreground = GlossDrawable()
         art.background = SphereDrawable.accent(ThemeManager.palette(this).accent)
@@ -206,21 +245,33 @@ class NowPlayingActivity : Activity() {
                 if (fromUser) {
                     currentTime.text = formatTime(progress.toLong())
                     showSeekPreview(progress, bar.max)
+                    // v5.0.0: haptic tick at 0:00, every 30 s and at the end.
+                    val sec = (progress / 1000).toLong()
+                    if ((sec == 0L || sec % 30L == 0L) && sec != lastSeekTick) {
+                        lastSeekTick = sec
+                        MotionEngine.haptic(seek)
+                    }
                 }
             }
 
             override fun onStartTrackingTouch(bar: android.widget.SeekBar) {
                 seeking = true
+                seek.setThumbTouched(true)
                 showSeekPreview(bar.progress, bar.max)
             }
 
             override fun onStopTrackingTouch(bar: android.widget.SeekBar) {
                 seeking = false
+                seek.setThumbTouched(false)
+                lastSeekTick = -1L
                 seekPreview.visibility = View.GONE
                 Player.seekTo(bar.progress)
+                MotionEngine.haptic(seek)
             }
         })
         ClayMotion.install(window.decorView)
+        // v5.0.0: shared element morph from the mini player artwork.
+        MotionEngine.playHeroMorph(this, art, titleView, artistView)
     }
 
     private fun installDiscGestures() {
@@ -312,12 +363,17 @@ class NowPlayingActivity : Activity() {
         ThemeManager.apply(this)
         aurora.refresh()
         Player.addListener(listener)
+        ColourCycle.addListener(cycleListener)
+        ColourCycle.onActivityStarted(this)
         render()
     }
 
     override fun onStop() {
         Player.removeListener(listener)
         stopTicker()
+        handler.removeCallbacks(spinTicker)
+        ColourCycle.removeListener(cycleListener)
+        ColourCycle.onActivityStopped(this)
         setSpinning(false)
         glow.setPlaying(false)
         stage.setPlaying(false)
@@ -495,13 +551,17 @@ class NowPlayingActivity : Activity() {
     }
 
     private fun setSpinning(on: Boolean) {
-        if (on && !UserData.effectsOff(this)) {
-            if (!spin.isRunning) {
-                spinBase = disc.rotation
-                spin.start()
-            }
-        } else if (spin.isRunning) {
-            spin.cancel()
+        // v5.0.0: one smooth disc speed. Pause eases to 0 over 400 ms instead of stopping hard.
+        liveSpin = on && !UserData.effectsOff(this)
+        spinLast = 0L
+        handler.removeCallbacks(spinTicker)
+        if (liveSpin || spinSpeed > 0.001f) handler.post(spinTicker)
+        if (!liveSpin && !MotionEngine.motionOn(this)) {
+            spinSpeed = 0f
+            spinAngle = 0f
+            disc.rotation = 0f
+            disc.scaleX = 1f
+            disc.scaleY = 1f
         }
     }
 

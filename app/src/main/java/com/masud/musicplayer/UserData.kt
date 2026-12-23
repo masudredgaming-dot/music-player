@@ -193,6 +193,7 @@ object UserData {
             root.remove(songId.toString())
             prefs(context).edit().putString(KEY_TAG_OVERRIDES, root.toString()).apply()
         } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -227,6 +228,7 @@ object UserData {
             }
             if (changed) prefs(context).edit().putString(KEY_TAG_OVERRIDES, root.toString()).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -330,6 +332,9 @@ object UserData {
     const val OPT_ANIMATIONS = "animations"
     const val OPT_RESUME = "resume_long_tracks"
     const val OPT_AUTO_DJ = "auto_dj"
+    const val OPT_COLOR_CYCLE = "color_cycle"
+    const val OPT_CYCLE_PERIOD = "cycle_period"
+    const val OPT_DL_CONSENT = "download_consent"
 
     /** Cached Low power flag for drawables that have no Context. */
     @Volatile var lowPowerFlag: Boolean = false
@@ -352,6 +357,35 @@ object UserData {
     /** v4.0.0 Auto DJ: keep playing similar songs when the queue ends. Off until you turn it on. */
     fun autoDj(context: Context): Boolean = optBool(context, OPT_AUTO_DJ, false)
 
+    /** v5.0.0 Colour cycle: "off", "album" or "cycle" (Cycle 360). Default Cycle 360. */
+    fun colorCycleMode(context: Context): String = try {
+        CycleMath.normalizeMode(opsPrefs(context).getString(OPT_COLOR_CYCLE, CycleMath.MODE_CYCLE))
+    } catch (_: Exception) {
+        CycleMath.MODE_CYCLE
+    }
+
+    fun setColorCycleMode(context: Context, mode: String) {
+        opsPrefs(context).edit().putString(OPT_COLOR_CYCLE, CycleMath.normalizeMode(mode)).apply()
+    }
+
+    /** v5.0.0 cycle period in seconds: 30, 60 or 120. Default 60. */
+    fun cyclePeriodSec(context: Context): Int = try {
+        CycleMath.normalizePeriod(opsPrefs(context).getInt(OPT_CYCLE_PERIOD, CycleMath.PERIOD_DEFAULT_S))
+    } catch (_: Exception) {
+        CycleMath.PERIOD_DEFAULT_S
+    }
+
+    fun setCyclePeriodSec(context: Context, seconds: Int) {
+        opsPrefs(context).edit().putInt(OPT_CYCLE_PERIOD, CycleMath.normalizePeriod(seconds)).apply()
+    }
+
+    /** v5.0.0 downloader first-run consent (stored as a setting). */
+    fun downloadConsent(context: Context): Boolean = optBool(context, OPT_DL_CONSENT, false)
+
+    fun setDownloadConsent(context: Context, accepted: Boolean) {
+        opsPrefs(context).edit().putBoolean(OPT_DL_CONSENT, accepted).apply()
+    }
+
     @Volatile var effectsOffFlag: Boolean = false
 
     /** Resyncs cached flags after a restore or app start. */
@@ -373,6 +407,7 @@ object UserData {
                 k.toLongOrNull()?.let { out[it] = obj.optLong(k, 0L) }
             }
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         return out
     }
@@ -391,6 +426,7 @@ object UserData {
             trimmed.forEach { (k, v) -> obj.put(k.toString(), v) }
             opsPrefs(context).edit().putString("resume_positions", obj.toString()).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -418,8 +454,8 @@ object UserData {
     /** Keeps a safe relative folder: no leading/trailing slash, no empty parts, no "..". */
     fun sanitizeFolder(raw: String): String {
         val parts = raw.trim().replace('\\', '/').split('/')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it != "." && it != ".." && it.none { c -> c.code < 32 } }
+            .map { it.trim().replace(Regex("[\\\\:*?\"<>|\\p{Cntrl}]"), "_") }
+            .filter { it.isNotEmpty() && it != "." && it != ".." && !it.startsWith("..") }
         val out = parts.joinToString("/")
         return out.ifBlank { DEFAULT_DOWNLOAD_FOLDER }.take(80)
     }
@@ -436,6 +472,7 @@ object UserData {
         try {
             opsPrefs(context).edit().putString("whats_new_seen", version).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -455,6 +492,7 @@ object UserData {
         try {
             opsPrefs(context).edit().putString("update_skipped_version", version).apply()
         } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 }

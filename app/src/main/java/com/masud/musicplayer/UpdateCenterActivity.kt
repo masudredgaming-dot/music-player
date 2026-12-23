@@ -132,6 +132,7 @@ class UpdateCenterActivity : Activity() {
 
         root.addView(column, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        MotionEngine.installEdgeBack(this)
     }
 
     private fun load() {
@@ -400,7 +401,9 @@ class UpdateCenterActivity : Activity() {
             }
 
             override fun onFinished(outcome: UpdateChecker.InstallOutcome, messageBn: String) {
-                try { dialog.dismiss() } catch (_: Throwable) {}
+                try { dialog.dismiss() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
                 if (isFinishing || isDestroyed) return
                 when (outcome) {
                     UpdateChecker.InstallOutcome.OPENED,
@@ -414,7 +417,9 @@ class UpdateCenterActivity : Activity() {
 
     private fun setDialogMessage(dialog: AlertDialog, text: String) {
         if (isFinishing || isDestroyed) return
-        try { dialog.setMessage(text) } catch (_: Throwable) {}
+        try { dialog.setMessage(text) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     private fun showErrorDialog(message: String, r: UpdateInfo) {

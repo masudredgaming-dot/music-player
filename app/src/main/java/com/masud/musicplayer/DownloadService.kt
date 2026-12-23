@@ -80,7 +80,8 @@ class DownloadService : Service() {
                     .build()
                 nm.notify(4200 + (task.id.hashCode() and 0xFF), n)
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -150,6 +151,7 @@ class DownloadService : Service() {
             val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             nm.notify(NOTIF_ID, buildProgress(active))
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 

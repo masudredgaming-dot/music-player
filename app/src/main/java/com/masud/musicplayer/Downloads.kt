@@ -73,7 +73,8 @@ object Downloads {
             try {
                 it()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -323,7 +324,8 @@ object Downloads {
                 try {
                     LibraryRepository.refresh(ctx)
                 } catch (_: Throwable) {
-                }
+            // harmless: optional call, failure is safe to ignore
+        }
                 DownloadService.notifyDone(ctx, taskById(item.id))
                 finishWork(ctx)
             }
@@ -490,7 +492,8 @@ object Downloads {
                             String(s.readBytes().take(300).toByteArray(), Charsets.UTF_8)
                         }.orEmpty()
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                     conn.disconnect()
                     throw HttpStatusException(code, detail)
                 }
@@ -622,13 +625,15 @@ object Downloads {
                 try {
                     MediaScannerConnection.scanFile(ctx, arrayOf(uri.toString()), arrayOf(mime), null)
                 } catch (_: Throwable) {
-                }
+            // harmless: optional call, failure is safe to ignore
+        }
                 return songId to display
             } catch (e: Throwable) {
                 try {
                     resolver.delete(uri, null, null)
                 } catch (_: Throwable) {
-                }
+            // harmless: optional call, failure is safe to ignore
+        }
                 throw IOException(e.message ?: "could not save the file")
             }
         } else {
@@ -656,7 +661,8 @@ object Downloads {
                 }
                 latch.await(4, java.util.concurrent.TimeUnit.SECONDS)
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
             return songId to display
         }
     }

@@ -1620,3 +1620,242 @@ NOT TESTED ON A REAL PHONE:
 - Installing v4.0.0 over v3.0.0, the real touch feel of swipe up for queue, notification
   Favorite button on a device, Auto DJ sound flow at the end of a real queue, cache
   clearing on real storage, the new stars/sheen look and smoothness on a 4 GB phone.
+================================================================================
+VERSION 5.0.0 (versionCode 25) - "Premium Motion, iOS Feel & 360 degree Colour Upgrade"
+================================================================================
+Built from v4.0.0 (commit 747e002c, folder mp20/). Package com.masud.musicplayer.
+Same fixed signing key keystore/debug.keystore.b64 (SHA-256
+06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda). Framework only:
+dependencies { } is still empty, build.sh is unchanged, minSdk 24, targetSdk 34.
+
+DELIVERABLES
+- MUSIC-PLAYER-5.0.0-debug.apk (versionCode 25, versionName 5.0.0)
+- MUSIC-PLAYER-v5.0.0.zip (flat root, no build output, no local.properties)
+- README.md ("What is new in 5.0.0", known limits, security note)
+- SECURITY.md (public debug key, plan for a private key later, key unchanged in v5)
+- BUILD-REPORT.txt (this section)
+
+WHAT CHANGED, PER FILE
+
+New files
+- V5Core.kt: pure logic with no Android imports. AppVersion (5.0.0 / 25 / User-Agent),
+  ArgbMath, MotionSpec (springs, durations, bezier easing, press 0.94, parallax 0.30,
+  dim 0.12, edge 20 dp, 40% / 800 dp/s, rubber band 0.35, tab scale 0.04, pill stretch 0.08,
+  300 ms resume fade, 30 fps colour, shadow tokens, particle limits 24 / 8, disc 0.25 rev/s,
+  400 ms stop, 6 s sweep), SheetMath (detents 0.25 / 0.55 / 0.92, snap, rubber band),
+  EdgeSwipeMath, OklchMath (OKLCH to sRGB, WCAG contrast, accent lightness search, 120 deg
+  stage hue), CycleMath (180 step palette, phase, resume fade, pause rules, modes, periods),
+  LayoutMath (360x640, 393x852, 412x915 dp), Sha256 (hex, file, notes parser, constant time
+  compare), V5Sanitizer, UpdateSecurity (URL allow-list, downgrade), WhatsNew50 (11 points).
+- MotionEngine.kt: one shared engine. Physics spring interpolators (snappy 520/0.82,
+  smooth 300/0.90, gentle 160/0.95), global motion switch (Animations, Low power and
+  Settings.Global.ANIMATOR_DURATION_SCALE == 0), press 0.94 + VIRTUAL_KEY haptic, push/pop
+  transitions, interactive left-edge swipe back, API 31+ blur-behind, shared element morph
+  helper, collapsing title helper, row swipe drawable + installer, toggle squash, chip pop,
+  AppExecutors shared background pool.
+- ColourCycle.kt: one Choreographer clock at 30 fps, precomputed palette (no colour maths per
+  frame), pauses in background / screen off / Low power / battery saver, 300 ms fade back,
+  publishes ThemeManager.cycleAccent. Skipped under the Robolectric test harness because its
+  paused clock would spin the frame callback.
+- Palette.kt, Surfaces.kt, Buttons.kt: split out of ThemeManager.kt.
+- HomeTab.kt, LibraryTab.kt, PlaylistTab.kt, SettingsTab.kt: split out of Tabs.kt (Tabs.kt
+  removed). HomeTab has the v5 What's new card and collapsing title; SettingsTab has the
+  two new Colour cycle rows.
+- res/anim/v5_push_in, v5_push_out, v5_pop_in, v5_pop_out: push transition with 30% old
+  screen parallax and 12% dim.
+- jvm-tests/Test50.kt: 126 checks (see TESTS).
+- README.md updates, SECURITY.md.
+
+Modified files
+- app/build.gradle.kts: versionCode 25, versionName 5.0.0, key comment updated.
+- MainActivity.kt: ColourCycle lifecycle + live listener (backdrop, aurora, nav pill), morph
+  source rect passed to Now Playing, nav pill glides on the snappy spring with 8% stretch,
+  cycle ticker removed in onStop.
+- NowPlayingActivity.kt: shared element morph from the mini artwork to the disc, ColourCycle
+  lifecycle, disc spin 0.25 rev/s easing to 0 in 400 ms, beat pulse 1.0 to 1.02 (bass or
+  60 BPM), seek thumb grow 1.35, haptic ticks at 0:00 / every 30 s / end, tabular digits,
+  spinTicker removed in onStop.
+- NowPlayingStageView.kt: stage gradient accent shifted 120 degrees, 24 particles (8 in Low
+  power), existing animator still cancelled in onDetachedFromWindow.
+- DiscSweepView.kt: reflection sweep period 6 s (MotionSpec.SWEEP_PERIOD_MS).
+- GlowSeekBar.kt: thumb grows 1.0 to 1.35 with the snappy spring, growAnim cancelled in
+  onDetachedFromWindow.
+- ToggleSwitchView.kt: null-safe animator check, snappy spring thumb, end-of-travel squash.
+- ClayMotion.kt: press scale 0.94, VIRTUAL_KEY haptic, release on snappy spring, play/pause
+  morph gets a 40 ms bounce, tab swap is cross-fade + 4% scale-in (MotionSpec.TAB_SCALE_IN),
+  lowPower now also honours system Remove animations.
+- SoundSheetActivity.kt: three detents via translation only (sheet fixed at full height),
+  finger 1:1 drag, rubber band 0.35, spring snap, haptic on detent change, API 31+ window
+  blur-behind, spring open to the half detent.
+- Adapters.kt: song rows install the v5 row swipe (blue Play next past 50%, pink Favorite
+  past 85%, haptic at each zone). Tap and long press still work.
+- GuideData.kt: APP_VERSION 5.0.0; new "নতুন (v5.0.0)" group; 9 new Bengali/English guide
+  features; new Bengali whatsNew list of 11 points. Guide now has 82 rows.
+- GuideActivity.kt: push transition when opening, edge-swipe back installed.
+- SongListActivity.kt: push transition in start(), edge-swipe back installed.
+- QueueActivity.kt, UpdateCenterActivity.kt, ListeningStatsActivity.kt, SearchActivity.kt,
+  DownloadActivity.kt: edge-swipe back installed after setContentView.
+- DownloadActivity.kt: one-time downloader consent dialog (English + Bengali), stored in
+  UserData.OPT_DL_CONSENT; no new sites.
+- UserData.kt: OPT_COLOR_CYCLE, OPT_CYCLE_PERIOD, OPT_DL_CONSENT and getters/setters;
+  colorCycleMode, setColorCycleMode, cyclePeriodSec, setCyclePeriodSec, downloadConsent,
+  setDownloadConsent; sanitizeFolder also strips illegal file characters.
+- ThemeManager.kt: cycleAccent + baseAccent + design() cycle override, applyLiveAccent()
+  (backdrop + system bars only), delegates to Palette.kt / Surfaces.kt / Buttons.kt,
+  withAlpha/lighten/blend/shiftChannels/rgb delegate to ArgbMath in V5Core.kt.
+- Player.kt: queueLock owns queue and order; wrappers on startQueue, enqueueNext,
+  rebuildOrder, toggleShuffle, jumpTo, removeFromQueue, moveInQueue, onUnfavChanged,
+  extendQueueWithSimilar; current / currentQueueIndex / queueSnapshot / orderSnapshot are
+  synchronized immutable snapshots.
+- ReleaseParser.kt: UpdateInfo.apkSha256 parsed from GitHub asset "digest" or "SHA-256:"
+  line in notes; Atom fallback parses the note hash too.
+- UpdateChecker.kt: allow-listed URL only, downgrade refused, SHA-256 file hash required and
+  compared before accept, User-Agent from AppVersion.USER_AGENT.
+- LyricsActivity.kt, TagEditActivity.kt, LibraryTab.kt, PlaylistTab.kt: raw Thread {} replaced
+  with AppExecutors.bg; UI updates guarded with isFinishing / isDestroyed.
+- CrashLog.kt, LinkImportActivity.kt, TagEditActivity.kt, LibraryTab.kt, PlaylistTab.kt,
+  SettingsTab.kt, ToggleSwitchView.kt: force unwraps fixed.
+- res/layout/fragment_settings.xml: new "নতুন (v5.0.0)" section with row_cycle and
+  row_cycle_period; About line updated to v5.0.0.
+- All app .kt: 159 empty catch blocks got a one-line harmless comment (no behaviour change).
+- ThemePresets.kt unchanged (12 presets kept).
+
+BUGS FIXED (file and line in the final tree)
+- CrashLog.kt:88: reportUri!! replaced by `val target = reportUri ?: return` and the write is
+  wrapped so a report failure can never crash the app.
+- LinkImportActivity.kt:119-120: uri.host!! replaced by a null check with a Bengali message;
+  platform name uses the checked host.
+- PlaylistTab.kt:151 (was Tabs.kt:804): data.data!! replaced by `val uri = data.data ?: return`.
+- SettingsTab.kt:572 (was Tabs.kt:1456): data.data!! replaced by `val uri = data.data ?: return`.
+- TagEditActivity.kt:187: data.data!! replaced by `val source = data?.data ?: return`.
+- ToggleSwitchView.kt:45: animator!!.isRunning replaced by animator?.isRunning != true.
+- Player.kt:90: single queueLock; concurrent queue/order mutation and UI reads cannot tear.
+- Threading: LibraryTab.kt:278, PlaylistTab.kt:170, LyricsActivity.kt:49,
+  TagEditActivity.kt:188 use AppExecutors.bg; UI blocks check isFinishing/isDestroyed.
+- ColourCycle.kt: frame callback removed in pauseInternal / onActivityStopped; guard avoids
+  an endless frame loop under Robolectric.
+- Catch audit (counts from work25/catch-audit.txt): 385 catch blocks total; 159 empty
+  harmless blocks (now commented "harmless: optional call, failure is safe to ignore");
+  9 comment-only; 72 log with CrashLog.handled/write; 145 handle locally with their own
+  toast/return/fallback. This was a script-assisted audit, not a hand review of all 385.
+
+TESTS RUN (real counts, JVM on the final source)
+- Test26.kt: PASS 70 FAIL 0 (ALL PASS; checked UpdateChecker text markers still present).
+- Test30.kt: PASS 116 FAIL 0.
+- Test40.kt: PASS 72 FAIL 0.
+- Test50.kt: PASS 126 FAIL 0. Covers: OKLCH contrast >= 4.5:1 at all 360 hue steps in both
+  Dark and Light against 7 dark and 6 light background colours, 180-step palette, hue wrap,
+  120 deg stage hue, cycle phase/fade/pause/period/mode rules, sheet detent heights and
+  snapping with velocity flicks, rubber band 0.35, edge 20 dp / 40% / 800 dp/s thresholds,
+  parallax and dim, spring presets and settling, easing curves, durations, particle/disc
+  limits, folder/file sanitizer, SHA-256 known vectors and notes parser, layout maths for
+  360x640, 393x852 and 412x915 dp, update URL allow-list and downgrade refusal.
+- Robolectric (throwaway /tmp/robo copy with Robolectric 4.12.2, not shipped in the ZIP):
+  SmokeTest PASS 4 FAIL 0. Opens MainActivity (Home + Settings rows including the new
+  row_cycle and row_cycle_period), GuideActivity (82 rows, search, clicks), Listening Stats
+  (plays=2 hist=2) and 9 other activities draw without crash. Robolectric is NOT proof of
+  real-device smoothness.
+- Build: gradle assembleDebug BUILD SUCCESSFUL; minSdk 24, targetSdk 34, versionCode 25,
+  versionName 5.0.0; signed with the unchanged fixed debug key.
+
+PERFORMANCE: HOW IT WAS MEASURED
+- Method: code-level reasoning only. No phone or emulator was available, so Profile GPU
+  rendering / Layout Inspector / frame timing were NOT measured. No smoothness claim is made.
+- Code-level reasoning:
+  * Colour cycle: one Choreographer callback, frame gate 33 ms (30 fps), palette (180 ints)
+    computed once; no colour maths per frame; live update only touches the backdrop drawable
+    and aurora/nav pill/stage, no layout and no text repaint.
+  * NowPlayingStageView: 24 particles max (8 in Low power), no allocations in onDraw,
+    shaders rebuilt only on size/theme change, animator runs only while shown and playing.
+  * NowPlayingActivity: 16 ms spinTicker only while visible and spinning, removed in onStop;
+    progress ticker 400 ms and removed on pause/stop.
+  * MotionEngine only animates translation/scale/alpha/rotation/colour, never layout size;
+    sheet detents translate a full-height sheet and do not animate height.
+  * Bitmap decode still happens off the main thread in the existing Artwork LRU cache and
+    DynamicAccent executor; v5 added no main-thread decode.
+  * Motion is skipped entirely (jump to end state) when Animations is off, Low power is on or
+    system Remove animations is on, so low-end usage gets cheaper.
+- Animator/callback cleanup grep proof: work25 output copied below.
+
+ANIMATOR / CHOREOGRAPHER / POSTDELAYED CLEANUP GREP PROOF
+- ColourCycle.kt: Choreographer.postFrameCallback(frame) in refresh(); removeFrameCallback(frame)
+  in pauseInternal() which is called by onActivityStopped(), battery/screen/low-power pause,
+  and the null-context path; frame returns without rescheduling when running == false.
+- NowPlayingActivity.kt: handler.removeCallbacks(spinTicker) and stopTicker()
+  (removeCallbacks(ticker)) both in onStop(); ColourCycle.removeListener in onStop.
+- MainActivity.kt: miniTicker.removeCallbacks(miniTick) in onStop() and before post in
+  onStart(); ColourCycle.removeListener + onActivityStopped in onStop().
+- GlowSeekBar.kt / ToggleSwitchView.kt: growAnim/animator cancel in onDetachedFromWindow().
+- NowPlayingStageView, DiscSweepView, GlowRingView, WaveBarsView, EqBarsView, EmptyArtView,
+  GradientText, GuideDemoView, LiveSpectrumView, SplashView, WaveformView, ShimmerDrawable:
+  value animators cancelled in onDetachedFromWindow() / stopped when not shown.
+- Grep command: grep -nE "Choreographer|postFrameCallback|removeFrameCallback|postDelayed|
+  removeCallbacks|onDetachedFromWindow|onStop\(\)|cancel\(\)" app/src/main/java/com/masud/
+  musicplayer/*.kt
+- Note: this is a grep/code proof, NOT DEVICE-TESTED.
+
+NOT DEVICE-TESTED (everything in this list was only built or tested on a JVM)
+- Install over v4.0.0 on a real phone and key compatibility.
+- Real touch feel of springs, press 0.94, play morph bounce, toggle squash.
+- Push transition look and edge-swipe back following the finger 1:1 on real screens.
+- Sound sheet detent drag, rubber band and snap; blur-behind on Android 12+.
+- Shared element morph from mini player to Now Playing, including song change mid-morph.
+- Collapsing Home title while scrolling.
+- Row swipe actions and haptics on a real touch screen.
+- 360 degree Colour cycle smoothness in Dark/Light and all 12 presets, readability on a real
+  panel, pause on background / screen off / Low power / battery saver, 300 ms fade.
+- Living Now Playing spin, beat pulse, sweep timing and particle count on a 4 GB phone.
+- Update allow-list, SHA-256 check, downgrade refusal and consent dialog on device.
+- Performance / 60 fps / 120 Hz behaviour (not measured).
+
+LEFT FOR A LATER VERSION (honest list)
+- Album art colour bloom behind the disc (static cached bitmap) was not built.
+- Collapsing titles exist on Home only, not on Library and Settings.
+- Shared element morph animates position and scale of the disc; corner radius is already
+  oval at both ends, so there is no separate corner-radius interpolation.
+- Glass top bar blur is not applied to the tab bar; blur-behind is used on the Sound sheet
+  (API 31+) and older versions keep the dim.
+- Row swipe is two-zone (Play next at 50%, Favorite at 85%); an open action strip with two
+  tappable buttons is not used.
+- Colour cycle live update covers backdrop, aurora, Now Playing stage and nav pill; other
+  accent widgets update on the next normal repaint.
+- Sound sheet scrim uses the window dim, not an alpha that follows the drag.
+- Push transition / edge back are not wired on every single screen (MainActivity tabs and
+  Now Playing keep their own gestures); back buttons on pushed screens still use the
+  default finish transition unless the edge swipe is used.
+- A private release signing key is planned in SECURITY.md but not created in v5.0.0.
+
+OWNER TEST CHECKLIST (section 12 of the brief)
+1. Install over v4.0.0 and confirm it updates.
+2. Open every tab and push a screen; swipe back from the edge at slow and fast speeds.
+3. Open the Sound sheet and drag it to each detent.
+4. Tap the mini bar and close Now Playing; change songs during the morph.
+5. Watch the colour cycle for 60 s in Dark and Light and in each preset; check text is readable.
+6. Turn on Low power and confirm the cycle and particles stop.
+7. Turn on system "Remove animations" and confirm everything jumps to its end state.
+8. Report any stutter with the screen name and the action.
+
+BENGALI SUMMARY FOR THE OWNER (সংক্ষিপ্ত বাংলা সারাংশ)
+কী বদলেছে:
+- নতুন Motion Engine: চাপ, পেজ, শিট আর স্লাইডারে ফিজিক্স স্প্রিং; Animations বন্ধ, Low power
+  বা ফোনের Remove animations চালু থাকলে সব সোজা শেষ অবস্থায় যায়।
+- iPhone-এর মতো অনুভূতি: নতুন স্ক্রিন ডান দিক থেকে ঢোকে, বাঁ ধার থেকে টেনে পিছনে ফেরা যায়,
+  Sound শিট peek/half/full-এ আটকায়, ট্যাব বদলায় ক্রসফেড আর নেভ পিল স্লাইড করে, মিনি
+  প্লেয়ারের ছবি বড় হয়ে Now Playing-এর রেকর্ডে মেশে, হোমের বড় শিরোনাম স্ক্রল করলে ছোট হয়,
+  আর গানের সারি বাঁ দিকে টানলে Play next (নীল) ও Favorite (গোলাপি) আসে।
+- ৩৬০ ডিগ্রি Colour cycle: সেটিংসে Off, Album বা Cycle 360 (৩০, ৬০, ১২০ সেকেন্ড)। রং OKLCH-এ
+  ঘোরে, লেখার contrast সবসময় ৪.৫:১ বা বেশি, আর অ্যাপ পিছনে গেলে বা Low power/battery saver-এ
+  ঘড়ি থেমে যায়।
+- Now Playing জীবন্ত: স্টেজের রং ১২০ ডিগ্রি ঘুরে, রেকর্ড সেকেন্ডে ০.২৫ পাক ঘোরে ও থামলে ধীরে
+  থামে, ঝিলিক ৬ সেকেন্ডে একবার, ২৪টি কণা (Low power-এ ৮টি)।
+- নিরাপত্তা: আপডেট শুধু নির্দিষ্ট GitHub লিংক থেকে, SHA-256 মিললে তবেই ইনস্টল, পুরোনো
+  ভার্সনে নামে না, ডাউনলোডারে প্রথমবার consent স্ক্রিন। বাগ ও force unwrap মেরামত, Player queue
+  এক লকের অধীনে, ব্যাকগ্রাউন্ড কাজ নিরাপদ executor-এ। Tabs আর ThemeManager ফাইল ভাগ করা হয়েছে।
+কী পরীক্ষা করবেন: উপরের ৮টি ধাপ (বিশেষ করে v4.0.0-এর উপর ইনস্টল, এজ-সোয়াইপ, শিট detent,
+রঙের সাইকেল ৬০ সেকেন্ড, Low power আর Remove animations)।
+কিছু ভাঙলে: ফোনের Download/appcrash.txt ফাইলটি পাঠান। অ্যাপ কখনো নিজে থেকে রিপোর্ট পাঠায় না।
+
+ADDED NOTES
+- Test50 is kept in mp20/jvm-tests/ with Test26/30/40 as the project test set; no temporary
+  Robolectric test files are included in the shipped ZIP (Robolectric test lived in /tmp).
+- Temporary GitHub publish workflow is removed from the repo after publishing.

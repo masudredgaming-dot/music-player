@@ -35,6 +35,9 @@ class SoundSheetActivity : Activity() {
     private val bandValues = ArrayList<TextView>()
     private var trackingBand = false
     private var lastPreset: String = ""
+    // v5.0.0: three detents. The sheet always has the full height and only translates.
+    private var sheetScreenH = 0
+    private var sheetFraction = SheetMath.DETENTS[SheetMath.DEFAULT_INDEX]
 
     private val fxListener: () -> Unit = { safe { refreshUi() } }
 
@@ -45,6 +48,7 @@ class SoundSheetActivity : Activity() {
             Player.init(this)
             buildUi()
             refreshUi()
+            MotionEngine.blurBehind(this)
         } catch (t: Throwable) {
             CrashLog.write(applicationContext, Thread.currentThread(), t, "SOUND SHEET")
             finishGracefully()
@@ -85,6 +89,7 @@ class SoundSheetActivity : Activity() {
             toast("Sound controls closed after an error. Details are in Download/appcrash.txt")
             closeSheet()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -129,7 +134,10 @@ class SoundSheetActivity : Activity() {
             isClickable = true
             setOnClickListener { }
         }
-        val sheetHeight = (resources.displayMetrics.heightPixels * 0.74f).toInt()
+        sheetScreenH = resources.displayMetrics.heightPixels.coerceAtLeast(1)
+        val sheetHeight = SheetMath.heightPx(sheetScreenH, 2)
+        sheetFraction = SheetMath.DETENTS[SheetMath.DEFAULT_INDEX]
+        sheet.translationY = sheetScreenH * (SheetMath.MAX - sheetFraction)
         root.addView(sheet, FrameLayout.LayoutParams(-1, sheetHeight, Gravity.BOTTOM))
 
         val handle = View(this).apply {
@@ -326,47 +334,72 @@ class SoundSheetActivity : Activity() {
             resetBtn.background = ThemeManager.clayButtonDrawable(this, primary = false)
             resetBtn.setTextColor(p2.textPrimary)
         }
-        // Sheet rises with a spring feel as well as the window slide animation.
-        sheet.translationY = dp(40).toFloat()
-        sheet.alpha = 0f
-        sheet.animate().translationY(0f).alpha(1f).setDuration(260L)
-            .setInterpolator(ClayMotion.SpringInterpolator()).start()
+        // v5.0.0: the sheet rises from below to the half detent on the snappy spring.
+        val targetY = sheetScreenH * (SheetMath.MAX - sheetFraction)
+        if (MotionEngine.motionOn(this)) {
+            sheet.translationY = sheetScreenH.toFloat()
+            sheet.animate().translationY(targetY).setDuration(340L)
+                .setInterpolator(MotionEngine.snappy).start()
+        } else {
+            sheet.translationY = targetY
+        }
     }
 
-    /** v2.4: drag the handle down to close the sheet, release to snap back or dismiss. */
+    /**
+     * v5.0.0: drag the handle between three detents (peek 25%, half 55%, full 92%).
+     * The sheet follows the finger 1:1 with 0.35 rubber-band beyond the limits, then
+     * snaps to the nearest detent on the snappy spring. Velocity flicks move one detent.
+     */
     private fun installDragToClose(handle: View) {
-        val threshold = dp(90)
+        val density = resources.displayMetrics.density
         var startY = 0f
+        var startFraction = sheetFraction
         var dragging = false
+        var lastY = 0f
+        var lastT = 0L
+        var velocityPx = 0f
+        fun translationFor(fraction: Float): Float =
+            sheetScreenH * (SheetMath.MAX - fraction)
         handle.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     startY = event.rawY
+                    lastY = startY
+                    lastT = System.currentTimeMillis()
+                    velocityPx = 0f
                     dragging = true
+                    startFraction = sheetFraction
                     sheet.animate().cancel()
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     if (!dragging) return@setOnTouchListener true
-                    val dy = (event.rawY - startY).coerceAtLeast(0f)
-                    sheet.translationY = dy
-                    val h = sheet.height.coerceAtLeast(1)
-                    sheet.alpha = (1f - dy / h * 0.9f).coerceIn(0.35f, 1f)
+                    val now = System.currentTimeMillis()
+                    val dt = (now - lastT).coerceAtLeast(1L)
+                    velocityPx = (event.rawY - lastY) / dt * 1000f
+                    lastY = event.rawY
+                    lastT = now
+                    val dy = event.rawY - startY
+                    val raw = startFraction - dy / sheetScreenH.toFloat()
+                    sheetFraction = SheetMath.rubberBand(raw)
+                    sheet.translationY = translationFor(sheetFraction)
                     true
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     if (!dragging) return@setOnTouchListener true
                     dragging = false
-                    val dy = sheet.translationY
-                    if (event.actionMasked == android.view.MotionEvent.ACTION_UP && dy > threshold) {
-                        sheet.animate().translationY(sheet.height.toFloat()).alpha(0f)
-                            .setDuration(170L)
-                            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
-                            .withEndAction { closeSheet() }.start()
+                    val velocityDp = velocityPx / density
+                    val index = SheetMath.snapIndex(sheetFraction, velocityDp)
+                    val target = SheetMath.DETENTS[index]
+                    sheetFraction = target
+                    val ty = translationFor(target)
+                    if (MotionEngine.motionOn(this@SoundSheetActivity)) {
+                        sheet.animate().translationY(ty).setDuration(300L)
+                            .setInterpolator(MotionEngine.snappy).start()
                     } else {
-                        sheet.animate().translationY(0f).alpha(1f).setDuration(220L)
-                            .setInterpolator(ClayMotion.SpringInterpolator()).start()
+                        sheet.translationY = ty
                     }
+                    MotionEngine.haptic(sheet, medium = index != SheetMath.DEFAULT_INDEX)
                     true
                 }
                 else -> false

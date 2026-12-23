@@ -13,12 +13,12 @@ android {
         applicationId = "com.masud.musicplayer"
         minSdk = 24
         targetSdk = 34
-        versionCode = 24
-        versionName = "4.0.0"
+        versionCode = 25
+        versionName = "5.0.0"
     }
 
     // v2.6: one fixed signing key for every build (Termux build.sh AND CI). The key is the
-    // same Android debug key that signed all earlier releases (v2.0.0 - v2.5.0), stored as
+    // same Android debug key that signed all earlier releases (v2.0.0 - v5.0.0), stored as
     // base64 in keystore/debug.keystore.b64. It is a public debug key for this personal
     // app only; it is not a private release key. A different key would make Android say
     // "App not installed" when an update is installed over the old app.

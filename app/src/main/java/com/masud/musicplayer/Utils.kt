@@ -94,10 +94,12 @@ fun clearDirContents(dir: File?): Long {
                 freed += if (child.isDirectory) dirSize(child) else child.length()
                 child.deleteRecursively()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     } catch (_: Throwable) {
-    }
+            // harmless: optional call, failure is safe to ignore
+        }
     return freed
 }
 

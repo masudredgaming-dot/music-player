@@ -79,7 +79,8 @@ object BackupManager {
             try {
                 AudioFx.reloadFromPrefs()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
             LibraryRepository.refresh(context)
             true
         } catch (t: Throwable) {

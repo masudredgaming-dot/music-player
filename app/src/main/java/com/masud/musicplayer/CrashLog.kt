@@ -58,6 +58,7 @@ object CrashLog {
         try {
             write(ctx, Thread.currentThread(), error, "HANDLED ($where)")
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -84,8 +85,13 @@ object CrashLog {
             }
             reportUri = resolver.insert(collection, values) ?: return
         }
-        resolver.openOutputStream(reportUri!!, "wa")?.bufferedWriter(Charsets.UTF_8)?.use {
-            it.append(report)
+        val target = reportUri ?: return
+        try {
+            resolver.openOutputStream(target, "wa")?.bufferedWriter(Charsets.UTF_8)?.use {
+                it.append(report)
+            }
+        } catch (t: Throwable) {
+            // Report write failure must never crash the app.
         }
     }
 

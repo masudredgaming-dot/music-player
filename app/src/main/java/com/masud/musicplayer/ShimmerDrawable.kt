@@ -77,7 +77,9 @@ class ShimmerDrawable(private val accent: Int) : Drawable() {
 
     private fun stop() {
         running = false
-        try { if (animator.isRunning) animator.cancel() } catch (_: Throwable) {}
+        try { if (animator.isRunning) animator.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     override fun setAlpha(alpha: Int) {

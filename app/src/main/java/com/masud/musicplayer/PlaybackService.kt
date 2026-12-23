@@ -186,7 +186,8 @@ class PlaybackService : MediaBrowserService() {
                                 android.widget.Toast.LENGTH_SHORT
                             ).show()
                         } catch (_: Throwable) {
-                        }
+            // harmless: optional call, failure is safe to ignore
+        }
                     }
                 }
             }
@@ -196,7 +197,8 @@ class PlaybackService : MediaBrowserService() {
             try {
                 stopForegroundCompat()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
             stopSelf()
         }
         return START_NOT_STICKY
@@ -223,7 +225,8 @@ class PlaybackService : MediaBrowserService() {
                     handler.postDelayed(this, 1000L)
                 }
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -242,6 +245,7 @@ class PlaybackService : MediaBrowserService() {
                     .build()
             )
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -408,7 +412,8 @@ class PlaybackService : MediaBrowserService() {
             try {
                 result.sendResult(mutableListOf())
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -515,15 +520,18 @@ class PlaybackService : MediaBrowserService() {
         try {
             AudioFx.detach()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         try {
             unregisterReceiver(noisyReceiver)
         } catch (e: IllegalArgumentException) {
+            // harmless: optional call, failure is safe to ignore
         }
         try {
             session.isActive = false
             session.release()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         super.onDestroy()
     }

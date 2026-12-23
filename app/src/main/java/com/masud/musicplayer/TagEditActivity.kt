@@ -183,9 +183,9 @@ class TagEditActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_COVER || resultCode != RESULT_OK || data?.data == null) return
-        val source = data.data!!
-        Thread {
+        if (requestCode != REQ_COVER || resultCode != RESULT_OK) return
+        val source = data?.data ?: return
+        AppExecutors.bg {
             try {
                 val dir = File(filesDir, "covers").apply { mkdirs() }
                 val file = File(dir, "cover_${songId}.img")
@@ -193,14 +193,18 @@ class TagEditActivity : Activity() {
                     FileOutputStream(file).use { out -> input.copyTo(out) }
                 }
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
                     coverUri = Uri.fromFile(file).toString()
                     updateCoverPreview()
                 }
             } catch (t: Throwable) {
                 CrashLog.handled(this, t, "tag cover copy")
-                runOnUiThread { toast("Could not read that image") }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    toast("ছবিটি পড়া যায়নি / Could not read that image")
+                }
             }
-        }.start()
+        }
     }
 
     private fun field(name: String, input: EditText): LinearLayout = LinearLayout(this).apply {

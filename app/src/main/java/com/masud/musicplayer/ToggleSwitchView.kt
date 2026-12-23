@@ -42,7 +42,7 @@ class ToggleSwitchView @JvmOverloads constructor(
 
     /** Updates the visual state; [animate] makes the thumb glide to the new side. */
     fun setChecked(value: Boolean, animate: Boolean = true) {
-        if (isChecked == value && (animator == null || !animator!!.isRunning)) {
+        if (isChecked == value && animator?.isRunning != true) {
             progress = if (value) 1f else 0f
             contentDescription = if (value) "On" else "Off"
             invalidate()
@@ -51,15 +51,18 @@ class ToggleSwitchView @JvmOverloads constructor(
         isChecked = value
         contentDescription = if (value) "On" else "Off"
         val target = if (value) 1f else 0f
-        try { animator?.cancel() } catch (_: Throwable) {}
+        try { animator?.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         if (!animate || UserData.lowPowerFlag) {
             progress = target
             invalidate()
             return
         }
+        // v5.0.0: snappy spring on the thumb, then a small squash at the end of travel.
         val a = ValueAnimator.ofFloat(progress, target).apply {
-            duration = 190L
-            interpolator = DecelerateInterpolator(1.8f)
+            duration = 260L
+            interpolator = MotionEngine.snappy
             addUpdateListener {
                 progress = (it.animatedValue as Float).coerceIn(0f, 1f)
                 invalidate()
@@ -67,10 +70,13 @@ class ToggleSwitchView @JvmOverloads constructor(
         }
         animator = a
         a.start()
+        MotionEngine.toggleSquash(this)
     }
 
     override fun onDetachedFromWindow() {
-        try { animator?.cancel() } catch (_: Throwable) {}
+        try { animator?.cancel() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         animator = null
         super.onDetachedFromWindow()
     }

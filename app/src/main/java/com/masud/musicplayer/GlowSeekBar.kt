@@ -3,6 +3,7 @@ package com.masud.musicplayer
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -25,6 +26,9 @@ class GlowSeekBar @JvmOverloads constructor(
     }
     private var pulse = 1f
     private var active = false
+    /** v5.0.0: thumb grows 1.0 to 1.35 while a finger drags the seek bar. */
+    private var thumbGrow = 1f
+    private var growAnim: ValueAnimator? = null
 
     private val animator: ValueAnimator = ValueAnimator.ofFloat(0.65f, 1f).apply {
         duration = 1100L
@@ -49,8 +53,30 @@ class GlowSeekBar @JvmOverloads constructor(
         }
     }
 
+    /** Grows the thumb on touch and springs it back on release. */
+    fun setThumbTouched(on: Boolean) {
+        growAnim?.cancel()
+        val target = if (on) 1.35f else 1f
+        if (!MotionEngine.motionOn(context)) {
+            thumbGrow = target
+            invalidate()
+            return
+        }
+        val a = ValueAnimator.ofFloat(thumbGrow, target).apply {
+            duration = 180L
+            interpolator = MotionEngine.snappy
+            addUpdateListener {
+                thumbGrow = (it.animatedValue as Float).coerceIn(1f, 1.4f)
+                invalidate()
+            }
+        }
+        growAnim = a
+        a.start()
+    }
+
     override fun onDetachedFromWindow() {
         if (animator.isRunning) animator.cancel()
+        growAnim?.cancel()
         active = false
         super.onDetachedFromWindow()
     }
@@ -77,7 +103,7 @@ class GlowSeekBar @JvmOverloads constructor(
         }
 
         // Radial glow behind the thumb.
-        val radius = 22f * d * pulse
+        val radius = 22f * d * pulse * thumbGrow
         glowPaint.shader = RadialGradient(
             thumbX, thumbY, radius,
             intArrayOf(ThemeManager.withAlpha(p.accent, 0.55f), ThemeManager.withAlpha(p.accent, 0f)),
@@ -85,5 +111,11 @@ class GlowSeekBar @JvmOverloads constructor(
         )
         canvas.drawCircle(thumbX, thumbY, radius, glowPaint)
         glowPaint.shader = null
+        // v5.0.0 glossy thumb that grows with thumbGrow.
+        val tr = 7.5f * d * thumbGrow
+        glowPaint.color = Color.WHITE
+        canvas.drawCircle(thumbX, thumbY, tr, glowPaint)
+        glowPaint.color = ThemeManager.withAlpha(p.accent, 0.9f)
+        canvas.drawCircle(thumbX, thumbY, tr * 0.62f, glowPaint)
     }
 }

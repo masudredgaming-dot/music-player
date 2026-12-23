@@ -49,9 +49,10 @@ data class GuideFeature(
  */
 object GuideData {
 
-    const val APP_VERSION = "4.0.0"
+    const val APP_VERSION = "5.0.0"
 
     val groups: List<String> = listOf(
+        "নতুন (v5.0.0)",
         "নতুন (v4.0.0)",
         "নতুন (v3.0.0)",
         "গান ও লাইব্রেরি",
@@ -63,20 +64,74 @@ object GuideData {
     )
 
     val whatsNew: List<String> = listOf(
-        "গাইড ক্র্যাশ ঠিক: আগে গাইড খুললেই অ্যাপ বন্ধ হয়ে যেত। এখন Feature Guide, তার সার্চ, সব ডেমো আর সব বাটন নিরাপদে কাজ করে।",
-        "Auto DJ: queue শেষ হলে একই শিল্পী, তারপর একই অ্যালবাম, তারপর পছন্দের গান নিজে থেকে যোগ করে বাজনা চালু রাখে। সেটিংসে Auto DJ সুইচ আছে, আর প্রতিটি গানের মেনুতে 'Play similar (Auto DJ)' আছে।",
-        "Recent plays: Listening Stats-এ শেষ কয়েকটি বাজানো গান আর কতক্ষণ আগে বাজেছিল (just now, 12 min ago ইত্যাদি) দেখা যায়।",
-        "Notification থেকে Favorite: গান চলার সময় নোটিফিকেশনের বাটনে চাপ দিয়ে চলতি গান পছন্দের তালিকায় যোগ বা বাদ করা যায়।",
-        "হোমে নতুন সার্চ বক্স: এক চাপে Global Search খোলে। আর সময় অনুযায়ী Good morning, Good afternoon, Good evening বা Good night দেখায়।",
-        "সেটিংসে নতুন Cache & temp files রো: কত জায়গা নিয়েছে দেখে এক চাপে পরিষ্কার করা যায়। আপনার গান, ডাউনলোড বা প্লেলিস্টে হাত দেয় না।",
-        "মোট ১২টি থিম প্রিসেট: নতুন ৪টি Royal Crimson, Rose Gold, Cyber Lime আর Electric Cobalt, প্রতিটির আলাদা ডার্ক ও লাইট রং।",
-        "নতুন প্রিমিয়াম ব্যাকগ্রাউন্ড: ঝলমলে নক্ষত্র আর ধীরে চলা হালকা আলোর রেখা। Animations বা Low power বন্ধ থাকলে সব স্থির থাকে।",
-        "নতুন মোশন: Listening Stats-এর চার্ট বেড়ে ওঠে, কার্ড নরমভাবে ওঠে, আর Now Playing-এ রেকর্ডের উপর আঙুল উপরে টানলে Queue খোলে।",
-        "সেটিংসে নতুন 'নতুন (v4.0.0)' বিভাগ: Auto DJ সুইচ আর Cache cleaner।",
-        "সংস্করণ 4.0.0 (versionCode 24)। v3.0.0 ও তার আগের সব ফিচার আগের মতোই কাজ করে, আর প্রতিটি APK একই ডিবাগ চাবিতে সই করা থাকে।"
+        "নতুন MotionEngine: চাপ, শিট, স্লাইডার আর পেজ বদলে ফিজিক্স স্প্রিং (snappy, smooth, gentle)। Animations বন্ধ, Low power চালু বা Android-এর Remove animations চালু থাকলে সব অ্যানিমেশন সোজা শেষ অবস্থায় চলে যায়।",
+        "iPhone-এর মতো अनुभूতি: নতুন স্ক্রিন ডান দিক থেকে parallax হয়ে ঢোকে, বাঁ ধার থেকে ২০ dp টেনে পিছনে যাওয়া যায়, শিট peek, half আর full-এ আটকে যায়, আর ট্যাব বদলায় ক্রসফেড আর নেভ পিলের স্লাইডে।",
+        "Shared element morph: মিনি প্লেয়ারের গোল ছবিতে চাপ দিলে সেটি বড় হয়ে Now Playing-এর রেকর্ডে বসে, বন্ধ করলে ছোট হয়ে ফিরে আসে। মাঝপথে গান বদলালেও কাজ করে।",
+        "৩৬০ ডিগ্রি Colour cycle: নতুন সেটিংয়ে Off, Album আর Cycle 360 (৩০, ৬০ বা ১২০ সেকেন্ড)। OKLCH-এ রং মসৃণভাবে ঘোরে, লেখার contrast সবসময় ৪.৫:১ বা বেশি থাকে, আর অ্যাপ পিছনে গেলে, Low power বা battery saver চালু হলে ঘড়ি থেমে যায়।",
+        "জীবন্ত Now Playing: স্টেজের গ্রেডিয়েন্ট accent থেকে ১২০ ডিগ্রি দূরে থাকে, রেকর্ড সেকেন্ডে ০.২৫ পাক ঘোরে আর থামলে ধীরে থামে, কাঁচের ঝিলিক ৬ সেকেন্ডে একবার চলে, আর সর্বোচ্চ ২৪টি কণা (Low power-এ ৮টি)।",
+        "হোমে Collapsing title: লিস্ট স্ক্রল করলে বড় শিরোনাম ৩৪ sp থেকে ১৭ sp-এ ছোট হয়। Row swipe: গানের সারি বাঁ দিকে টানলে নীল Play next আর গোলাপি Favorite আসে, প্রতিটি ধাপে হ্যাপটিক টিক পড়ে।",
+        "নিরাপদ আপডেট: ডাউনলোড শুধু এই রিপোর নির্দিষ্ট GitHub release লিংক থেকে হয়, ইনস্টলের আগে SHA-256 মিলিয়ে দেখা হয়, পুরোনো ভার্সনে নামতে দেয় না, আর User-Agent একটাই ভার্সন কনস্ট্যান্ট থেকে আসে।",
+        "বাগ ও নিরাপত্তা মেরামত: ভয়াবহ force unwrap (!!) সরিয়ে null চেক, Player-এর queue আর order-এর একটাই মালিক ও immutable snapshot, আর ব্যাকগ্রাউন্ড কাজ একটাই shared executor-এ চলে যা দেখে স্ক্রিন এখনো জীবিত কি না।",
+        "ডাউনলোডার consent: প্রথমবার একটি consent স্ক্রিন বোঝায় যে ডাউনলোড করা ফাইলের অধিকার আপনার থাকতে হবে। নতুন কোনো সাইট যোগ হয়নি।",
+        "সেটিংস আর Feature Guide-এ নতুন 'নতুন (v5.0.0)' বিভাগ, আর হোমে নতুন What's new কার্ড।",
+        "সংস্করণ 5.0.0 (versionCode 25)। v4.0.0-এর সব ফিচার আগের মতোই কাজ করে, আর প্রতিটি APK একই ডিজাইন করা ডিবাগ চাবিতে সই থাকে।"
     )
 
     val features: List<GuideFeature> = listOf(
+        GuideFeature(
+            "motion_engine", "নতুন (v5.0.0)", "Motion Engine ও স্প্রিং", "Motion Engine & Springs",
+            "চাপ, পেজ, শিট আর স্লাইডারে একটাই ফিজিক্স স্প্রিং ইঞ্জিন কাজ করে, তাই প্রতিটি নড়াচড়া নরম আর দ্রুত লাগে।",
+            "কোনো বাটনে চাপ দিলে সেটি ০.৯৪-এ ছোট হয়ে ছাড়লে স্প্রিং দিয়ে আগের জায়গায় ফেরে। Animations সুইচ বন্ধ থাকলে সব সোজা শেষ অবস্থায় যায়।",
+            GuideDemo.SLIDE_CARD, R.drawable.ic_palette, GuideAction.OPEN_SETTINGS, "সেটিংস খুলুন"
+        ),
+        GuideFeature(
+            "color_cycle", "নতুন (v5.0.0)", "৩৬০° Colour Cycle", "360° Colour Cycle",
+            "রং নিজে থেকেই পুরো ৩৬০ ডিগ্রি ঘোরে, ৩০, ৬০ বা ১২০ সেকেন্ডে এক পাক। লেখা সবসময় পড়া যায়।",
+            "সেটিংস > নতুন (v5.0.0) > Colour cycle ট্যাপ করে Off, Album বা Cycle 360 বাছুন। Period ট্যাপে ৩০, ৬০, ১২০ সেকেন্ড।",
+            GuideDemo.THEME_SWATCH, R.drawable.ic_palette, GuideAction.OPEN_SETTINGS, "সেটিংস খুলুন"
+        ),
+        GuideFeature(
+            "living_now_playing", "নতুন (v5.0.0)", "জীবন্ত Now Playing", "Living Now Playing",
+            "স্টেজের রং accent-এর সঙ্গে মেলে, রেকর্ড ঘোরে, ঝিলিক চলে আর কণা ভেসে ওঠে।",
+            "একটি গান চালান আর Now Playing খুলুন। Low power চালু করলে কণা আর নড়াচড়া থেমে যায়।",
+            GuideDemo.SPECTRUM, R.drawable.ic_music, GuideAction.OPEN_NOW_PLAYING, "Now Playing খুলুন"
+        ),
+        GuideFeature(
+            "push_edge_back", "নতুন (v5.0.0)", "Push transition ও Edge back", "Push Transitions & Edge Back",
+            "নতুন স্ক্রিন ডান দিক থেকে ঢোকে আর বাঁ ধার থেকে টেনে পিছনে ফেরা যায়।",
+            "স্ক্রিনের বাঁ ধার থেকে ২০ dp-এর ভেতরে আঙুল রেখে ডানে টানুন। ৪০% পার হলে বা খুব দ্রুত টানলে পিছনে ফিরবে।",
+            GuideDemo.SLIDE_CARD, R.drawable.ic_library, GuideAction.OPEN_LIBRARY, "লাইব্রেরি খুলুন"
+        ),
+        GuideFeature(
+            "sheet_swipe", "নতুন (v5.0.0)", "শিট Detent ও Row Swipe", "Sheet Detents & Row Swipe",
+            "Sound শিট peek, half আর full-এ আটকায়। গানের সারি বাঁ দিকে টানলে Play next আর Favorite আসে।",
+            "Sound খুলে হাতল ধরে উপরে-নিচে টানুন। গানের সারি বাঁ দিকে অর্ধেক টানলে Play next, পুরো টানলে Favorite চলে।",
+            GuideDemo.QUEUE, R.drawable.ic_playlist, GuideAction.OPEN_SOUND_SHEET, "Sound শিট খুলুন"
+        ),
+        GuideFeature(
+            "shared_morph", "নতুন (v5.0.0)", "Shared element morph", "Shared Element Morph",
+            "মিনি প্লেয়ারের গোল ছবি বড় হয়ে Now Playing-এর রেকর্ডে মিশে যায়, বন্ধ করলে ছোট হয়ে ফেরে।",
+            "গান চালিয়ে নিচের মিনি প্লেয়ারে চাপ দিন, তারপর পিছনে ফিরুন। মাঝপথে গান বদলালেও morph ঠিক থাকে।",
+            GuideDemo.PLAY_MORPH, R.drawable.ic_music, GuideAction.OPEN_NOW_PLAYING, "Now Playing খুলুন"
+        ),
+        GuideFeature(
+            "safe_updates_v5", "নতুন (v5.0.0)", "নিরাপদ আপডেট (SHA-256)", "Safer Updates (SHA-256)",
+            "আপডেট শুধু নির্দিষ্ট GitHub release লিংক থেকে নামে, SHA-256 মিললে তবেই ইনস্টল হয়, আর পুরোনো ভার্সনে নামতে দেয় না।",
+            "সেটিংস > সব আপডেট-এ যান। নতুন রিলিজ এলে আপডেট বাটনে চাপ দিন; ফাইল যাচাই না হলে অ্যাপ স্পষ্ট বাংলা বার্তা দেখাবে।",
+            GuideDemo.UPDATE, R.drawable.ic_download, GuideAction.OPEN_UPDATES, "সব আপডেট"
+        ),
+        GuideFeature(
+            "bug_sweep_v5", "নতুন (v5.0.0)", "বাগ ও নিরাপত্তা মেরামত", "Bug & Safety Sweep",
+            "Force unwrap সরানো হয়েছে, Player-এর queue এক মালিকের অধীনে, আর ব্যাকগ্রাউন্ড কাজ নিরাপদ executor-এ চলে।",
+            "এটি ভেতরের উন্নতি, আলাদা বাটন নেই। কোনো সমস্যা হলে Download/appcrash.txt ফাইল পাঠান।",
+            GuideDemo.REFRESH, R.drawable.ic_refresh
+        ),
+        GuideFeature(
+            "download_consent", "নতুন (v5.0.0)", "ডাউনলোডার Consent", "Downloader Consent",
+            "প্রথমবার ডাউনলোড খুললে একটি consent স্ক্রিন আপনার দায়িত্ব বোঝায়। রাজি হলেই ডাউনলোড চালু হয়।",
+            "ডাউনলোড স্ক্রিন প্রথমবার খুলুন, বার্তাটি পড়ে 'আমি বুঝেছি' চাপুন। একবার রাজি হলে আর দেখাবে না।",
+            GuideDemo.DOWNLOAD, R.drawable.ic_download, GuideAction.OPEN_DOWNLOAD, "ডাউনলোড খুলুন"
+        ),
         GuideFeature(
             "songs", "গান ও লাইব্রেরি", "সব গান ও সার্চ", "Songs & Search",
             "ফোনের সব গান এক জায়গায় দেখুন, নাম-শিল্পী-অ্যালবাম দিয়ে খুঁজুন আর সাজান।",

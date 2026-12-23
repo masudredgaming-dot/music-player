@@ -208,6 +208,18 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
             v.translationY = 0f
             if (!isHeader) v.alpha = if (isSelected) 1f else 0.97f
         }
+        // v5.0.0: swipe a song row left for Play next (blue) and Favorite (pink).
+        if (!isHeader && songId != null) {
+            val id = songId
+            MotionEngine.installRowSwipe(v, {
+                LibraryRepository.songById(id)?.let { Player.enqueueNext(appContext, it) }
+            }, {
+                UserData.toggleFavorite(appContext, id)
+                notifyDataSetChanged()
+            })
+        } else {
+            v.foreground = null
+        }
         return v
     }
 }

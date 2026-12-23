@@ -48,6 +48,18 @@ object ThemeManager {
         albumAccent = color
     }
 
+    /** v5.0.0: accent published by the shared ColourCycle clock (null when it is paused). */
+    @Volatile
+    var cycleAccent: Int? = null
+
+    /** Accent without the cycle override: album accent when dynamic accent is on, else preset. */
+    fun baseAccent(context: Context): Int {
+        val base = DesignStore.get(context, isDark(context))
+        val art = albumAccent
+        if (art != null && UserData.optBool(context, UserData.OPT_DYNAMIC_ACCENT, true)) return art
+        return base.accent
+    }
+
     class Palette(
         val dark: Boolean,
         val bgTop: Int, val bgBottom: Int,
@@ -82,11 +94,33 @@ object ThemeManager {
     /** Saved design, with the runtime album accent applied when that option is on. */
     fun design(context: Context): Design {
         val base = DesignStore.get(context, isDark(context))
+        // v5.0.0: the 360 degree colour cycle owns the accent while it runs.
+        val cycle = cycleAccent
+        if (cycle != null && ColourCycle.mode(context) == CycleMath.MODE_CYCLE) {
+            return base.copy(accent = cycle)
+        }
         val art = albumAccent
         if (art != null && UserData.optBool(context, UserData.OPT_DYNAMIC_ACCENT, true)) {
             return base.copy(accent = art)
         }
         return base
+    }
+
+    /**
+     * Cheap live repaint for the colour cycle: only the layered backdrop and the system bar
+     * colours change. No layout, no text repaint, no drawable rebuild.
+     */
+    fun applyLiveAccent(activity: Activity) {
+        val decor = activity.window.decorView
+        val p = palette(activity)
+        val existing = decor.getTag(R.id.tag_theme_bg_drawable) as? ClayBackdropDrawable
+        if (existing != null) {
+            existing.setLowPower(UserData.effectsOff(activity))
+            existing.setPalette(p, false)
+        }
+        decor.setTag(R.id.tag_theme_bg, intArrayOf(p.bgTop, p.bgBottom))
+        activity.window.statusBarColor = p.bgTop
+        activity.window.navigationBarColor = p.bgBottom
     }
 
     fun palette(context: Context): Palette = paletteFor(design(context), isDark(context))
@@ -377,29 +411,7 @@ object ThemeManager {
     }
 
     /** Blends every colour of two palettes; used for the smooth accent change. */
-    fun mixPalette(a: Palette, b: Palette, t: Float): Palette {
-        val f = t.coerceIn(0f, 1f)
-        return Palette(
-            dark = if (f < 0.5f) a.dark else b.dark,
-            bgTop = blend(a.bgTop, b.bgTop, f), bgBottom = blend(a.bgBottom, b.bgBottom, f),
-            cardTop = blend(a.cardTop, b.cardTop, f), cardBottom = blend(a.cardBottom, b.cardBottom, f),
-            cardStroke = blend(a.cardStroke, b.cardStroke, f),
-            raisedTop = blend(a.raisedTop, b.raisedTop, f), raisedBottom = blend(a.raisedBottom, b.raisedBottom, f),
-            textPrimary = blend(a.textPrimary, b.textPrimary, f), textSecondary = blend(a.textSecondary, b.textSecondary, f),
-            textMuted = blend(a.textMuted, b.textMuted, f),
-            accent = blend(a.accent, b.accent, f), accentDeep = blend(a.accentDeep, b.accentDeep, f),
-            accentSoft = blend(a.accentSoft, b.accentSoft, f),
-            accent2 = blend(a.accent2, b.accent2, f), accent3 = blend(a.accent3, b.accent3, f),
-            accent4 = blend(a.accent4, b.accent4, f),
-            iconSecondary = blend(a.iconSecondary, b.iconSecondary, f),
-            ripple = blend(a.ripple, b.ripple, f), inputBg = blend(a.inputBg, b.inputBg, f),
-            vinylTop = blend(a.vinylTop, b.vinylTop, f), vinylBottom = blend(a.vinylBottom, b.vinylBottom, f),
-            vinylRing = blend(a.vinylRing, b.vinylRing, f),
-            lightBars = b.lightBars,
-            radiusDp = b.radiusDp, elevation = a.elevation + (b.elevation - a.elevation) * f, textScale = a.textScale + (b.textScale - a.textScale) * f,
-            highlight = blend(a.highlight, b.highlight, f), shadow = blend(a.shadow, b.shadow, f), glow = blend(a.glow, b.glow, f)
-        )
-    }
+    fun mixPalette(a: Palette, b: Palette, t: Float): Palette = PaletteMath.mixPalette(a, b, t)
 
     /**
      * Gives every activity the matching clay dialog theme before its content is created, so
@@ -412,6 +424,7 @@ object ThemeManager {
                 if (isDark(activity)) R.style.Theme_MusicPlayer_DialogDark else R.style.Theme_MusicPlayer_DialogLight
             )
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -499,18 +512,16 @@ object ThemeManager {
         root.setTag(R.id.tag_theme_bg, intArrayOf(p.bgTop, p.bgBottom))
     }
 
-    private var DISPLAY_DENSITY: Float = 1f
+    internal var DISPLAY_DENSITY: Float = 1f
 
-    private fun dp(density: Float, value: Float): Int = (density * value).toInt().coerceAtLeast(1)
+    internal fun dp(density: Float, value: Float): Int = (density * value).toInt().coerceAtLeast(1)
 
-    /**
-     * Layered clay surface:
-     *   layer 0: dark soft shadow below the body
-     *   layer 1: light rim above the body (top-left light)
-     *   layer 2/3: optional accent glow rings around the body
-     *   body:    3-stop gradient with a bright inner stroke
-     *   gloss:   faint top highlight for a rounded clay feel
-     */
+    internal fun mixTo(a: Int, b: Int): Int = blend(a, b, 0.55f)
+
+    internal fun ripple(p: Palette, content: Drawable): Drawable =
+        RippleDrawable(ColorStateList.valueOf(p.ripple), content, null)
+
+    /** Layered clay surface (implementation in Surfaces.kt). */
     fun claySurface(
         p: Palette,
         radiusPx: Float,
@@ -521,171 +532,32 @@ object ThemeManager {
         oval: Boolean = false,
         strokeColor: Int = p.highlight,
         glowColor: Int = p.accent
-    ): Drawable {
-        val d = radiusPx.coerceAtLeast(1f)
-        val dpi = DISPLAY_DENSITY
-        val elev = p.elevation.coerceIn(1.5f, 10f)
-        val depthY = ((0.9f + elev * 0.46f) * dpi).coerceIn(1.5f * dpi, 7.5f * dpi)
-        val rimY = ((0.7f + elev * 0.30f) * dpi).coerceIn(1f * dpi, 4.5f * dpi)
-        val shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+    ): Drawable = ClaySurfaces.claySurface(p, radiusPx, top, bottom, shadowAlpha, glow, oval, strokeColor, glowColor, DISPLAY_DENSITY)
 
-        val dark = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(withAlpha(p.shadow, shadowAlpha * 0.75f), withAlpha(p.shadow, shadowAlpha))
-        ).apply {
-            this.shape = shape
-            cornerRadius = d
-        }
-        val rimColor = if (p.dark) lighten(top, 0.58f) else Color.WHITE
-        val rim = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(withAlpha(rimColor, if (p.dark) 0.42f else 0.92f), withAlpha(rimColor, if (p.dark) 0.05f else 0.15f))
-        ).apply {
-            this.shape = shape
-            cornerRadius = d
-        }
-        val body = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(top, blend(top, bottom, 0.52f), bottom)
-        ).apply {
-            this.shape = shape
-            cornerRadius = d
-            setStroke(maxOf(1, (1.5f * dpi).toInt()), strokeColor)
-        }
-        val gloss = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(withAlpha(Color.WHITE, if (p.dark) 0.085f else 0.34f), withAlpha(Color.WHITE, 0f))
-        ).apply {
-            this.shape = shape
-            cornerRadius = d
-        }
-
-        val layers = ArrayList<Drawable>(6)
-        val hasGlow = glow && !oval
-        if (hasGlow) {
-            layers.add(GradientDrawable().apply {
-                this.shape = shape; cornerRadius = d + 6f * dpi; setColor(Color.TRANSPARENT)
-                setStroke((6f * dpi).toInt(), withAlpha(glowColor, 0.12f))
-            })
-            layers.add(GradientDrawable().apply {
-                this.shape = shape; cornerRadius = d + 2f * dpi; setColor(Color.TRANSPARENT)
-                setStroke((3f * dpi).toInt(), withAlpha(glowColor, 0.24f))
-            })
-        }
-        layers.add(dark)   // shadow
-        layers.add(rim)    // top light
-        layers.add(body)   // clay body
-        layers.add(gloss)  // inner gloss
-        val ld = LayerDrawable(layers.toTypedArray())
-        val bodyTop = rimY.toInt()
-        val bodyBottom = depthY.toInt()
-        var i = 0
-        if (hasGlow) {
-            ld.setLayerInset(i++, 0, maxOf(0, bodyTop - (2f * dpi).toInt()), 0, maxOf(0, bodyBottom - (2f * dpi).toInt()))
-            ld.setLayerInset(i++, 0, maxOf(0, bodyTop - (2f * dpi).toInt()), 0, maxOf(0, bodyBottom - (2f * dpi).toInt()))
-        }
-        ld.setLayerInset(i++, 0, bodyTop, 0, 0)
-        ld.setLayerInset(i++, 0, 0, 0, bodyTop / 2)
-        ld.setLayerInset(i++, 0, bodyTop, 0, bodyBottom)
-        ld.setLayerInset(i++, 0, bodyTop, 0, bodyBottom)
-        return ld
-    }
-
-    private fun ripple(p: Palette, content: Drawable): Drawable =
-        RippleDrawable(ColorStateList.valueOf(p.ripple), content, null)
-
-    // ---------------------------------------------------------------- public drawable factories
-
-    /** Clay card background using the current palette (for programmatic screens). */
-    fun clayCardDrawable(context: Context, radiusDp: Float = palette(context).radiusDp): Drawable {
-        val p = palette(context)
-        DISPLAY_DENSITY = context.resources.displayMetrics.density
-        return claySurface(p, radiusDp * DISPLAY_DENSITY, p.cardTop, p.cardBottom)
-    }
+    /** Clay card background (implementation in Surfaces.kt). */
+    fun clayCardDrawable(context: Context, radiusDp: Float = palette(context).radiusDp): Drawable =
+        ClaySurfaces.clayCardDrawable(context, radiusDp)
 
     /** Plain (not clickable) clay card background. */
-    fun clayPanelDrawable(context: Context, radiusDp: Float = palette(context).radiusDp): Drawable {
-        val p = palette(context)
-        DISPLAY_DENSITY = context.resources.displayMetrics.density
-        return claySurface(p, radiusDp * DISPLAY_DENSITY, p.cardTop, p.cardBottom)
-    }
+    fun clayPanelDrawable(context: Context, radiusDp: Float = palette(context).radiusDp): Drawable =
+        ClaySurfaces.clayPanelDrawable(context, radiusDp)
 
-    /** Primary (accent) or secondary (raised clay) pill button with a real pressed state. */
-    fun clayButtonDrawable(context: Context, primary: Boolean = true): Drawable {
-        val p = palette(context)
-        DISPLAY_DENSITY = context.resources.displayMetrics.density
-        val r = 999f * DISPLAY_DENSITY
-        val top = if (primary) {
-            if (p.dark) blend(lighten(p.accent, 0.24f), p.accent2, 0.26f)
-            else blend(p.accent, p.accent2, 0.28f)
-        } else p.raisedTop
-        val midTop = if (primary) blend(p.accent, p.accentDeep, 0.30f) else blend(p.raisedTop, p.raisedBottom, 0.35f)
-        val bottom = if (primary) blend(p.accentDeep, p.accent3, 0.28f) else p.raisedBottom
-        val normal = claySurface(p, r, top, bottom, shadowAlpha = if (primary) 0.58f else 0.48f, glow = primary,
-            strokeColor = if (primary) withAlpha(Color.WHITE, 0.50f) else p.highlight, glowColor = if (primary) p.accent2 else p.accent)
-        val pressed = claySurface(p, r, mixTo(bottom, midTop), bottom, shadowAlpha = 0.22f, glow = false)
-        val sl = StateListDrawable()
-        sl.addState(intArrayOf(android.R.attr.state_pressed, android.R.attr.state_enabled), ripple(p, pressed))
-        sl.addState(intArrayOf(android.R.attr.state_enabled), ripple(p, normal))
-        sl.addState(StateSet.WILD_CARD, normal)
-        return sl
-    }
+    /** Primary or secondary pill button (implementation in Buttons.kt). */
+    fun clayButtonDrawable(context: Context, primary: Boolean = true): Drawable =
+        ClayButtons.clayButtonDrawable(context, primary)
 
-    private fun mixTo(a: Int, b: Int): Int = blend(a, b, 0.55f)
+    /** Glowing neon pill behind the active bottom navigation tab. */
+    fun navPillDrawable(context: Context): Drawable = ClayButtons.navPillDrawable(context)
 
-    /** Glowing neon pink pill used behind the active bottom navigation tab. */
-    fun navPillDrawable(context: Context): Drawable {
-        val p = palette(context)
-        val d = context.resources.displayMetrics.density
-        val body = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(lighten(p.accent, 0.18f), p.accent2, p.accent3)
-        ).apply {
-            cornerRadius = 20f * d
-            setStroke(dp(d, 1.2f), withAlpha(Color.WHITE, 0.50f))
-        }
-        return ripple(p, body)
-    }
-
-    /** Round clay icon button, now a glossy 3D sphere. */
-    fun clayIconDrawable(context: Context): Drawable {
-        val p = palette(context)
-        DISPLAY_DENSITY = context.resources.displayMetrics.density
-        val topBody = blend(p.raisedTop, p.accent2, 0.24f)
-        val sphere = SphereDrawable(lighten(topBody, 0.60f), blend(p.raisedTop, p.accent, 0.16f), p.raisedBottom)
-        return ripple(p, sphere)
-    }
+    /** Round clay icon button, a glossy 3D sphere. */
+    fun clayIconDrawable(context: Context): Drawable = ClaySurfaces.clayIconDrawable(context)
 
     /** Hero round play button: glossy 3D sphere with a real pressed state. */
-    fun clayHeroDrawable(context: Context): Drawable {
-        val p = palette(context)
-        DISPLAY_DENSITY = context.resources.displayMetrics.density
-        val normal = SphereDrawable(lighten(p.accent, 0.62f), p.accent, p.accentDeep)
-        val pressed = SphereDrawable(
-            lighten(p.accent, 0.36f), blend(p.accent, p.accentDeep, 0.5f), p.accentDeep
-        )
-        val sl = StateListDrawable()
-        sl.addState(intArrayOf(android.R.attr.state_pressed), ripple(p, pressed))
-        sl.addState(StateSet.WILD_CARD, ripple(p, normal))
-        return sl
-    }
+    fun clayHeroDrawable(context: Context): Drawable = ClayButtons.clayHeroDrawable(context)
 
     /** Chip / pill toggle background; [active] fills it with a soft accent gradient. */
-    fun clayChipDrawable(context: Context, active: Boolean): Drawable {
-        val p = palette(context)
-        DISPLAY_DENSITY = context.resources.displayMetrics.density
-        val r = 999f * DISPLAY_DENSITY
-        val d = if (active) {
-            claySurface(
-                p, r,
-                blend(p.accent, p.accent2, 0.30f), blend(p.accentDeep, p.accent3, 0.32f),
-                shadowAlpha = 0.40f, glowColor = p.accent2
-            )
-        } else {
-            claySurface(p, r, p.raisedTop, p.raisedBottom, shadowAlpha = 0.35f)
-        }
-        return ripple(p, d)
-    }
+    fun clayChipDrawable(context: Context, active: Boolean): Drawable =
+        ClayButtons.clayChipDrawable(context, active)
 
     // ---------------------------------------------------------------- painting
 
@@ -965,6 +837,7 @@ object ThemeManager {
             if (view.shadowColor != 0 || view.shadowRadius > 0f) view.setShadowLayer(0f, 0f, 0f, 0)
             view.paint.isFakeBoldText = false
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         // Base size is cached once, so repeated paints never multiply the scale.
         val base = (view.getTag(R.id.tag_text_base) as? Float) ?: view.textSize.also {
@@ -1000,35 +873,16 @@ object ThemeManager {
         return Color.HSVToColor(hsv)
     }
 
-    fun withAlpha(color: Int, fraction: Float): Int {
-        val a = (Color.alpha(color) * fraction).toInt().coerceIn(0, 255)
-        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
-    }
+    /** Pure ARGB maths live in V5Core.kt (ArgbMath) and are checked by Test50. */
+    fun withAlpha(color: Int, fraction: Float): Int = ArgbMath.withAlpha(color, fraction)
 
-    fun lighten(color: Int, fraction: Float): Int {
-        val r = (Color.red(color) + (255 - Color.red(color)) * fraction).toInt()
-        val g = (Color.green(color) + (255 - Color.green(color)) * fraction).toInt()
-        val b = (Color.blue(color) + (255 - Color.blue(color)) * fraction).toInt()
-        return Color.rgb(r, g, b)
-    }
+    fun lighten(color: Int, fraction: Float): Int = ArgbMath.lighten(color, fraction)
 
-    fun blend(a: Int, b: Int, t: Float): Int {
-        val f = t.coerceIn(0f, 1f)
-        return Color.argb(
-            (Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f).toInt(),
-            (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(),
-            (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(),
-            (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt()
-        )
-    }
+    fun blend(a: Int, b: Int, t: Float): Int = ArgbMath.blend(a, b, t)
 
-    private fun shiftColor(color: Int, amount: Int): Int = Color.rgb(
-        (Color.red(color) + amount).coerceIn(0, 255),
-        (Color.green(color) + amount).coerceIn(0, 255),
-        (Color.blue(color) + amount).coerceIn(0, 255)
-    )
+    private fun shiftColor(color: Int, amount: Int): Int = ArgbMath.shiftChannels(color, amount)
 
-    private fun rgb(r: Int, g: Int, b: Int): Int = Color.rgb(r, g, b)
+    private fun rgb(r: Int, g: Int, b: Int): Int = ArgbMath.rgb(r, g, b)
 
     /** Accent colour for the playback notification and other system chrome. */
     fun notificationAccent(context: Context): Int = palette(context).accent

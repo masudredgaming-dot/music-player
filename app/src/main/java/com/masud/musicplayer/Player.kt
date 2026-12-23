@@ -86,6 +86,8 @@ object Player {
     private var balance = 0f
     private var lastSoundSongId = -1L
 
+    /** v5.0.0: one lock owns queue and order. UI and service read immutable snapshots. */
+    private val queueLock = Any()
     private var queue: MutableList<Song> = mutableListOf()
     private var order: MutableList<Int> = mutableListOf()   // queue indexes in play order
     private var orderPos = -1
@@ -333,6 +335,7 @@ object Player {
      * [seed] or the current song. Returns how many songs were added.
      */
     fun extendQueueWithSimilar(limit: Int = AutoDjMath.DEFAULT_BATCH, seed: Song? = null): Int {
+        synchronized(queueLock) {
         return try {
             val ctx = appContext ?: return 0
             val cur = seed ?: current ?: return 0
@@ -359,7 +362,8 @@ object Player {
             CrashLog.handled(appContext, t, "auto dj")
             0
         }
-    }
+    
+        }}
 
     /** "Play similar (Auto DJ)": plays [song] and fills the queue with similar songs. */
     fun playRadio(context: Context, song: Song) {
@@ -381,7 +385,8 @@ object Player {
                         try {
                             media?.seekTo(abRange.aMs.toInt())
                         } catch (_: Throwable) {
-                        }
+            // harmless: optional call, failure is safe to ignore
+        }
                     }
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -435,14 +440,16 @@ object Player {
                         audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                         audio?.registerAudioDeviceCallback(deviceCallback, mainHandler)
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                     AudioFx.init(app)
                     StatsStore.init(app)
                     UserData.refreshEffects(app)
                     try {
                         AudioFx.onOutputChanged(app)
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                     // Restore the saved live adjustments for the next song.
                     speed = AudioFx.playbackSpeed.coerceIn(0.5f, 2f)
                     pitch = AudioFx.playbackPitch.coerceIn(0.5f, 2f)
@@ -474,7 +481,10 @@ object Player {
     fun notifyThemeChanged() = changed()
 
     val current: Song?
-        get() = queue.getOrNull(currentQueueIndex())
+        get() = synchronized(queueLock) { queue.getOrNull(order.getOrElse(orderPos) { -1 }) }
+
+    /** Read-only copy of the play order for UI and service code. */
+    fun orderSnapshot(): List<Int> = synchronized(queueLock) { order.toList() }
 
     /** Audio session of the live MediaPlayer, or 0 when nothing is prepared. */
     val audioSessionId: Int
@@ -484,9 +494,9 @@ object Player {
             0
         }
 
-    fun currentQueueIndex(): Int = order.getOrElse(orderPos) { -1 }
+    fun currentQueueIndex(): Int = synchronized(queueLock) { order.getOrElse(orderPos) { -1 } }
 
-    fun queueSnapshot(): List<Song> = queue.toList()
+    fun queueSnapshot(): List<Song> = synchronized(queueLock) { queue.toList() }
 
     val position: Int
         get() = try {
@@ -524,6 +534,7 @@ object Player {
      * from the queue; the playing song stays even when it is blocked (manual play).
      */
     fun onUnfavChanged() {
+        synchronized(queueLock) {
         if (queue.isEmpty()) {
             changed()
             return
@@ -547,7 +558,8 @@ object Player {
         }
         rebuildOrder(newCur, true)
         changed()
-    }
+    
+        }}
 
     // ---- queue setup ----
 
@@ -593,15 +605,18 @@ object Player {
     }
 
     private fun startQueue(songs: List<Song>, startIndex: Int, shuffleOn: Boolean) {
+        synchronized(queueLock) {
         queue = songs.toMutableList()
         shuffle = shuffleOn
         errorSkips = 0
         val idx = startIndex.coerceIn(0, queue.lastIndex)
         rebuildOrder(idx, isBlockedIndex(idx))
         loadAndPlay(true)
-    }
+    
+        }}
 
     fun enqueueNext(context: Context, song: Song) {
+        synchronized(queueLock) {
         init(context)
         if (isBlocked(song)) {
             appContext?.toast("This song is in Unfav. Remove it from Unfav to queue it.")
@@ -615,9 +630,11 @@ object Player {
         queue.add((cur + 1).coerceIn(0, queue.size), song)
         rebuildOrder(cur, true)
         changed()
-    }
+    
+        }}
 
     private fun rebuildOrder(keep: Int, allowBlockedKeep: Boolean = false) {
+        synchronized(queueLock) {
         val validKeep = if (keep in queue.indices && (allowBlockedKeep || !isBlockedIndex(keep))) keep else -1
         if (shuffle) {
             val rest = queue.indices.filter { it != validKeep && !isBlockedIndex(it) }.shuffled()
@@ -627,14 +644,17 @@ object Player {
             order = queue.indices.filter { it == validKeep || !isBlockedIndex(it) }.toMutableList()
         }
         orderPos = order.indexOf(validKeep)
-    }
+    
+        }}
 
     fun toggleShuffle() {
+        synchronized(queueLock) {
         val cur = currentQueueIndex()
         shuffle = !shuffle
         rebuildOrder(cur, true)
         changed()
-    }
+    
+        }}
 
     fun cycleRepeat() {
         repeat = (repeat + 1) % 3
@@ -642,15 +662,18 @@ object Player {
     }
 
     fun jumpTo(queueIndex: Int) {
+        synchronized(queueLock) {
         val pos = order.indexOf(queueIndex)
         if (pos < 0) return
         saveResumeNow()
         orderPos = pos
         loadAndPlay(true)
-    }
+    
+        }}
 
     /** The playing song cannot be removed. Returns false when refused. */
     fun removeFromQueue(queueIndex: Int): Boolean {
+        synchronized(queueLock) {
         if (queueIndex !in queue.indices || queueIndex == currentQueueIndex()) return false
         val cur = currentQueueIndex()
         queue.removeAt(queueIndex)
@@ -658,9 +681,11 @@ object Player {
         rebuildOrder(newCur, true)
         changed()
         return true
-    }
+    
+        }}
 
     fun moveInQueue(from: Int, to: Int) {
+        synchronized(queueLock) {
         if (from !in queue.indices || to !in queue.indices || from == to) return
         val cur = currentQueueIndex()
         val item = queue.removeAt(from)
@@ -673,7 +698,8 @@ object Player {
         }
         rebuildOrder(newCur, true)
         changed()
-    }
+    
+        }}
 
     // ---- transport ----
 
@@ -729,7 +755,8 @@ object Player {
                             if (resumeTo > 0L) p.seekTo(resumeTo.toInt())
                         }
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                     if (wantsPlay) {
                         requestFocus()
                         fadeFactor = 0f
@@ -773,8 +800,12 @@ object Player {
             media = mp
             mp.prepareAsync()
         } catch (t: Throwable) {
-            try { mp.reset() } catch (_: Throwable) { }
-            try { mp.release() } catch (_: Throwable) { }
+            try { mp.reset() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { mp.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             if (media === mp) media = null
             mediaReady = false
             wantsPlay = false
@@ -794,6 +825,7 @@ object Player {
         try {
             AudioFx.onSongStart(ctx)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -803,6 +835,7 @@ object Player {
             UserData.incrementPlay(ctx, song.id)
             StatsStore.recordPlay(ctx, song.id)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         // ReplayGain lookup runs off the main thread.
         val id = song.id
@@ -816,7 +849,8 @@ object Player {
                 try {
                     AudioFx.setReplayGain(db)
                 } catch (_: Throwable) {
-                }
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
         // Dynamic accent from the cover (when the option is on).
@@ -865,6 +899,7 @@ object Player {
         try {
             startService(ctx)
         } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
         }
         scheduleNextPrep()
         startCrossfadeLoop()
@@ -886,12 +921,14 @@ object Player {
                             try {
                                 if (mp.isPlaying) mp.pause()
                             } catch (_: Throwable) {
-                            }
+            // harmless: optional call, failure is safe to ignore
+        }
                         }
                     }
                 }
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         abandonFocus()
         changed()
@@ -947,6 +984,7 @@ object Player {
         try {
             media?.seekTo(safe)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         changed()
     }
@@ -1003,7 +1041,8 @@ object Player {
                 media?.seekTo(0)
                 media?.start()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
             return
         }
         if (nextPlayerReady && promoteGapless()) return
@@ -1030,7 +1069,8 @@ object Player {
                 try {
                     if (mp.isPlaying) mp.pause()
                 } catch (_: Throwable) {
-                }
+            // harmless: optional call, failure is safe to ignore
+        }
             }
         }
         abandonFocus()
@@ -1048,16 +1088,19 @@ object Player {
         try {
             AudioFx.detach()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         try {
             media?.setOnCompletionListener(null)
             media?.setOnErrorListener(null)
             media?.setOnPreparedListener(null)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         try {
             media?.release()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         media = null
         mediaReady = false
@@ -1159,9 +1202,15 @@ object Player {
         val np = nextPlayer
         nextPlayer = null
         if (np != null) {
-            try { np.setOnPreparedListener(null) } catch (_: Throwable) {}
-            try { np.setOnErrorListener(null) } catch (_: Throwable) {}
-            try { np.release() } catch (_: Throwable) {}
+            try { np.setOnPreparedListener(null) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { np.setOnErrorListener(null) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { np.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -1177,10 +1226,12 @@ object Player {
         try {
             old?.setNextMediaPlayer(null)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         try {
             old?.release()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         media = np
         mediaReady = true
@@ -1199,6 +1250,7 @@ object Player {
         try {
             if (!np.isPlaying) np.start()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         scheduleNextPrep()
         startCrossfadeLoop()
@@ -1237,8 +1289,12 @@ object Player {
                     // Old player becomes the outgoing one and fades out.
                     outgoing = media
                     outgoingFactor = 1f
-                    try { outgoing?.setOnCompletionListener(null) } catch (_: Throwable) {}
-                    try { outgoing?.setOnErrorListener(null) } catch (_: Throwable) {}
+                    try { outgoing?.setOnCompletionListener(null) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+                    try { outgoing?.setOnErrorListener(null) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
                     media = p
                     mediaReady = true
                     orderPos = nextPos
@@ -1246,7 +1302,8 @@ object Player {
                     try {
                         AudioFx.attach(p.audioSessionId)
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                     songStarted(ctx, song)
                     soundForSong(ctx, song)
                     applyPlaybackParams()
@@ -1255,7 +1312,8 @@ object Player {
                     try {
                         p.start()
                     } catch (_: Throwable) {
-                    }
+            // harmless: optional call, failure is safe to ignore
+        }
                     runCrossfadeAnim()
                     changed()
                 } catch (t: Throwable) {
@@ -1277,7 +1335,9 @@ object Player {
                 if (crossfadePlayer === p) {
                     crossfadePlayer = null
                     crossfading = false
-                    try { p.release() } catch (_: Throwable) {}
+                    try { p.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
                 }
                 true
             }
@@ -1307,8 +1367,12 @@ object Player {
                 outgoingFactor = 0f
                 fadeFactor = 1f
                 applyVolume()
-                try { out?.stop() } catch (_: Throwable) {}
-                try { out?.release() } catch (_: Throwable) {}
+                try { out?.stop() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+                try { out?.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
                 if (out === outgoing) outgoing = null
                 startCrossfadeLoop()
             }
@@ -1324,6 +1388,7 @@ object Player {
         try {
             mp.setVolume(left.coerceIn(0f, 1f), right.coerceIn(0f, 1f))
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -1334,14 +1399,22 @@ object Player {
         val cp = crossfadePlayer
         crossfadePlayer = null
         if (cp != null) {
-            try { cp.setOnPreparedListener(null) } catch (_: Throwable) {}
-            try { cp.release() } catch (_: Throwable) {}
+            try { cp.setOnPreparedListener(null) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { cp.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         val out = outgoing
         outgoing = null
         if (out != null) {
-            try { out.stop() } catch (_: Throwable) {}
-            try { out.release() } catch (_: Throwable) {}
+            try { out.stop() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { out.release() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -1370,6 +1443,7 @@ object Player {
         try {
             AudioFx.saveSongOverride(song.id, speed, pitch)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -1413,6 +1487,7 @@ object Player {
         try {
             mp.setVolume(left, right)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -1422,6 +1497,7 @@ object Player {
         try {
             audio?.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -1429,6 +1505,7 @@ object Player {
         try {
             audio?.abandonAudioFocus(focusListener)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 

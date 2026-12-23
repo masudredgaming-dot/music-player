@@ -25,7 +25,8 @@ object ClaySnack {
             try {
                 Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
             return
         }
         try {
@@ -66,7 +67,8 @@ object ClaySnack {
             try {
                 Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
     }
 
@@ -76,6 +78,7 @@ object ClaySnack {
         try {
             (old?.parent as? ViewGroup)?.removeView(old)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
         currentDecor = null
     }

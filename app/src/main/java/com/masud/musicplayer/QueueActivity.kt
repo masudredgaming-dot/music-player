@@ -26,6 +26,7 @@ class QueueActivity : Activity() {
         ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_queue)
+        MotionEngine.installEdgeBack(this)
         ThemeManager.apply(this)
         emptyView = findViewById(R.id.queue_empty)
         adapter = RowAdapter(this, rows)

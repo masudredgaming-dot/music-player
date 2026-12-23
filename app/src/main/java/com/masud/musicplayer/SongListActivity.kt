@@ -18,6 +18,7 @@ import java.util.Collections
  * Playlists can be renamed, deleted, and their songs reordered or removed.
  */
 class SongListActivity : Activity() {
+    // v5.0.0: interactive edge-swipe back (installed in onCreate below).
 
     companion object {
         private const val EXTRA_TITLE = "title"
@@ -25,12 +26,11 @@ class SongListActivity : Activity() {
         private const val EXTRA_PLAYLIST = "playlist"
 
         fun start(context: Context, title: String, songIds: List<Long>, playlistId: String?) {
-            context.startActivity(
-                Intent(context, SongListActivity::class.java)
-                    .putExtra(EXTRA_TITLE, title)
-                    .putExtra(EXTRA_IDS, songIds.toLongArray())
-                    .putExtra(EXTRA_PLAYLIST, playlistId)
-            )
+            val intent = Intent(context, SongListActivity::class.java)
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_IDS, songIds.toLongArray())
+                .putExtra(EXTRA_PLAYLIST, playlistId)
+            if (context is Activity) MotionEngine.startPush(context, intent) else context.startActivity(intent)
         }
     }
 
@@ -49,6 +49,7 @@ class SongListActivity : Activity() {
         ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_song_list)
+        MotionEngine.installEdgeBack(this)
         ThemeManager.apply(this)
 
         playlistId = intent.getStringExtra(EXTRA_PLAYLIST)

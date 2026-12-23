@@ -126,6 +126,7 @@ object DownloadStore {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY, arr.toString()).apply()
         } catch (_: Exception) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 }

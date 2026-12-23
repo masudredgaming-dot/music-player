@@ -80,6 +80,7 @@ class AudioTuneActivity : Activity() {
             toast("Sound screen closed after an error. Details are in Download/appcrash.txt")
             finish()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 

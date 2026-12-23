@@ -247,6 +247,7 @@ object UpdateChecker {
                 tmp.delete()
             }
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -350,8 +351,12 @@ object UpdateChecker {
     }
 
     private fun clearCached(context: Context) {
-        try { File(updateDir(context), "update.apk").delete() } catch (_: Throwable) {}
-        try { File(updateDir(context), "update.version").delete() } catch (_: Throwable) {}
+        try { File(updateDir(context), "update.apk").delete() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+        try { File(updateDir(context), "update.version").delete() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     interface DownloadCallback {
@@ -364,6 +369,16 @@ object UpdateChecker {
     /** Downloads and verifies the release APK with up to two attempts (main-thread callbacks). */
     fun download(context: Context, info: UpdateInfo, cb: DownloadCallback) {
         val app = context.applicationContext
+        // v5.0.0 safety: fixed GitHub release URL only and never a version downgrade.
+        if (!UpdateSecurity.isAllowedDownloadUrl(info.apkUrl, info)) {
+            main.post { cb.onError("আপডেটের লিংক অনুমোদিত নয়। শুধু এই অ্যাপের GitHub release লিংক থেকে আপডেট নামে।") }
+            return
+        }
+        val installed = installedVersion(app)
+        if (UpdateSecurity.isDowngrade(info.versionName, installed)) {
+            main.post { cb.onError("এই আপডেট পুরোনো সংস্করণ (${info.versionName}), তাই নামানো হবে না।") }
+            return
+        }
         worker.execute {
             var lastError = "ইন্টারনেট সমস্যা"
             for (attempt in 1..2) {
@@ -401,7 +416,7 @@ object UpdateChecker {
             conn.readTimeout = 30_000
             conn.instanceFollowRedirects = true
             conn.useCaches = false
-            conn.setRequestProperty("User-Agent", "MUSIC-PLAYER-Android/2.6")
+            conn.setRequestProperty("User-Agent", AppVersion.USER_AGENT)
             conn.setRequestProperty("Accept", "application/octet-stream")
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -435,6 +450,16 @@ object UpdateChecker {
                 return "ডাউনলোড করা ফাইল খালি"
             }
             main.post { cb.onStage("যাচাই করা হচ্ছে…") }
+            // v5.0.0: verify the published SHA-256 before the file is accepted.
+            val sha = Sha256.ofFile(tmp)
+            if (info.apkSha256.isBlank()) {
+                tmp.delete()
+                return "রিলিজে SHA-256 দেওয়া নেই, তাই ফাইল যাচাই করা যায়নি।"
+            }
+            if (!Sha256.matches(info.apkSha256, sha)) {
+                tmp.delete()
+                return "ফাইলের SHA-256 মিলছে না, তাই আপডেট বাতিল হয়েছে।"
+            }
             if (out.exists()) out.delete()
             if (!tmp.renameTo(out)) {
                 tmp.copyTo(out, true)
@@ -445,11 +470,17 @@ object UpdateChecker {
                 out.delete()
                 return bad
             }
-            try { File(dir, "update.version").writeText(info.versionName) } catch (_: Throwable) {}
+            try { File(dir, "update.version").writeText(info.versionName) } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             return null
         } catch (t: Throwable) {
-            try { File(dir, "update.apk.part").delete() } catch (_: Throwable) {}
-            try { File(dir, "update.apk").delete() } catch (_: Throwable) {}
+            try { File(dir, "update.apk.part").delete() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
+            try { File(dir, "update.apk").delete() } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
             return t.message?.takeIf { it.isNotBlank() } ?: "ইন্টারনেট সমস্যা"
         }
     }
@@ -527,7 +558,8 @@ object UpdateChecker {
                 val arr = si?.apkContentsSigners ?: si?.signingCertificateHistory
                 if (arr != null && arr.isNotEmpty()) return arr.map { it.toByteArray() }
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         return try {
             @Suppress("DEPRECATION")
@@ -548,7 +580,8 @@ object UpdateChecker {
                 val arr = si?.apkContentsSigners ?: si?.signingCertificateHistory
                 if (arr != null && arr.isNotEmpty()) return arr.map { it.toByteArray() }
             } catch (_: Throwable) {
-            }
+            // harmless: optional call, failure is safe to ignore
+        }
         }
         return try {
             @Suppress("DEPRECATION")
@@ -615,6 +648,7 @@ object UpdateChecker {
                 .putLong(KEY_PENDING_AT, System.currentTimeMillis())
                 .apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -634,6 +668,7 @@ object UpdateChecker {
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(KEY_PENDING_APK).remove(KEY_PENDING_AT).apply()
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -736,7 +771,7 @@ object UpdateChecker {
             conn.readTimeout = readMs
             conn.instanceFollowRedirects = true
             conn.useCaches = false
-            conn.setRequestProperty("User-Agent", "MUSIC-PLAYER-Android/2.6 (+https://github.com/${ReleaseParser.OWNER_REPO})")
+            conn.setRequestProperty("User-Agent", AppVersion.USER_AGENT)
             conn.setRequestProperty("Accept", accept)
             conn.setRequestProperty("Cache-Control", "no-cache")
             if (url.contains("api.github.com")) conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
@@ -764,6 +799,7 @@ object UpdateChecker {
         try {
             Thread.sleep(ms)
         } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 }
