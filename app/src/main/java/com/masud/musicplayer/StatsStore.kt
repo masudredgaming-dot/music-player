@@ -10,8 +10,10 @@ import org.json.JSONObject
 object StatsStore {
     private const val PREFS = "listening_stats_v3"
     private const val KEY_SNAPSHOT = "snapshot"
+    private const val KEY_HISTORY = "history"
 
     private var app: Context? = null
+    private var historyList: ArrayList<HistoryMath.Entry>? = null
     private var snap: StatsMath.Snapshot = StatsMath.Snapshot()
     private var loaded = false
     private var bufferMs = 0L
@@ -63,6 +65,43 @@ object StatsStore {
         init(context)
         snap = StatsMath.addPlay(snap, songId)
         save(context)
+        // v4.0.0 recent plays: newest first, capped at HistoryMath.MAX.
+        val now = System.currentTimeMillis()
+        val next = HistoryMath.add(history(context), songId, now)
+        historyList = ArrayList(next)
+        saveHistory(context)
+    }
+
+    /** v4.0.0 recent plays, newest first. */
+    fun history(context: Context): List<HistoryMath.Entry> {
+        init(context)
+        val cached = historyList
+        if (cached != null) return cached
+        val loaded = ArrayList<HistoryMath.Entry>()
+        try {
+            val raw = prefs(context).getString(KEY_HISTORY, null)
+            if (!raw.isNullOrBlank()) {
+                val arr = org.json.JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optLong("id", -1L)
+                    val at = o.optLong("at", 0L)
+                    if (id >= 0L && at > 0L) loaded.add(HistoryMath.Entry(id, at))
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        historyList = loaded
+        return loaded
+    }
+
+    private fun saveHistory(context: Context) {
+        try {
+            val arr = org.json.JSONArray()
+            historyList?.forEach { e -> arr.put(JSONObject().put("id", e.songId).put("at", e.atMs)) }
+            prefs(context).edit().putString(KEY_HISTORY, arr.toString()).apply()
+        } catch (_: Throwable) {
+        }
     }
 
     fun reset(context: Context) {
@@ -70,6 +109,8 @@ object StatsStore {
         bufferMs = 0L
         snap = StatsMath.Snapshot()
         save(context)
+        historyList = ArrayList()
+        saveHistory(context)
     }
 
     private fun save(context: Context) {

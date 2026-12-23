@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 3.0.0 (versionCode 23)  
+**Version:** 4.0.0 (versionCode 24)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,64 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 4.0.0
+
+Version 4.0.0 is a premium upgrade: the Feature Guide crash is fixed, the look is richer,
+motion is smoother and new features are added. Every v3.0.0 and older feature still works.
+
+1. **Guide crash fixed (real bug, found and verified).** The Guide screen closed the app as
+   soon as it opened. `GuideActivity` created its `GuideAdapter` as a field, and the adapter
+   read `resources` in its constructor. That runs before Android calls `Activity.attach()`,
+   so `mBase` was null and Android threw:
+   `NullPointerException: Cannot invoke "android.content.Context.getResources()" because "this.mBase" is null`.
+   The adapter and its density value are now created lazily after attach, and section headers
+   get proper `AbsListView.LayoutParams`. Verified with Robolectric JVM tests: the Guide
+   opens, all 72 rows bind, draw and click, search (English and Bengali) filters the list,
+   and every action button runs without a crash.
+2. **Auto DJ (Smart Continuation).** When a queue ends and Auto DJ is on, the app appends
+   more songs: same artist first, then same album, then favorites, then the rest of the
+   library. Unfav songs are never picked and no song repeats in the same session. Turn it on
+   in Settings, or use "Play similar (Auto DJ)" in every song menu. The picker is pure code
+   in `V4Core.kt` (`AutoDjMath`) with 21 JVM checks.
+3. **Recent plays history.** Every play is saved with its time (up to 60 entries, local).
+   Listening Stats has a new RECENT PLAYS card with "just now", "12 min ago", "3 hr ago",
+   "yesterday" and so on. Reset clears it too.
+4. **Notification Favorite action.** The playback notification has a Favorite / Unfavorite
+   button for the playing song. It works without opening the app and shows a short toast.
+5. **Home search bar and greeting.** A new search pill at the top of Home opens Global Search
+   in one tap. The home subtitle now greets you by time of day: Good morning, Good afternoon,
+   Good evening or Good night.
+6. **Cache cleaner.** Settings > Cache & temp files shows the cache size and clears artwork
+   previews and temp files in one tap, with the freed size in a toast. Songs, downloads,
+   playlists and favorites are not touched. `StorageMath` formats the sizes and is JVM tested.
+7. **4 new theme presets, 12 in total.** Royal Crimson, Rose Gold, Cyber Lime and Electric
+   Cobalt join the 8 existing presets. Each has its own dark and light base, card, text and
+   stroke colours.
+8. **Premium backdrop.** The live background now has soft glowing stars that twinkle and a
+   slow light sheen over the aurora ribbons. With Animations off or Low power on, everything
+   stays still.
+9. **More motion.** The Listening Stats bar chart grows in with an ease-out animation,
+   Home adds the search pill to its entrance stagger, and Now Playing has a new gesture:
+   swipe up on the record to open the Queue. Tap, swipe left and swipe right still work.
+10. **Guide and What's new updated.** The Bengali guide has a new "নতুন (v4.0.0)" group with
+    8 entries (Auto DJ, Recent plays, Notification favorite, Home search, Cache cleaner,
+    12 themes, swipe up for queue, guide crash fix). The one-time What's new card on Home
+    shows the 11 v4.0.0 notes. About and the update check read version 4.0.0.
+11. **Version 4.0.0 (versionCode 24).** Same package `com.masud.musicplayer`, minSdk 24,
+    targetSdk 34, same fixed debug key (SHA-256
+    `06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda`), so it installs over
+    v3.0.0 and older. No new libraries: `dependencies { }` is still empty and `build.sh` is
+    unchanged.
+
+**Tests for v4.0.0:**
+- `jvm-tests/Test40.kt`: 72 PASS, 0 FAIL (Auto DJ order, blocked songs, duplicates, limits,
+  history cap and labels, byte formatting, 12 presets, What's new notes, version compare).
+- `jvm-tests/Test30.kt`: 116 PASS, 0 FAIL (updated for 12 presets). `Test26.kt`: 70 PASS, 0 FAIL.
+- Robolectric UI smoke tests (run from a temporary copy, not shipped in the app):
+  GuideActivity opens and all 72 rows bind, draw and click, search and action buttons work;
+  MainActivity opens Home and Settings, the Auto DJ switch and Cache row exist and respond;
+  Listening Stats saves and shows plays and history; 9 other screens open and draw.
 
 ## What is new in 3.0.0
 
@@ -267,6 +325,19 @@ Screenshots are not included in this repository.
 
 ## Features
 
+### New in 4.0.0 (all free, all real)
+- Feature Guide crash fixed (lazy adapter) and verified row by row.
+- Auto DJ: similar songs are added when the queue ends (same artist, album, favorites),
+  with a Settings switch and "Play similar (Auto DJ)" in every song menu.
+- Recent plays list with relative time inside Listening Stats.
+- Favorite / Unfavorite action in the playback notification.
+- Home search bar (opens Global Search) and time-of-day greeting.
+- Cache size and one-tap cache cleaner in Settings.
+- 4 new theme presets (12 total): Royal Crimson, Rose Gold, Cyber Lime, Electric Cobalt.
+- Premium backdrop layer with glowing stars and a slow light sheen.
+- Animated Stats bar chart and a swipe-up-to-queue gesture on Now Playing.
+- New Bengali guide group "নতুন (v4.0.0)" and new What's new card notes.
+
 ### New in 3.0.0 (all free, all real)
 - New adaptive app icon (vector foreground, gradient background, monochrome layer) plus
   legacy PNGs, and a matching splash mark.
@@ -485,6 +556,10 @@ sent only to the site you paste.
 
 ## Known limits
 
+- **Auto DJ** picks songs by artist, album and favorites. It does not analyse audio or
+  tempo. It never picks Unfav songs and never repeats a song that is already in the queue.
+- **Cache cleaner** clears only the app cache folders (artwork previews, temp files). Your
+  songs, downloads, playlists and settings stay.
 - **Downloader sites change.** YouTube, Facebook, Instagram, TikTok, SoundCloud and X change
   their pages and protection from time to time. The downloader uses plain HTTPS without a
   JavaScript engine. When a site returns something it cannot read, the card shows the real

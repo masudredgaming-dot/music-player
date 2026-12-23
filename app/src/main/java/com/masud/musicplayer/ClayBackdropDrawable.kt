@@ -290,6 +290,33 @@ class ClayBackdropDrawable : Drawable() {
             canvas.drawRect(0f, 0f, w, h, texturePaint)
         }
 
+        // v4.0.0 premium layer: a slow light sheen and soft glowing stars.
+        val sheen = ribbonPaint
+        val sheenPhase = if (driftOn) phase / (2f * Math.PI.toFloat()) else 0.25f
+        val sheenX = w * (((sheenPhase % 1f) * 1.6f) - 0.30f)
+        sheen.shader = LinearGradient(
+            sheenX, 0f, sheenX + w * 0.45f, h * 0.35f,
+            intArrayOf(0, ThemeManager.withAlpha(Color.WHITE, if (p.dark) 0.055f else 0.10f), 0),
+            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+        )
+        sheen.alpha = 255
+        canvas.drawRect(0f, 0f, w, h, sheen)
+        sheen.shader = null
+        val starPaint = texturePaint
+        val starCount = if (p.dark) 18 else 10
+        val starColor = if (p.dark) Color.WHITE else ThemeManager.blend(p.accent, Color.WHITE, 0.35f)
+        val starT = if (driftOn) phase else 0f
+        starPaint.shader = null
+        for (k in 0 until starCount) {
+            val fx = ((k * 37 + 11) % 100) / 100f
+            val fy = ((k * 61 + 23) % 100) / 100f
+            val tw = 0.35f + 0.65f * Math.abs(sin(starT * 1.6f + k * 1.7f))
+            val sr = (0.9f + (k % 3) * 0.55f) * densityHint
+            starPaint.color = ThemeManager.withAlpha(starColor, (if (p.dark) 0.30f else 0.15f) * tw)
+            canvas.drawCircle(fx * w, fy * h * 0.82f, sr, starPaint)
+        }
+        starPaint.alpha = 255
+
         paint.alpha = 255
         paint.shader = vignette
         canvas.drawRect(0f, 0f, w, h, paint)

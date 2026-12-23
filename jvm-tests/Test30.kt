@@ -162,14 +162,14 @@ fun main() {
     check("resume save near end -1", ResumeMath.positionToSave(600_000L, 599_000L) == -1L)
 
     // ---------- Themes ----------
-    check("8 theme presets", ThemePresets.all.size == 8, "${ThemePresets.all.size}")
-    check("theme ids unique", ThemePresets.all.map { it.id }.toSet().size == 8)
+    check("8 theme presets", ThemePresets.all.size == 12, "${ThemePresets.all.size}")
+    check("theme ids unique", ThemePresets.all.map { it.id }.toSet().size == 12)
     check("new theme galaxy", ThemePresets.find(ThemePresets.GALAXY).label == "Galaxy Violet")
     check("new theme forest", ThemePresets.find(ThemePresets.FOREST).label == "Forest Mint")
     check("new theme candy", ThemePresets.find(ThemePresets.CANDY).label == "Candy Rose")
     check("new theme gold", ThemePresets.find(ThemePresets.GOLD).label == "Golden Amber")
     check("theme find fallback", ThemePresets.find("nope").id == ThemePresets.NEON)
-    check("theme next wraps", ThemePresets.next(ThemePresets.GOLD).id == ThemePresets.NEON)
+    check("theme next wraps", ThemePresets.next(ThemePresets.COBALT).id == ThemePresets.NEON)
     check("theme next advances", ThemePresets.next(ThemePresets.MONO).id == ThemePresets.GALAXY)
     check("theme accent differs dark/light", ThemePresets.accent(ThemePresets.GALAXY, true) != ThemePresets.accent(ThemePresets.GALAXY, false))
     check("theme labels non blank", ThemePresets.all.all { it.label.isNotBlank() && it.blurb.isNotBlank() })

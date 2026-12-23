@@ -32,6 +32,7 @@ class ListeningStatsActivity : Activity() {
     private lateinit var artistsBox: LinearLayout
     private lateinit var albumsBox: LinearLayout
     private lateinit var songsBox: LinearLayout
+    private lateinit var historyBox: LinearLayout
     private var uiReady = false
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -143,6 +144,17 @@ class ListeningStatsActivity : Activity() {
         topCard.addView(albumsBox)
         col.addView(topCard, LinearLayout.LayoutParams(-1, -2))
 
+        // v4.0.0 recent plays card
+        val historyCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        }
+        historyCard.addView(label("RECENT PLAYS", this))
+        historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        historyCard.addView(historyBox)
+        col.addView(historyCard, LinearLayout.LayoutParams(-1, -2))
+
         // reset
         val reset = Button(this).apply {
             text = "Reset stats"
@@ -152,7 +164,7 @@ class ListeningStatsActivity : Activity() {
         }
         col.addView(reset, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(18) })
         col.addView(TextView(this).apply {
-            text = "Resetting clears the listening time, the play counts in Playlist → Most Played and this chart."
+            text =             "Resetting clears the listening time, recent plays, the play counts in Playlist → Most Played and this chart."
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(8), dp(4), 0)
@@ -249,6 +261,19 @@ class ListeningStatsActivity : Activity() {
             StatsMath.topN(albumCounts, 5).map { (k, n) -> (albumNames[k] ?: "Unknown album") to "$n play" + (if (n == 1) "" else "s") },
             "No album data yet."
         )
+
+        // v4.0.0 recent plays with relative time.
+        val history = HistoryMath.latest(StatsStore.history(this), 15)
+        val now = System.currentTimeMillis()
+        fillTop(
+            historyBox,
+            history.map { e ->
+                val s = LibraryRepository.songById(e.songId)
+                val name = if (s != null) "${s.uiTitle} — ${s.uiArtist.ifBlank { "Unknown" }}" else "Removed song"
+                name to HistoryMath.relativeLabel(e.atMs, now)
+            },
+            "No plays yet. Start a song and it will appear here."
+        )
     }
 
     private fun fillTop(box: LinearLayout, rows: List<Pair<String, String>>, empty: String) {
@@ -318,10 +343,36 @@ class ListeningStatsActivity : Activity() {
         private var palette: ThemeManager.Palette = ThemeManager.palette(context)
         private val rect = RectF()
 
+        // v4.0.0: bars grow in with a short ease-out when the chart is shown.
+        private var grow = 1f
+        private var growAnim: android.animation.ValueAnimator? = null
+
         fun setData(data: List<Pair<Long, Long>>, p: ThemeManager.Palette) {
             values = data
             palette = p
-            if (isAttachedToWindow) invalidate() else invalidate()
+            try { growAnim?.cancel() } catch (_: Throwable) {}
+            growAnim = null
+            if (isAttachedToWindow && !UserData.effectsOff(context)) {
+                val a = android.animation.ValueAnimator.ofFloat(0f, 1f)
+                a.duration = 560L
+                a.interpolator = android.view.animation.DecelerateInterpolator()
+                a.addUpdateListener {
+                    grow = it.animatedValue as Float
+                    invalidate()
+                }
+                grow = 0f
+                growAnim = a
+                a.start()
+            } else {
+                grow = 1f
+            }
+            invalidate()
+        }
+
+        override fun onDetachedFromWindow() {
+            try { growAnim?.cancel() } catch (_: Throwable) {}
+            growAnim = null
+            super.onDetachedFromWindow()
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -349,8 +400,9 @@ class ListeningStatsActivity : Activity() {
                 rect.set(cx - barW / 2f, 4f * d, cx + barW / 2f, chartH - 4f * d)
                 canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)
                 // bar
-                if (value > 0L) {
-                    val bh = ((chartH - 8f * d) * frac).coerceAtLeast(6f * d)
+                val growNow = grow.coerceIn(0f, 1f)
+                if (value > 0L && growNow > 0.01f) {
+                    val bh = maxOf(((chartH - 8f * d) * frac * growNow), 2f * d)
                     val top = chartH - 4f * d - bh
                     rect.set(cx - barW / 2f, top, cx + barW / 2f, chartH - 4f * d)
                     paint.shader = android.graphics.LinearGradient(
@@ -362,7 +414,7 @@ class ListeningStatsActivity : Activity() {
                     canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)
                     paint.shader = null
                     // value label above the bar when it is the tallest or big enough
-                    if (value == maxVal || frac > 0.55f) {
+                    if (growNow > 0.75f && (value == maxVal || frac > 0.55f)) {
                         textPaint.textSize = 9.5f * d
                         textPaint.color = p.textSecondary
                         canvas.drawText(StatsMath.formatListening(value), cx, (top - 3f * d).coerceAtLeast(9f * d), textPaint)

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.EditText
 import android.widget.Toast
+import java.io.File
 import java.util.Locale
 
 fun audioPermission(): String =
@@ -55,6 +56,8 @@ fun showSongMenu(context: Context, song: Song, extras: List<Pair<String, () -> U
             Player.enqueueLast(context, song)
             if (Player.current != null) context.toast("\"${song.uiTitle}\" added to queue")
         },
+        // v4.0.0 Auto DJ: start from this song and queue similar songs.
+        "Play similar (Auto DJ)" to { Player.playRadio(context, song) },
         "Add to playlist" to { showAddToPlaylistDialog(context, song.id) },
         "Lyrics" to { LyricsActivity.start(context, song) },
         "Start from beginning" to {
@@ -68,6 +71,34 @@ fun showSongMenu(context: Context, song: Song, extras: List<Pair<String, () -> U
         .setTitle(song.uiTitle)
         .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
         .show()
+}
+
+/** Total size of the files inside a cache folder. Never throws. */
+fun dirSize(dir: File?): Long {
+    if (dir == null || !dir.exists()) return 0L
+    return try {
+        dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    } catch (_: Throwable) {
+        0L
+    }
+}
+
+/** Deletes the contents of a cache folder but keeps the folder itself. Never throws. */
+fun clearDirContents(dir: File?): Long {
+    if (dir == null || !dir.exists()) return 0L
+    var freed = 0L
+    try {
+        val children = dir.listFiles() ?: return 0L
+        for (child in children) {
+            try {
+                freed += if (child.isDirectory) dirSize(child) else child.length()
+                child.deleteRecursively()
+            } catch (_: Throwable) {
+            }
+        }
+    } catch (_: Throwable) {
+    }
+    return freed
 }
 
 fun showAddToPlaylistDialog(context: Context, songId: Long) {

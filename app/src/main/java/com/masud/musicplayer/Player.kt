@@ -325,6 +325,51 @@ object Player {
         return ms
     }
 
+    // ---- v4.0.0 Auto DJ: keep the music going when the queue ends ----
+
+    /**
+     * Appends similar songs to the end of the queue: same artist first, then same album,
+     * then favorites, then anything else. Blocked (Unfav) songs are skipped. The seed is
+     * [seed] or the current song. Returns how many songs were added.
+     */
+    fun extendQueueWithSimilar(limit: Int = AutoDjMath.DEFAULT_BATCH, seed: Song? = null): Int {
+        return try {
+            val ctx = appContext ?: return 0
+            val cur = seed ?: current ?: return 0
+            val all = LibraryRepository.songs
+            if (all.isEmpty() || queue.isEmpty()) return 0
+            val avoid = HashSet<Long>()
+            for (s in queue) avoid.add(s.id)
+            avoid.add(cur.id)
+            val tracks = all.map { AutoDjMath.Track(it.id, it.artist, it.album, isBlocked(it)) }
+            val seedTrack = AutoDjMath.Track(cur.id, cur.artist, cur.album, false)
+            val ids = AutoDjMath.nextBatch(seedTrack, tracks, avoid, UserData.favorites(ctx).toSet(), limit)
+            val addedSongs = ArrayList<Song>()
+            for (id in ids) {
+                val s = all.firstOrNull { it.id == id } ?: continue
+                if (isBlocked(s)) continue
+                if (queue.none { it.id == s.id }) addedSongs.add(s)
+            }
+            if (addedSongs.isEmpty()) return 0
+            queue.addAll(addedSongs)
+            rebuildOrder(currentQueueIndex(), true)
+            changed()
+            addedSongs.size
+        } catch (t: Throwable) {
+            CrashLog.handled(appContext, t, "auto dj")
+            0
+        }
+    }
+
+    /** "Play similar (Auto DJ)": plays [song] and fills the queue with similar songs. */
+    fun playRadio(context: Context, song: Song) {
+        init(context)
+        val ctx = appContext ?: return
+        if (isBlocked(song)) playManual(ctx, song, listOf(song)) else playList(ctx, listOf(song), 0, false)
+        val added = extendQueueWithSimilar(10, song)
+        ctx.toast(if (added > 0) "Auto DJ added $added similar songs" else "No more similar songs to add")
+    }
+
     // ---- v3.0.0 light play ticker: A-B loop, resume save, listening stats ----
 
     private val playTicker = object : Runnable {
@@ -962,7 +1007,15 @@ object Player {
             return
         }
         if (nextPlayerReady && promoteGapless()) return
-        if (!advance()) stopAtEnd()
+        if (!advance()) {
+            // v4.0.0 Auto DJ: when the queue ends and the switch is on, add similar songs and keep going.
+            val ctx = appContext
+            val autoDjOn = ctx != null && UserData.autoDj(ctx)
+            if (AutoDjMath.shouldExtend(autoDjOn, repeat == REPEAT_ONE, song != null)) {
+                if (extendQueueWithSimilar() > 0 && advance()) return
+            }
+            stopAtEnd()
+        }
     }
 
     private fun stopAtEnd() {

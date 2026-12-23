@@ -189,6 +189,35 @@ object ThemeManager {
                     inputBase = rgb(42, 30, 14); vinylBaseTop = rgb(58, 44, 22); vinylBaseBottom = rgb(12, 8, 4)
                     secondary = rgb(248, 228, 190); muted = rgb(200, 172, 124); iconSecondary = rgb(238, 204, 140)
                 }
+                // v4.0.0 premium presets
+                ThemePresets.CRIMSON -> {
+                    baseTop = rgb(26, 6, 12); baseBottom = rgb(58, 10, 20)
+                    cardBaseTop = rgb(58, 16, 26); cardBaseBottom = rgb(28, 8, 13)
+                    raisedBaseTop = rgb(76, 22, 34); raisedBaseBottom = rgb(38, 11, 18)
+                    inputBase = rgb(54, 16, 24); vinylBaseTop = rgb(68, 24, 34); vinylBaseBottom = rgb(12, 4, 6)
+                    secondary = rgb(250, 214, 219); muted = rgb(206, 150, 158); iconSecondary = rgb(244, 168, 176)
+                }
+                ThemePresets.ROSE -> {
+                    baseTop = rgb(26, 14, 18); baseBottom = rgb(54, 28, 36)
+                    cardBaseTop = rgb(56, 32, 40); cardBaseBottom = rgb(28, 15, 20)
+                    raisedBaseTop = rgb(74, 44, 54); raisedBaseBottom = rgb(38, 20, 26)
+                    inputBase = rgb(52, 30, 38); vinylBaseTop = rgb(66, 40, 48); vinylBaseBottom = rgb(12, 6, 8)
+                    secondary = rgb(250, 226, 230); muted = rgb(206, 166, 174); iconSecondary = rgb(246, 186, 196)
+                }
+                ThemePresets.LIME -> {
+                    baseTop = rgb(10, 18, 6); baseBottom = rgb(24, 40, 10)
+                    cardBaseTop = rgb(28, 44, 14); cardBaseBottom = rgb(14, 22, 8)
+                    raisedBaseTop = rgb(40, 62, 20); raisedBaseBottom = rgb(20, 32, 11)
+                    inputBase = rgb(26, 40, 12); vinylBaseTop = rgb(38, 58, 20); vinylBaseBottom = rgb(6, 10, 3)
+                    secondary = rgb(226, 244, 200); muted = rgb(168, 194, 138); iconSecondary = rgb(190, 232, 130)
+                }
+                ThemePresets.COBALT -> {
+                    baseTop = rgb(6, 10, 28); baseBottom = rgb(12, 26, 66)
+                    cardBaseTop = rgb(18, 32, 68); cardBaseBottom = rgb(9, 16, 36)
+                    raisedBaseTop = rgb(28, 48, 92); raisedBaseBottom = rgb(14, 24, 50)
+                    inputBase = rgb(16, 30, 62); vinylBaseTop = rgb(26, 46, 88); vinylBaseBottom = rgb(5, 8, 20)
+                    secondary = rgb(208, 222, 252); muted = rgb(148, 168, 212); iconSecondary = rgb(168, 192, 250)
+                }
             }
             val bgTop = shiftColor(baseTop, shift)
             val bgBottom = shiftColor(baseBottom, shift / 2)
@@ -283,6 +312,35 @@ object ThemeManager {
                     inputBase = rgb(255, 246, 226); vinylBaseTop = rgb(255, 252, 242); vinylBaseBottom = rgb(248, 228, 194)
                     primary = rgb(48, 30, 8); secondary = rgb(122, 88, 32); muted = rgb(160, 126, 70)
                     iconSecondary = rgb(160, 126, 70); strokeBase = rgb(242, 204, 140)
+                }
+                // v4.0.0 premium presets (light mode)
+                ThemePresets.CRIMSON -> {
+                    baseTop = rgb(255, 244, 246); baseBottom = rgb(255, 206, 214)
+                    cardBaseBottom = rgb(255, 226, 232); raisedBaseBottom = rgb(255, 230, 236)
+                    inputBase = rgb(255, 236, 240); vinylBaseTop = rgb(255, 246, 248); vinylBaseBottom = rgb(248, 214, 220)
+                    primary = rgb(52, 10, 18); secondary = rgb(124, 56, 68); muted = rgb(164, 104, 116)
+                    iconSecondary = rgb(164, 104, 116); strokeBase = rgb(255, 170, 182)
+                }
+                ThemePresets.ROSE -> {
+                    baseTop = rgb(255, 246, 248); baseBottom = rgb(255, 222, 228)
+                    cardBaseBottom = rgb(255, 232, 236); raisedBaseBottom = rgb(255, 236, 240)
+                    inputBase = rgb(255, 240, 243); vinylBaseTop = rgb(255, 248, 250); vinylBaseBottom = rgb(246, 220, 226)
+                    primary = rgb(50, 20, 28); secondary = rgb(124, 72, 84); muted = rgb(164, 116, 126)
+                    iconSecondary = rgb(164, 116, 126); strokeBase = rgb(250, 186, 196)
+                }
+                ThemePresets.LIME -> {
+                    baseTop = rgb(248, 255, 238); baseBottom = rgb(224, 244, 196)
+                    cardBaseBottom = rgb(236, 250, 214); raisedBaseBottom = rgb(240, 252, 220)
+                    inputBase = rgb(240, 252, 222); vinylBaseTop = rgb(250, 255, 242); vinylBaseBottom = rgb(224, 242, 200)
+                    primary = rgb(24, 40, 8); secondary = rgb(72, 100, 40); muted = rgb(114, 140, 84)
+                    iconSecondary = rgb(114, 140, 84); strokeBase = rgb(180, 220, 130)
+                }
+                ThemePresets.COBALT -> {
+                    baseTop = rgb(240, 246, 255); baseBottom = rgb(204, 220, 252)
+                    cardBaseBottom = rgb(226, 236, 255); raisedBaseBottom = rgb(230, 240, 255)
+                    inputBase = rgb(234, 242, 255); vinylBaseTop = rgb(246, 250, 255); vinylBaseBottom = rgb(210, 224, 248)
+                    primary = rgb(12, 26, 60); secondary = rgb(54, 78, 132); muted = rgb(100, 124, 170)
+                    iconSecondary = rgb(100, 124, 170); strokeBase = rgb(160, 186, 240)
                 }
             }
             val bgTop = shiftColor(baseTop, shift)

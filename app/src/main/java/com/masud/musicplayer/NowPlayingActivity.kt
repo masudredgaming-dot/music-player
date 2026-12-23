@@ -133,7 +133,8 @@ class NowPlayingActivity : Activity() {
             render()
         }
         findViewById<View>(R.id.btn_back).setOnClickListener { finishWithMotion() }
-        // Gestures on the record: tap = play/pause, swipe left = next, swipe right = previous.
+        // Gestures on the record: tap = play/pause, swipe left = next, swipe right = previous,
+        // swipe up = open queue (v4.0.0).
         installDiscGestures()
         // Quick win: swipe down anywhere on the background to close Now Playing.
         installSwipeDownToClose()
@@ -248,6 +249,11 @@ class NowPlayingActivity : Activity() {
                     if (event.actionMasked == MotionEvent.ACTION_UP && dt < 700L) {
                         try {
                             when {
+                                // v4.0.0: swipe up on the record opens the queue.
+                                dy < -slop && kotlin.math.abs(dy) > kotlin.math.abs(dx) -> {
+                                    toast("Queue")
+                                    startActivity(android.content.Intent(this, QueueActivity::class.java))
+                                }
                                 kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy) -> {
                                     if (dx < 0) {
                                         toast("Next")

@@ -1,6 +1,6 @@
 package com.masud.musicplayer
 
-/** Theme presets: v2.4 added 4, v3.0.0 adds 4 more (8 colourful presets in total). */
+/** Theme presets: v2.4 added 4, v3.0.0 added 4, v4.0.0 adds 4 more (12 colourful presets in total). */
 data class ThemePreset(
     val id: String,
     val label: String,
@@ -18,6 +18,10 @@ object ThemePresets {
     const val FOREST = "forest"
     const val CANDY = "candy"
     const val GOLD = "gold"
+    const val CRIMSON = "crimson"
+    const val ROSE = "rose"
+    const val LIME = "lime"
+    const val COBALT = "cobalt"
 
     val all: List<ThemePreset> = listOf(
         ThemePreset(
@@ -51,6 +55,23 @@ object ThemePresets {
         ThemePreset(
             GOLD, "Golden Amber", "Warm amber and honey gold on a dark brown night",
             0xFFFFB020.toInt(), 0xFFB26A00.toInt()
+        ),
+        // v4.0.0 premium presets
+        ThemePreset(
+            CRIMSON, "Royal Crimson", "Bold ruby red with velvet depth and a warm glow",
+            0xFFFF3B5C.toInt(), 0xFFC8102E.toInt()
+        ),
+        ThemePreset(
+            ROSE, "Rose Gold", "Soft rose gold with a warm blush shimmer",
+            0xFFFF8FA3.toInt(), 0xFFC94F6D.toInt()
+        ),
+        ThemePreset(
+            LIME, "Cyber Lime", "Electric lime with a dark neon edge",
+            0xFFB6F23A.toInt(), 0xFF4D7C0F.toInt()
+        ),
+        ThemePreset(
+            COBALT, "Electric Cobalt", "Crisp electric blue with a cool deep glow",
+            0xFF5B8CFF.toInt(), 0xFF1D4ED8.toInt()
         )
     )
 

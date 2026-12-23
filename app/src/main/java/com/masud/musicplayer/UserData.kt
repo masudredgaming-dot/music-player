@@ -329,6 +329,7 @@ object UserData {
     const val OPT_HAPTICS = "haptics"
     const val OPT_ANIMATIONS = "animations"
     const val OPT_RESUME = "resume_long_tracks"
+    const val OPT_AUTO_DJ = "auto_dj"
 
     /** Cached Low power flag for drawables that have no Context. */
     @Volatile var lowPowerFlag: Boolean = false
@@ -347,6 +348,9 @@ object UserData {
     fun effectsOff(context: Context): Boolean = lowPower(context) || !animations(context)
 
     fun resumeLongTracks(context: Context): Boolean = optBool(context, OPT_RESUME, true)
+
+    /** v4.0.0 Auto DJ: keep playing similar songs when the queue ends. Off until you turn it on. */
+    fun autoDj(context: Context): Boolean = optBool(context, OPT_AUTO_DJ, false)
 
     @Volatile var effectsOffFlag: Boolean = false
 

@@ -41,7 +41,10 @@ class GuideActivity : Activity() {
     private lateinit var listView: ListView
     private lateinit var searchInput: EditText
     private lateinit var emptyView: TextView
-    private val adapter = GuideAdapter()
+    // v4.0.0 crash fix: the adapter needs the attached Activity context (resources), so it
+    // must be created lazily. Creating it as a field ran before attach() and crashed the
+    // Guide with NullPointerException on every open.
+    private val adapter: GuideAdapter by lazy { GuideAdapter() }
     private val items = ArrayList<GuideItem>()
 
     private sealed class GuideItem {
@@ -266,7 +269,7 @@ class GuideActivity : Activity() {
 
     private inner class GuideAdapter : BaseAdapter() {
 
-        private val density = resources.displayMetrics.density
+        private val density: Float by lazy { resources.displayMetrics.density }
         private var cachedKey = 0
         private var cardBg: Drawable? = null
         private var buttonBg: Drawable? = null
@@ -310,6 +313,7 @@ class GuideActivity : Activity() {
 
         private fun bindSection(convertView: View?, title: String): View {
             val tv = (convertView as? TextView) ?: TextView(this@GuideActivity).apply {
+                layoutParams = AbsListView.LayoutParams(-1, -2)
                 setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 letterSpacing = 0.06f

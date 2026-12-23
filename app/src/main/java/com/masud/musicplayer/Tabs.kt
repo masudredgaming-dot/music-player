@@ -83,9 +83,13 @@ class HomeTab : Fragment() {
         }
         head.findViewById<View>(R.id.whats_new_close).setOnClickListener {
             val ctx = context ?: return@setOnClickListener
-            UserData.markWhatsNewSeen(ctx, WhatsNew30.VERSION)
+            UserData.markWhatsNewSeen(ctx, WhatsNew40.VERSION)
             whatsNewDismissed = true
             ClayMotion.hide(head.findViewById(R.id.whats_new_card))
+        }
+        // v4.0.0: Home search pill opens Global Search.
+        head.findViewById<View>(R.id.home_search).setOnClickListener {
+            context?.let { SearchActivity.open(it) }
         }
         head.findViewById<View>(R.id.continue_card).setOnClickListener {
             context?.let { startActivity(Intent(it, NowPlayingActivity::class.java)) }
@@ -107,6 +111,7 @@ class HomeTab : Fragment() {
         ClayMotion.install(root)
         // One short stagger for the hero block; rows animate themselves when first bound.
         ClayMotion.stagger(
+            head.findViewById(R.id.home_search),
             head.findViewById(R.id.hero_card),
             head.findViewById(R.id.tile_all),
             head.findViewById(R.id.tile_recent)
@@ -191,9 +196,19 @@ class HomeTab : Fragment() {
         val snap = StatsStore.snapshot(ctx)
         head.findViewById<TextView>(R.id.stats_summary).text =
             "${StatsMath.formatListening(snap.totalMs)} • ${snap.plays} plays • tap to open"
+        // v4.0.0: greeting for the time of day (morning, afternoon, evening, night).
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greet = when {
+            hour < 5 -> "Good night"
+            hour < 12 -> "Good morning"
+            hour < 17 -> "Good afternoon"
+            hour < 21 -> "Good evening"
+            else -> "Good night"
+        }
+        head.findViewById<TextView>(R.id.home_subtitle).text = "$greet • Feel the music"
         val newCard = head.findViewById<View>(R.id.whats_new_card)
-        val showNew = !whatsNewDismissed && UserData.whatsNewSeen(ctx) != WhatsNew30.VERSION
-        head.findViewById<TextView>(R.id.whats_new_text).text = WhatsNew30.numberedText()
+        val showNew = !whatsNewDismissed && UserData.whatsNewSeen(ctx) != WhatsNew40.VERSION
+        head.findViewById<TextView>(R.id.whats_new_text).text = WhatsNew40.numberedText()
         newCard.visibility = if (showNew) View.VISIBLE else View.GONE
         ClayMotion.setVisible(head.findViewById(R.id.empty_text), all.isEmpty())
         head.findViewById<View>(R.id.empty_art)?.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
@@ -972,6 +987,39 @@ class SettingsTab : Fragment() {
         // v2.5: the Bengali Feature Guide sits at the very top of Settings.
         root.findViewById<View>(R.id.row_guide).setOnClickListener {
             GuideActivity.start(ctx)
+        }
+
+        // v4.0.0: Auto DJ switch and Cache cleaner.
+        val autoDjSwitch = root.findViewById<ToggleSwitchView>(R.id.row_auto_dj_switch)
+        val autoDjState = root.findViewById<TextView>(R.id.row_auto_dj_state)
+        fun renderAutoDj() {
+            val on = UserData.autoDj(ctx)
+            autoDjSwitch.setChecked(on)
+            autoDjState.text = if (on) "On • adds similar songs when the queue ends" else "Off • the queue stops at the end"
+        }
+        renderAutoDj()
+        root.findViewById<View>(R.id.row_auto_dj).setOnClickListener {
+            val on = !UserData.autoDj(ctx)
+            UserData.setOptBool(ctx, UserData.OPT_AUTO_DJ, on)
+            renderAutoDj()
+            ClayMotion.pulse(root.findViewById(R.id.row_auto_dj))
+            ctx.toast(if (on) "Auto DJ on: similar songs play when the queue ends" else "Auto DJ off")
+        }
+        val cacheState = root.findViewById<TextView>(R.id.row_cache_state)
+        val cacheDirs = { listOfNotNull(ctx.cacheDir, ctx.externalCacheDir, ctx.codeCacheDir) }
+        fun cacheBytes(): Long = cacheDirs().fold(0L) { acc, dir -> acc + dirSize(dir) }
+        fun renderCache() {
+            val n = cacheBytes()
+            cacheState.text = if (n <= 0L) "Empty • nothing to clear" else "${StorageMath.formatBytes(n)} • tap to clear"
+        }
+        renderCache()
+        root.findViewById<View>(R.id.row_cache).setOnClickListener {
+            val before = cacheBytes()
+            cacheDirs().forEach { dir -> clearDirContents(dir) }
+            val freed = (before - cacheBytes()).coerceAtLeast(0L)
+            renderCache()
+            ClayMotion.pulse(root.findViewById(R.id.row_cache))
+            ctx.toast(if (freed > 0L) "Cleared ${StorageMath.formatBytes(freed)} of cache" else "Cache is already empty")
         }
 
         val appearance = root.findViewById<TextView>(R.id.row_theme_state)

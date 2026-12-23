@@ -41,6 +41,8 @@ class PlaybackService : MediaBrowserService() {
         const val ACTION_NEXT = "com.masud.musicplayer.NEXT"
         const val ACTION_PREV = "com.masud.musicplayer.PREV"
         const val ACTION_STOP = "com.masud.musicplayer.STOP"
+        // v4.0.0: favorite / unfavorite the playing song from the notification.
+        const val ACTION_LIKE = "com.masud.musicplayer.LIKE"
         private const val CHANNEL_ID = "playback"
         private const val NOTIF_ID = 1
         private const val ROOT_ID = "root"
@@ -168,6 +170,25 @@ class PlaybackService : MediaBrowserService() {
                 ACTION_NEXT -> Player.next()
                 ACTION_PREV -> Player.previous()
                 ACTION_STOP -> Player.pause()
+                ACTION_LIKE -> {
+                    val song = Player.current
+                    if (song != null) {
+                        val nowFav = try {
+                            UserData.toggleFavorite(this, song.id)
+                        } catch (_: Throwable) {
+                            false
+                        }
+                        lastNotifiedSongId = -1L
+                        try {
+                            android.widget.Toast.makeText(
+                                this,
+                                if (nowFav) "Added to favorites" else "Removed from favorites",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
             }
             refresh()
         } catch (t: Throwable) {
@@ -335,6 +356,11 @@ class PlaybackService : MediaBrowserService() {
                 actionIntent(ACTION_PLAY_PAUSE, 2)
             )
             .addAction(R.drawable.ic_next, "Next", actionIntent(ACTION_NEXT, 3))
+            .addAction(
+                R.drawable.ic_heart,
+                if (song != null && isFavoriteSong(song)) "Unfavorite" else "Favorite",
+                actionIntent(ACTION_LIKE, 4)
+            )
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(session.sessionToken)
@@ -345,6 +371,12 @@ class PlaybackService : MediaBrowserService() {
             builder.setLargeIcon(bmp)
         }
         return builder.build()
+    }
+
+    private fun isFavoriteSong(song: Song): Boolean = try {
+        UserData.isFavorite(this, song.id)
+    } catch (_: Throwable) {
+        false
     }
 
     private fun actionIntent(action: String, code: Int): PendingIntent {

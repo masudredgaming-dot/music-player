@@ -1567,3 +1567,56 @@ NOT TESTED ON A REAL PHONE:
 - Installing v3.0.0 over v2.6.0, first-run What's new card, shortcuts on a real launcher,
   notification/lock-screen progress, A-B loop sound, resume memory, stats collection,
   downloads with the new folder and visual look/smoothness on a 4 GB phone.
+
+
+================================================================================
+MUSIC PLAYER v4.0.0 (versionCode 24) - "Premium Upgrade"
+================================================================================
+
+REAL BUG FIX (Guide crash):
+- GuideActivity created GuideAdapter as a field. GuideAdapter read resources in its
+  constructor, before Activity.attach() sets mBase. Opening the Guide threw
+  NullPointerException: Cannot invoke "android.content.Context.getResources()" because
+  "this.mBase" is null. Reproduced with a Robolectric test on v3.0.0 sources.
+- Fix: adapter is created lazily (by lazy), adapter density is lazy, and section header
+  TextViews get AbsListView.LayoutParams(-1, -2).
+
+NEW FILES:
+- app/src/main/java/com/masud/musicplayer/V4Core.kt: AutoDjMath, HistoryMath, StorageMath,
+  WhatsNew40 (pure logic, no Android imports).
+- jvm-tests/Test40.kt: 72 checks for the v4.0.0 logic.
+
+CHANGED FILES:
+- Player.kt: extendQueueWithSimilar(), playRadio(), Auto DJ hook in onCompleted().
+- UserData.kt: OPT_AUTO_DJ switch, autoDj().
+- StatsStore.kt: recent plays history (60 entries, JSON, cleared on Reset).
+- ListeningStatsActivity.kt: RECENT PLAYS card, animated bar chart grow-in.
+- PlaybackService.kt: ACTION_LIKE notification Favorite / Unfavorite button.
+- NowPlayingActivity.kt: swipe up on the record opens Queue.
+- Utils.kt: "Play similar (Auto DJ)" song menu item; dirSize() and clearDirContents().
+- Tabs.kt: Home search pill, greeting, WhatsNew40 card; Settings Auto DJ switch and
+  Cache cleaner handlers.
+- ThemePresets.kt + ThemeManager.kt: 4 new presets CRIMSON, ROSE, LIME, COBALT (12 total)
+  with dark and light palettes.
+- ClayBackdropDrawable.kt: premium layer (glowing stars + drifting light sheen).
+- GuideData.kt: APP_VERSION 4.0.0, new whatsNew list, 8 new features in "নতুন (v4.0.0)".
+- res/layout/home_header.xml: home_subtitle id, home_search pill.
+- res/layout/fragment_settings.xml: new "নতুন (v4.0.0)" section with row_auto_dj and row_cache.
+- app/build.gradle.kts: versionCode 24, versionName 4.0.0.
+- README.md: version line, What is new in 4.0.0, New in 4.0.0 features, known limits.
+
+VERIFICATION:
+- assembleDebug: BUILD SUCCESSFUL.
+- JVM tests: Test40 72 PASS / 0 FAIL; Test30 116 PASS / 0 FAIL; Test26 70 PASS / 0 FAIL.
+- Robolectric smoke tests (temporary test copy, not shipped): GuideActivity opens, 72 rows
+  bind/draw/click, search and all action buttons work; MainActivity Home + Settings work,
+  Auto DJ and Cache rows respond; Listening Stats records plays and history; 9 more
+  activities open and draw. All passed.
+- APK badging: package com.masud.musicplayer, versionCode 24, versionName 4.0.0,
+  minSdk 24, targetSdk 34.
+- apksigner: SHA-256 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda.
+
+NOT TESTED ON A REAL PHONE:
+- Installing v4.0.0 over v3.0.0, the real touch feel of swipe up for queue, notification
+  Favorite button on a device, Auto DJ sound flow at the end of a real queue, cache
+  clearing on real storage, the new stars/sheen look and smoothness on a 4 GB phone.
