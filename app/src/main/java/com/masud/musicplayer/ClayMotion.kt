@@ -100,7 +100,8 @@ object ClayMotion {
     }
 
     fun lowPower(view: View): Boolean = try {
-        UserData.lowPower(view.context)
+        // v3.0.0: the Animations switch also turns every motion effect off.
+        UserData.effectsOffFlag || UserData.effectsOff(view.context)
     } catch (_: Throwable) {
         false
     }

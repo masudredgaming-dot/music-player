@@ -73,7 +73,7 @@ class DownloadService : Service() {
                 val n = builder
                     .setSmallIcon(R.drawable.ic_download)
                     .setContentTitle("Download complete")
-                    .setContentText("${task.title} saved to Music+")
+                    .setContentText("${task.title} saved to ${UserData.downloadsFolder(ctx)}")
                     .setContentIntent(pi)
                     .setAutoCancel(true)
                     .setColor(ThemeManager.notificationAccent(ctx))

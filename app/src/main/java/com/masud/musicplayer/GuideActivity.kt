@@ -203,6 +203,8 @@ class GuideActivity : Activity() {
                 GuideAction.OPEN_PERMISSIONS -> startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 )
+                GuideAction.OPEN_STATS -> startActivity(Intent(this, ListeningStatsActivity::class.java))
+                GuideAction.OPEN_SEARCH -> SearchActivity.open(this)
                 GuideAction.OPEN_UPDATES -> startActivity(Intent(this, UpdateCenterActivity::class.java))
             }
         } catch (t: Throwable) {
@@ -221,14 +223,23 @@ class GuideActivity : Activity() {
 
     /** Same real sleep timer dialog as Settings, opened directly from the guide. */
     private fun showSleepTimerDialog() {
-        val choices = arrayOf("5 minutes", "30 minutes", "1 hour", "Custom…", "Turn off timer")
+        val presets = SleepTimerMath.presets
+        val choices = Array(presets.size + 4) { i ->
+            when {
+                i < presets.size -> "${presets[i]} minutes"
+                i == presets.size -> "End of current song"
+                i == presets.size + 1 -> "End of queue"
+                i == presets.size + 2 -> "Custom…"
+                else -> "Turn off timer"
+            }
+        }
         AlertDialog.Builder(this).setTitle("Sleep timer")
             .setItems(choices) { _, which ->
-                when (which) {
-                    0 -> { Player.setSleepTimer(5); toast("Sleep timer set for 5 minutes. Volume fades out first.") }
-                    1 -> { Player.setSleepTimer(30); toast("Sleep timer set for 30 minutes. Volume fades out first.") }
-                    2 -> { Player.setSleepTimer(60); toast("Sleep timer set for 1 hour. Volume fades out first.") }
-                    3 -> {
+                when {
+                    which < presets.size -> { Player.setSleepTimer(presets[which]); toast("Sleep timer set for ${presets[which]} minutes. Volume fades out first.") }
+                    which == presets.size -> { Player.setSleepEndOfSong(); toast("Music stops at the end of this song. Volume fades out first.") }
+                    which == presets.size + 1 -> { Player.setSleepEndOfQueue(); toast("Music stops at the end of the queue. Volume fades out first.") }
+                    which == presets.size + 2 -> {
                         val input = EditText(this).apply {
                             hint = "Minutes (1–1440)"
                             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -244,7 +255,7 @@ class GuideActivity : Activity() {
                                 }
                             }.setNegativeButton("Cancel", null).show()
                     }
-                    4 -> { Player.cancelSleepTimer(); toast("Sleep timer turned off") }
+                    else -> { Player.cancelSleepTimer(); toast("Sleep timer turned off") }
                 }
             }.show()
     }

@@ -163,10 +163,11 @@ class DownloadActivity : Activity() {
         pasteCard.addView(label("PASTE LINK"))
         input = EditText(this).apply {
             id = R.id.dl_input
-            hint = "https://youtu.be/…  •  facebook.com/…  •  example.com/song.mp3"
+            hint = "Paste one or more links (one per line):\nhttps://youtu.be/…  •  example.com/song.mp3"
             textSize = 14f
             minLines = 2
-            maxLines = 4
+            maxLines = 6
+            gravity = Gravity.TOP or Gravity.START
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI or android.text.InputType.TYPE_CLASS_TEXT
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
@@ -280,12 +281,18 @@ class DownloadActivity : Activity() {
 
     private fun updateSite() {
         val raw = input.text?.toString().orEmpty()
+        val links = QueueMath.parseBatchLinks(raw)
         val link = LinkDetector.detect(raw)
         val p = ThemeManager.palette(this)
         when {
             raw.isBlank() -> {
                 siteState.text = "Supported: YouTube, Facebook, Instagram, TikTok, SoundCloud, X and direct audio links."
                 siteState.setTextColor(p.textMuted)
+            }
+            links.size > 1 -> {
+                // v3.0.0 batch downloads: several links in one go.
+                siteState.text = "${links.size} links found • tap Download audio to add them all in order"
+                siteState.setTextColor(p.accent)
             }
             link == null -> {
                 siteState.text = "No link found yet. Paste a full https:// link."
@@ -321,24 +328,46 @@ class DownloadActivity : Activity() {
 
     private fun startDownload() {
         val raw = input.text?.toString().orEmpty()
-        val link = LinkDetector.detect(raw)
-        if (link == null) {
+        // v3.0.0 batch downloads: one or many links, added in the order you pasted them.
+        val batch = QueueMath.parseBatchLinks(raw)
+        val links: List<LinkInfo> = if (batch.size > 1) {
+            batch.mapNotNull { LinkDetector.detect(it) }
+        } else {
+            listOfNotNull(LinkDetector.detect(raw))
+        }
+        if (links.isEmpty()) {
             showStatus("Paste a link first, for example https://youtu.be/…")
             return
         }
-        if (link.site == Site.UNKNOWN) {
-            showStatus("${LinkDetector.hostOf(link.url)} is not supported. Use YouTube, Facebook, Instagram, TikTok, SoundCloud, X or a direct audio file link.")
-            return
+        val valid = ArrayList<LinkInfo>()
+        var unsupported = 0
+        var badYouTube = 0
+        var badLinks = 0
+        for (link in links) {
+            when {
+                link.site == Site.UNKNOWN -> unsupported++
+                link.site == Site.YOUTUBE && link.videoId == null -> badYouTube++
+                else -> valid.add(link)
+            }
         }
-        if (link.site == Site.YOUTUBE && link.videoId == null) {
-            showStatus("This YouTube link has no video. Use a video link.")
+        if (batch.size > 1) badLinks = (batch.size - links.size).coerceAtLeast(0)
+        if (valid.isEmpty()) {
+            val msg = when {
+                unsupported > 0 -> "${unsupported} link(s) use a site that is not supported. Use YouTube, Facebook, Instagram, TikTok, SoundCloud, X or a direct audio file link."
+                badYouTube > 0 -> "${badYouTube} YouTube link(s) have no video. Use a video link."
+                else -> "No usable link was found. Paste full https:// links, one per line."
+            }
+            showStatus(msg)
             return
         }
         hideKeyboard()
-        Downloads.enqueue(this, link, quality)
+        valid.forEach { Downloads.enqueue(this, it, quality) }
         input.setText("")
         statusLine.visibility = View.GONE
-        ClaySnack.show(this, "Added to the download queue")
+        val skipped = unsupported + badYouTube + badLinks
+        val msg = if (valid.size == 1 && skipped == 0) "Added to the download queue"
+        else "Added ${valid.size} links to the download queue" + (if (skipped > 0) " • $skipped skipped" else "")
+        ClaySnack.show(this, msg)
         render()
     }
 

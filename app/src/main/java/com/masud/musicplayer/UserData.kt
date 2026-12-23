@@ -119,6 +119,11 @@ object UserData {
         prefs(context).edit().putString(KEY_PLAY_COUNTS, obj.toString()).apply()
     }
 
+    /** v3.0.0: clears all-time play counts (used by Listening Stats → Reset). */
+    fun resetPlayCounts(context: Context) {
+        prefs(context).edit().remove(KEY_PLAY_COUNTS).apply()
+    }
+
     // ---- Hidden folders ----
     private fun hiddenFoldersRaw(context: Context): MutableSet<String> {
         val raw = prefs(context).getString(KEY_HIDDEN_FOLDERS, null) ?: return mutableSetOf()
@@ -322,17 +327,117 @@ object UserData {
     const val OPT_AUTO_RESET_SOUND = "auto_reset_sound"
     const val OPT_LOW_POWER = "low_power"
     const val OPT_HAPTICS = "haptics"
+    const val OPT_ANIMATIONS = "animations"
+    const val OPT_RESUME = "resume_long_tracks"
 
     /** Cached Low power flag for drawables that have no Context. */
     @Volatile var lowPowerFlag: Boolean = false
+
+    /** Cached Animations switch for motion code that has no Context. */
+    @Volatile var animationsFlag: Boolean = true
 
     fun lowPower(context: Context): Boolean = optBool(context, OPT_LOW_POWER, false)
 
     fun haptics(context: Context): Boolean = optBool(context, OPT_HAPTICS, true)
 
+    /** v3.0.0 Animations switch. Off = everything static, still looks good. */
+    fun animations(context: Context): Boolean = optBool(context, OPT_ANIMATIONS, true)
+
+    /** True when heavy motion and glow effects must stay still (Low power or Animations off). */
+    fun effectsOff(context: Context): Boolean = lowPower(context) || !animations(context)
+
+    fun resumeLongTracks(context: Context): Boolean = optBool(context, OPT_RESUME, true)
+
+    @Volatile var effectsOffFlag: Boolean = false
+
+    /** Resyncs cached flags after a restore or app start. */
+    fun refreshEffects(context: Context) {
+        lowPowerFlag = lowPower(context)
+        animationsFlag = animations(context)
+        effectsOffFlag = lowPowerFlag || !animationsFlag
+    }
+
+    // ---- v3.0.0 resume memory for long tracks (10 minutes and up) ----
+    private fun resumeMap(context: Context): MutableMap<Long, Long> {
+        val out = HashMap<Long, Long>()
+        try {
+            val raw = opsPrefs(context).getString("resume_positions", null) ?: return out
+            val obj = JSONObject(raw)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                k.toLongOrNull()?.let { out[it] = obj.optLong(k, 0L) }
+            }
+        } catch (_: Throwable) {
+        }
+        return out
+    }
+
+    fun resumePosition(context: Context, songId: Long): Long = resumeMap(context)[songId] ?: -1L
+
+    fun saveResumePosition(context: Context, songId: Long, positionMs: Long) {
+        try {
+            val map = resumeMap(context)
+            if (positionMs <= 0L) map.remove(songId) else map[songId] = positionMs
+            // Keep the map small: only the 40 most recent tracks are remembered.
+            val trimmed = if (map.size > 40) {
+                map.entries.sortedByDescending { it.value }.take(40).associate { it.key to it.value }.toMutableMap()
+            } else map
+            val obj = JSONObject()
+            trimmed.forEach { (k, v) -> obj.put(k.toString(), v) }
+            opsPrefs(context).edit().putString("resume_positions", obj.toString()).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun clearResumePosition(context: Context, songId: Long) {
+        saveResumePosition(context, songId, 0L)
+    }
+
+    // ---- v3.0.0 downloads folder ----
+    const val DEFAULT_DOWNLOAD_FOLDER = "Music+"
+
+    /** Folder name for new downloads, for example "Music+" or "Music/Music+". */
+    fun downloadsFolder(context: Context): String {
+        val raw = try {
+            opsPrefs(context).getString("downloads_folder", DEFAULT_DOWNLOAD_FOLDER) ?: DEFAULT_DOWNLOAD_FOLDER
+        } catch (_: Throwable) {
+            DEFAULT_DOWNLOAD_FOLDER
+        }
+        return sanitizeFolder(raw)
+    }
+
+    fun setDownloadsFolder(context: Context, folder: String) {
+        opsPrefs(context).edit().putString("downloads_folder", sanitizeFolder(folder)).apply()
+    }
+
+    /** Keeps a safe relative folder: no leading/trailing slash, no empty parts, no "..". */
+    fun sanitizeFolder(raw: String): String {
+        val parts = raw.trim().replace('\\', '/').split('/')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != "." && it != ".." && it.none { c -> c.code < 32 } }
+        val out = parts.joinToString("/")
+        return out.ifBlank { DEFAULT_DOWNLOAD_FOLDER }.take(80)
+    }
+
+    // ---- v3.0.0 one-time What's new card on Home ----
+    fun whatsNewSeen(context: Context): String =
+        try {
+            opsPrefs(context).getString("whats_new_seen", "") ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+
+    fun markWhatsNewSeen(context: Context, version: String) {
+        try {
+            opsPrefs(context).edit().putString("whats_new_seen", version).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
     /** Resyncs the cached Low power flag after a backup restore or app start. */
     fun refreshLowPower(context: Context) {
-        lowPowerFlag = lowPower(context)
+        refreshEffects(context)
     }
 
     // ---- Update banner "Skip this version" memory ----

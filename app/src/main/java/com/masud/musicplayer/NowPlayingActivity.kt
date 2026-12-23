@@ -43,6 +43,9 @@ class NowPlayingActivity : Activity() {
     private lateinit var eqBars: WaveBarsView
     private lateinit var glow: GlowRingView
     private lateinit var seekPreview: TextView
+    private lateinit var abBtn: TextView
+    private lateinit var abState: TextView
+    private lateinit var sleepChip: TextView
     private var closing = false
 
     private val listener: () -> Unit = { render() }
@@ -88,6 +91,9 @@ class NowPlayingActivity : Activity() {
         eqBars = findViewById(R.id.np_eq_bars) as WaveBarsView
         glow = findViewById(R.id.np_glow)
         seekPreview = findViewById(R.id.seek_preview)
+        abBtn = findViewById(R.id.btn_ab)
+        abState = findViewById(R.id.np_ab_state)
+        sleepChip = findViewById(R.id.np_sleep_chip)
 
         // v2.4: glass reflection sheen over the disc.
         disc.foreground = GlossDrawable()
@@ -98,9 +104,9 @@ class NowPlayingActivity : Activity() {
                 outline.setOval(0, 0, view.width, view.height)
             }
         }
-        // v2.4: hero disc springs in when the screen opens (instant in Low power mode).
+        // v2.4: hero disc springs in when the screen opens (instant when effects are off).
         // v2.6: stage, sweep and glowing title enter together.
-        if (!UserData.lowPower(this)) {
+        if (!UserData.effectsOff(this)) {
             val enter = resources.displayMetrics.density
             disc.scaleX = 0.84f
             disc.scaleY = 0.84f
@@ -115,6 +121,17 @@ class NowPlayingActivity : Activity() {
             stage.animate().alpha(1f).setDuration(420L).start()
         }
 
+        // v3.0.0: A-B repeat. One button cycles: set A, set B (loop), clear.
+        abBtn.setOnClickListener {
+            ClayMotion.pulse(abBtn)
+            toast(Player.abCycle())
+            render()
+        }
+        abState.setOnClickListener {
+            Player.abClear()
+            toast("A-B repeat cleared")
+            render()
+        }
         findViewById<View>(R.id.btn_back).setOnClickListener { finishWithMotion() }
         // Gestures on the record: tap = play/pause, swipe left = next, swipe right = previous.
         installDiscGestures()
@@ -166,6 +183,16 @@ class NowPlayingActivity : Activity() {
             showSongMenu(
                 this, song,
                 extras = listOf(
+                    "Start from beginning" to {
+                        Player.startFromBeginning()
+                        toast("Started from 0:00")
+                    },
+                    "A-B repeat: ${Player.abRange().label}" to {
+                        toast(Player.abCycle())
+                        render()
+                    },
+                    "Sleep timer" to { showSleepTimerDialog() },
+                    "Listening stats" to { startActivity(android.content.Intent(this, ListeningStatsActivity::class.java)) },
                     "Lyrics" to { LyricsActivity.start(this, song) },
                     "Edit tags" to { TagEditActivity.start(this, song.id) },
                     "গাইড (Feature Guide)" to { GuideActivity.start(this) }
@@ -331,12 +358,21 @@ class NowPlayingActivity : Activity() {
         if (songId != renderedSongId) {
             renderedSongId = songId
             art.animate().cancel()
-            art.alpha = 0.72f
-            art.scaleX = 0.97f
-            art.scaleY = 0.97f
-            Artwork.load(this, song?.artworkUri, art)
-            art.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240L)
-                .setInterpolator(ClayMotion.SpringInterpolator()).start()
+            if (UserData.effectsOff(this)) {
+                Artwork.load(this, song?.artworkUri, art)
+                art.alpha = 1f
+                art.scaleX = 1f
+                art.scaleY = 1f
+            } else {
+                // v3.0.0: cover crossfade on song change (quick dip out, then spring back).
+                art.animate().alpha(0.2f).scaleX(0.94f).scaleY(0.94f).setDuration(140L)
+                    .withEndAction {
+                        if (isFinishing || isDestroyed) return@withEndAction
+                        Artwork.load(this, song?.artworkUri, art)
+                        art.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280L)
+                            .setInterpolator(ClayMotion.SpringInterpolator()).start()
+                    }.start()
+            }
         }
 
         val playing = Player.wantsPlay
@@ -349,10 +385,13 @@ class NowPlayingActivity : Activity() {
         }
         renderedPlaying = playing
         // v2.6: living stage, reflection sweep and glowing title follow play / pause.
-        titleView.setGlow(playing, p.accent)
-        stage.setPlaying(playing)
+        // v3.0.0: Animations off (or Low power) keeps every effect still.
+        val live = playing && !UserData.effectsOff(this)
+        titleView.setGlow(live, p.accent)
+        stage.setPlaying(live)
         stage.refreshTheme()
-        sweep.setPlaying(playing)
+        sweep.setPlaying(live)
+        renderRepeatChips(p)
 
         tint(shuffleBtn, Player.shuffle, p)
         val rep = Player.repeat
@@ -369,30 +408,88 @@ class NowPlayingActivity : Activity() {
         unfavBtn.alpha = if (blocked) 1f else 0.85f
         // v2.6: waving colour bars always show; they use real spectrum data when the
         // phone provides it, otherwise a gentle decorative wave.
-        eqBars.setPlaying(playing)
+        eqBars.setPlaying(live)
 
         val duration = Player.duration
         seek.max = duration
         totalTime.text = formatTime(duration.toLong())
         updateProgress()
-        setSpinning(playing)
-        glow.setPlaying(playing)
-        ClayMotion.breathe(playBtn, playing)
-        ClayMotion.float(disc, !playing)
-        seek.setGlowActive(playing)
+        setSpinning(live)
+        glow.setPlaying(live)
+        ClayMotion.breathe(playBtn, live)
+        ClayMotion.float(disc, !playing && !UserData.effectsOff(this))
+        seek.setGlowActive(live)
         // The ticker only runs while sound is playing; a paused screen costs nothing.
         if (playing) startTicker() else stopTicker()
     }
 
     private fun updateProgress() {
-        if (seeking) return
-        val pos = Player.position
-        seek.progress = pos.coerceAtMost(seek.max)
-        currentTime.text = formatTime(pos.toLong())
+        val p = ThemeManager.palette(this)
+        if (Player.hasSleepTimer() || renderedSleepMode != Player.sleepMode()) renderRepeatChips(p)
+        if (!seeking) {
+            val pos = Player.position
+            seek.progress = pos.coerceAtMost(seek.max)
+            currentTime.text = formatTime(pos.toLong())
+        }
+    }
+
+    private var renderedSleepMode: Int = -1
+    private var renderedAbActive: Boolean? = null
+    private var renderedAbLabel: String = ""
+    private var renderedSleepLabel: String = ""
+
+    /** v3.0.0: A-B repeat and sleep timer chips. They stay hidden when not in use. */
+    private fun renderRepeatChips(p: ThemeManager.Palette) {
+        val ab = Player.abRange()
+        if (renderedAbActive != ab.isActive || renderedAbLabel != ab.label) {
+            renderedAbActive = ab.isActive
+            renderedAbLabel = ab.label
+            abState.visibility = if (ab.hasA) View.VISIBLE else View.GONE
+            abState.text = ab.label
+        }
+        abBtn.setTextColor(if (ab.hasA) p.accent else p.textSecondary)
+        val mode = Player.sleepMode()
+        val sleepText = if (mode != SleepTimerMath.MODE_OFF) {
+            SleepTimerMath.label(mode, Player.sleepTimerRemainingMs())
+        } else ""
+        if (renderedSleepMode != mode || renderedSleepLabel != sleepText) {
+            renderedSleepMode = mode
+            renderedSleepLabel = sleepText
+            sleepChip.visibility = if (sleepText.isBlank()) View.GONE else View.VISIBLE
+            sleepChip.text = sleepText
+        }
+    }
+
+    private fun showSleepTimerDialog() {
+        val presets = SleepTimerMath.presets
+        val choices = (presets.map { "$it minutes" } + listOf("End of this song", "End of queue", "Turn off timer")).toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Sleep timer")
+            .setItems(choices) { _, which ->
+                when {
+                    which < SleepTimerMath.presets.size -> {
+                        val minutes = SleepTimerMath.presets[which]
+                        Player.setSleepTimer(minutes)
+                        toast("Sleep timer set for $minutes minutes")
+                    }
+                    which == SleepTimerMath.presets.size -> {
+                        Player.setSleepEndOfSong()
+                        toast("Music will stop at the end of this song")
+                    }
+                    which == SleepTimerMath.presets.size + 1 -> {
+                        Player.setSleepEndOfQueue()
+                        toast("Music will stop at the end of the queue")
+                    }
+                    else -> {
+                        Player.cancelSleepTimer()
+                        toast("Sleep timer turned off")
+                    }
+                }
+                render()
+            }.show()
     }
 
     private fun setSpinning(on: Boolean) {
-        if (on && !UserData.lowPower(this)) {
+        if (on && !UserData.effectsOff(this)) {
             if (!spin.isRunning) {
                 spinBase = disc.rotation
                 spin.start()

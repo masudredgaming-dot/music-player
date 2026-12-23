@@ -49,9 +49,18 @@ fun showSongMenu(context: Context, song: Song, extras: List<Pair<String, () -> U
         },
         "Play next" to {
             Player.enqueueNext(context, song)
+            context.toast("\"${song.uiTitle}\" plays next")
+        },
+        "Add to queue" to {
+            Player.enqueueLast(context, song)
+            if (Player.current != null) context.toast("\"${song.uiTitle}\" added to queue")
         },
         "Add to playlist" to { showAddToPlaylistDialog(context, song.id) },
         "Lyrics" to { LyricsActivity.start(context, song) },
+        "Start from beginning" to {
+            Player.startFromBeginning()
+            context.toast("Started from the beginning")
+        },
         "Edit tags" to { TagEditActivity.start(context, song.id) }
     )
     actions.addAll(extras)

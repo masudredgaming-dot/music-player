@@ -1489,3 +1489,81 @@ NOT TESTED ON A REAL PHONE (no device or emulator here)
 - Now Playing stage/particles/sweep/bars/beat pulse smoothness and frame cost
   on the 4 GB phone, Low power static mode, Visualizer availability, small
   screen spacing.
+
+================================================================
+MUSIC PLAYER v3.0.0 - 50x UPGRADE - BUILD REPORT
+================================================================
+Version: 3.0.0 (versionCode 23), package com.masud.musicplayer, minSdk 24, targetSdk 34.
+APK: MUSIC-PLAYER-3.0.0-debug.apk (built with Gradle 8.2, JDK 17, build-tools 34.0.0).
+Signing key: fixed debug key from keystore/debug.keystore.b64,
+SHA-256 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda (same as v2.0.0-v2.6.0).
+Build result: BUILD SUCCESSFUL.
+
+NEW FILES (v3.0.0):
+- V3Core.kt: pure Kotlin logic (ResumeMath, AbRepeatMath, SleepTimerMath, QueueMath,
+  StatsMath, WhatsNew30). No Android imports; covered by JVM tests.
+- StatsStore.kt: local listening stats storage (SharedPreferences JSON).
+- ListeningStatsActivity.kt: stats screen with 7-day bar chart and top 5 lists.
+- SearchActivity.kt: global search with grouped results and recent searches.
+- ShortcutActivity.kt (+ V3Shortcuts): launcher shortcut router and dynamic ShortcutManager setup.
+- res/xml/shortcuts.xml: static shortcuts (Play All, Shuffle All, Favorites, Downloads, Search).
+- res/drawable/ic_launcher_background.xml, ic_launcher_foreground.xml, ic_launcher_monochrome.xml,
+  res/mipmap-anydpi-v26/ic_launcher.xml: new adaptive app icon.
+- res/mipmap-*/ic_launcher.png: new legacy launcher PNGs (48, 72, 96, 144, 192 px).
+- jvm-tests/: Test30.kt, Test26.kt and release fixtures.
+
+CHANGED FILES (v3.0.0):
+- app/build.gradle.kts: versionCode 23, versionName 3.0.0.
+- AndroidManifest.xml: new activities, shortcuts meta-data, roundIcon.
+- Player.kt: A-B repeat, resume memory, sleep timer modes (end of song / queue), queue helpers
+  (enqueueLast, clearUpcoming, remainingQueueMs), play ticker for A-B loop, resume save and
+  listening stats, StatsStore init.
+- PlaybackService.kt: 1-second lock-screen progress ticker, foreground-service notification
+  actions, SecurityException guard for Android 13+ notifications.
+- UserData.kt: animations switch, resume switch, resume positions, downloads folder,
+  What's new seen version, resetPlayCounts.
+- ThemePresets.kt / ThemeManager.kt: 4 new presets (8 total dark + light palettes), stats tile
+  and What's new card styles, effects-off check.
+- ClayMotion.kt: honours the Animations switch.
+- Tabs.kt: Home What's new card + stats card, Library multi-select queue actions, Settings rows
+  (stats, resume, animations, downloads folder), new sleep timer options, About text.
+- NowPlayingActivity.kt + activity_now_playing.xml: A-B button and chip, sleep timer chip,
+  cover crossfade, Animations/Low power static mode, new menu actions.
+- QueueActivity.kt + activity_queue.xml: remaining time, Save queue as playlist.
+- DownloadActivity.kt: batch link input and messages.
+- Downloads.kt / DownloadService.kt: downloads folder setting used everywhere.
+- MainActivity.kt: shortcut registration and handling.
+- SplashView.kt: new ring + note splash mark matching the icon.
+- GuideData.kt / GuideActivity.kt: v3.0.0 what's new list, 15 new Bengali guide entries,
+  new action targets and sleep timer dialog.
+- Utils.kt: song menu Play next / Add to queue / Start from beginning snackbars.
+- res/layout/home_header.xml, fragment_settings.xml, fragment_library.xml, activity_now_playing.xml,
+  activity_queue.xml, res/values/strings.xml, res/values/ids.xml: new views and labels.
+
+BUG AND ERROR SWEEP (real fixes):
+1. PlaybackService: lock-screen / Bluetooth progress now updates every 1 s while playing.
+2. PlaybackService: notification actions use PendingIntent.getForegroundService on API 26+.
+3. PlaybackService: notify() guarded against SecurityException on Android 13+.
+4. Player: single guarded play ticker for A-B loop, resume saves and listening stats; stops
+   on pause, stop, release and flushes buffered stats.
+5. Player: resume point saved before next / previous / jump / pause and cleared on song end.
+6. Player: clearUpcoming() replaces the unguarded UI loop; queue UI uses it and Player APIs.
+7. Sleep timer: single mode state (time / end of song / end of queue) with one cancel path.
+8. Downloads: folder name sanitized and used in save, duplicate check, errors and notifications.
+9. Batch download parser filters duplicates, junk and punctuation; UI reports added and skipped.
+10. Animations switch wired to ClayMotion, backdrop, Now Playing stage/sweep/glow and ticker.
+
+VERIFICATION:
+- assembleDebug: BUILD SUCCESSFUL.
+- APK badging: package com.masud.musicplayer, versionCode 23, versionName 3.0.0,
+  minSdk 24, targetSdk 34.
+- apksigner: SHA-256 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda.
+- Manifest: ShortcutActivity, SearchActivity, ListeningStatsActivity, UpdateCenterActivity,
+  android.app.shortcuts meta-data and 5 static shortcuts present.
+- DEX: ListeningStatsActivity, SearchActivity, ShortcutActivity, V3Shortcuts, StatsStore compiled in.
+- JVM tests: Test30.kt 116 PASS / 0 FAIL; Test26.kt 70 PASS / 0 FAIL.
+
+NOT TESTED ON A REAL PHONE:
+- Installing v3.0.0 over v2.6.0, first-run What's new card, shortcuts on a real launcher,
+  notification/lock-screen progress, A-B loop sound, resume memory, stats collection,
+  downloads with the new folder and visual look/smoothness on a 4 GB phone.

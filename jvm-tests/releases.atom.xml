@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/masudredgaming-dot/music-player/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/masudredgaming-dot/music-player/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/masudredgaming-dot/music-player/releases.atom"/>
+  <title>Release notes from music-player</title>
+  <updated>2026-12-18T21:32:33Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v2.5.0</id>
+    <updated>2026-12-18T21:32:39Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v2.5.0"/>
+    <title>Music Player v2.5.0</title>
+    <content type="html">&lt;ol&gt;
+&lt;li&gt;Added a new in-app Feature Guide in simple Bengali (গাইড).&lt;/li&gt;
+&lt;li&gt;Open the guide from the card at the top of Settings or from More (...) in Now Playing.&lt;/li&gt;
+&lt;li&gt;The guide lists 39 real features in 6 groups. Each row shows the Bengali name, English name, a short Bengali explanation and a &#39;কীভাবে ব্যবহার করবেন&#39; step.&lt;/li&gt;
+&lt;li&gt;Every row has a small live animated demo drawn in code and a &#39;দেখাও&#39; button that opens the real screen or runs the real action where one exists.&lt;/li&gt;
+&lt;li&gt;Added Bengali and English search in the guide and a local numbered Bengali &#39;নতুন কী আছে&#39; list for v2.5.0.&lt;/li&gt;
+&lt;li&gt;Redesigned Settings with grouped glass cards, small section headers, soft coloured icon circles, clean title and subtitle rows, aligned chevrons, badges and subtle dividers.&lt;/li&gt;
+&lt;li&gt;All switches now use one smooth animated style that follows Dark, Light and all four theme presets.&lt;/li&gt;
+&lt;li&gt;Kept all v2.4.0 features: theme presets, album cover accent glow, real audio visualizer, low power mode, haptics, sleep timer, sound controls, downloads, widgets and Android Auto browsing.&lt;/li&gt;
+&lt;li&gt;Version 2.5.0, versionCode 21.&lt;/li&gt;
+&lt;li&gt;Download the APK below to install this version.&lt;/li&gt;
+&lt;/ol&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v2.4.0</id>
+    <updated>2026-12-18T20:13:59Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v2.4.0"/>
+    <title>Music Player v2.4.0 - Big Visual + Feel Upgrade</title>
+    <content type="html">&lt;ol&gt;
+&lt;li&gt;Big colour boost with four theme presets in Settings and Design Studio: Midnight Neon, Sunset Glow, Deep Ocean and Mono Steel. Each has its own deep gradient background, glass cards and accent glow in Dark and Light mode.&lt;/li&gt;
+&lt;li&gt;Slow living background: soft colour blobs and ribbons drift gently while a screen is open, and theme changes morph smoothly.&lt;/li&gt;
+&lt;li&gt;Accent glow now follows the album cover by default. The cover colour drives buttons, rings, progress, glow and the notification. You can still turn it off in Settings.&lt;/li&gt;
+&lt;li&gt;Real audio visualizer on Now Playing, the glow ring and the mini player bars. It uses the Android Visualizer API on the app&#39;s own audio session with no extra permission, and hides quietly if a phone does not allow it.&lt;/li&gt;
+&lt;li&gt;Low power effects switch in Settings: static background, no ring spin, no visualizer and lighter motion for weak phones.&lt;/li&gt;
+&lt;li&gt;Haptic feedback switch in Settings: a small tick on taps, on by default.&lt;/li&gt;
+&lt;li&gt;Smooth play and pause morph on the mini player, Home hero and Now Playing.&lt;/li&gt;
+&lt;li&gt;The mini player card now lifts and expands smoothly into Now Playing, and Now Playing slides down when you close it or swipe down.&lt;/li&gt;
+&lt;li&gt;Drag the sound sheet handle down to close the sheet, with a spring back if you release early.&lt;/li&gt;
+&lt;li&gt;Seek bar time preview while dragging, glass sheen on the Now Playing disc, shimmer while cover art loads, gradient initial avatars, a code-drawn empty state illustration, live sleep timer countdown, and widget title in the live theme colour.&lt;/li&gt;
+&lt;li&gt;All v2.3.0 features still work: sound reset and auto reset, crisp upright text, title and artist cleanup, 3D sphere icons, live ring, long-press song menu.&lt;/li&gt;
+&lt;li&gt;Version 2.4.0 (versionCode 20). Update from v2.3.0 and older shows the in-app update banner.&lt;/li&gt;
+&lt;/ol&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v2.3.0</id>
+    <updated>2026-12-17T16:36:01Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v2.3.0"/>
+    <title>Music Player v2.3.0</title>
+    <content type="html">&lt;ol&gt;
+&lt;li&gt;Sound reset: new &quot;Reset sound to normal&quot; button in the Sound screen and the sound sheet. It puts EQ bands, bass, virtualizer, loudness, normalizer, speed (1.0x), pitch and balance back to normal at once.&lt;/li&gt;
+&lt;li&gt;Auto reset switch: &quot;Reset custom tweaks on next song&quot; (default On). Every new song starts with normal sound. Only a preset you picked stays.&lt;/li&gt;
+&lt;li&gt;Crystal-clear text: upright bold and regular sans-serif everywhere. No italic, no slant, no blurry shadow. Card tilt is removed so text never leans.&lt;/li&gt;
+&lt;li&gt;Clean titles and artists everywhere: underscores and Official / Topic tags are removed, &quot;Artist - Title&quot; is split, &quot;Unknown artist&quot; is hidden, and saved tag edits are cleaned on rescan and on read.&lt;/li&gt;
+&lt;li&gt;Glossy 3D spheres: collection icons, round buttons, the Home disc, the mini artwork and the Now Playing disc look like glossy 3D balls with a soft shadow and a highlight.&lt;/li&gt;
+&lt;li&gt;Live motion: the colour ring keeps spinning on Home, mini player and Now Playing. The Home disc floats gently. The mini player has a smooth progress bar and live equalizer bars.&lt;/li&gt;
+&lt;li&gt;Quick extras: swipe down on Now Playing to close it. Long-press a song on Home for options (favorite, Unfav, play next, add to playlist, lyrics, edit tags).&lt;/li&gt;
+&lt;li&gt;Version 2.3.0 (versionCode 19). Framework-only Kotlin, same package com.masud.musicplayer.&lt;/li&gt;
+&lt;/ol&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v2.2.0</id>
+    <updated>2026-12-17T08:02:49Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v2.2.0"/>
+    <title>Music Player v2.2.0</title>
+    <content type="html">&lt;p&gt;Music Player v2.2.0 (versionCode 18) update.&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;YouTube 403 fix: new client list from yt-dlp 2026.11.23 (VISIONOS first, broken ANDROID_VR 1.65.10 removed), same headers and Range for probe and download, muxed MP4 fallback, and automatic fresh-link retry on HTTP 403/410 with the next client.&lt;/li&gt;
+&lt;li&gt;360 degree colour ring now spins live on the Home hero disc, Now Playing vinyl and mini player artwork (two counter-rotating layers, stronger glow), only while music plays.&lt;/li&gt;
+&lt;li&gt;New Settings switch: Rotating glow ring (On by default).&lt;/li&gt;
+&lt;li&gt;Update banner shows the changes as a numbered list with version and size, plus Update now, Later and Skip version buttons. Skip is remembered until a newer version appears.&lt;/li&gt;
+&lt;li&gt;Smoother premium motion: sliding pink nav pill, fade + rise page changes, fading setting labels, pulsing quality chips, press scale and ripple on buttons.&lt;/li&gt;
+&lt;li&gt;Fixes: version-checked update APK cache, real HTTP error text with Retry / Open in browser / Share link, About version 2.2.0.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Assets: MUSIC-PLAYER-2.2.0-debug.apk and MUSIC-PLAYER-v2.2.0.zip.&lt;/p&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v2.1.0</id>
+    <updated>2026-12-16T20:46:24Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v2.1.0"/>
+    <title>Music Player v2.1.0</title>
+    <content type="html">&lt;h2&gt;Music Player v2.1.0 (versionCode 17)&lt;/h2&gt;
+&lt;p&gt;Fix round after v2.0.0.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Downloader rebuilt: YouTube InnerTube clients with CDN probe, Facebook embed player, TikTok web data, SoundCloud HLS join, real header extension, Open in browser / Share link buttons.&lt;/li&gt;
+&lt;li&gt;UI polish: white active nav label, list bottom padding, per-collection icons, cleaner spacing, light enter/fade/row animations.&lt;/li&gt;
+&lt;li&gt;Library text: underscores to spaces, Artist - Title split, junk tags removed, emoji stripped, no Unknown Artist line, duplicates removed.&lt;/li&gt;
+&lt;li&gt;Playing-time colour ring rotates around Now Playing vinyl, mini artwork and Home hero disc (12 s per turn, only while playing).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Assets:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;MUSIC-PLAYER-2.1.0-debug.apk (debug build, versionCode 17)&lt;/li&gt;
+&lt;li&gt;MUSIC-PLAYER-v2.1.0.zip (full project source)&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;See BUILD-REPORT.txt in the source ZIP for full details and test results.&lt;/p&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v2.0.0</id>
+    <updated>2026-12-16T19:09:18Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v2.0.0"/>
+    <title>Music Player v2.0.0</title>
+    <content type="html">&lt;p&gt;Music Player v2.0.0 (versionCode 16) - premium black + neon pink redesign and bug fix release.&lt;/p&gt;
+&lt;p&gt;Fixes&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Tap to play works on every song list and on the Now Playing disc.&lt;/li&gt;
+&lt;li&gt;No moving background colours. Deep black + neon pink glass theme.&lt;/li&gt;
+&lt;li&gt;&quot;Custom&quot; EQ chip no longer wraps. One spelling: Normalizer.&lt;/li&gt;
+&lt;li&gt;EQ OFF turns all effects OFF; every switch turns on and off.&lt;/li&gt;
+&lt;li&gt;Favourite heart and Block/Blocked button are clear.&lt;/li&gt;
+&lt;li&gt;URL-encoded song titles are decoded; album is Music+ (never &quot;Downloads&quot;).&lt;/li&gt;
+&lt;li&gt;Downloader: 6 YouTube InnerTube clients + retries, M4A first, &quot;Open in another app&quot; fallback.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;New&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;In-app update banner and Settings &amp;gt; Check for updates (GitHub Releases).&lt;/li&gt;
+&lt;li&gt;Live equalizer bars, tap haptics, light screen transitions.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Assets&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;MUSIC-PLAYER-2.0.0-debug.apk  (debug signed, install on phone)&lt;/li&gt;
+&lt;li&gt;MUSIC-PLAYER-v2.0.0.zip      (full project source, build.sh included)&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Notes&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;YouTube / Facebook / TikTok downloads use public endpoints and can break when a site changes.&lt;/li&gt;
+&lt;li&gt;To install an update, allow installs from MUSIC PLAYER once when Android asks.&lt;/li&gt;
+&lt;li&gt;Read BUILD-REPORT.txt for checks and what was not tested on a device.&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>github-actions[bot]</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/in/15368?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1499130011/v1.9.0</id>
+    <updated>2026-12-16T11:47:18Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/masudredgaming-dot/music-player/releases/tag/v1.9.0"/>
+    <title>Music Player v1.9.0</title>
+    <content type="html">&lt;p&gt;Framework-only Android music player by Masud (MASUD STUDIO BUILDER). Package &lt;code&gt;com.masud.musicplayer&lt;/code&gt;, versionCode 15, versionName 1.9.0, minSdk 24, targetSdk 34.&lt;/p&gt;
+&lt;h3&gt;Features in v1.9.0&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Download music from links&lt;/strong&gt;: paste or share a link from YouTube, Facebook, Instagram, TikTok, SoundCloud, X or a direct media link. Real queue with progress %, MB, speed, ETA, Cancel, Retry, history, quality choices (Best / AAC ~128k / Small ~64k), foreground download with notification, files saved to &lt;code&gt;Music+&lt;/code&gt; and added to the library.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Stronger clay design&lt;/strong&gt;: live layered backdrop on every screen (gradient, drifting colour blobs, dot texture, vignette), clay cards with dual shadow and gloss, primary / secondary / round icon buttons with glow and pressed states, hero play button, clay seek bars, clay dialogs in light and dark mode, subtle 3D parallax tilt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Unfav&lt;/strong&gt;: blocked songs never autoplay; they play only when you tap them.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Sound sheet&lt;/strong&gt;: bottom sheet from the sound bar with equalizer curve, bass, loudness, normaliser, balance, speed and pitch; guarded AudioEffect layer.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Widgets&lt;/strong&gt;: small and large home screen widgets with real controls.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Lyrics&lt;/strong&gt;: &lt;code&gt;.lrc&lt;/code&gt; sidecar or embedded lyrics with synced highlight.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;More&lt;/strong&gt;: crossfade, gapless, ReplayGain normaliser, play counts, custom EQ presets, per-output EQ, folder hide, sort, duplicates, M3U import/export, tag editor, backup/restore, Android Auto browsing, README.md and .gitignore.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Known downloader limits&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;YouTube uses the InnerTube player endpoint with the Android VR client to get direct audio URLs without a signature step. If YouTube changes its protection, downloads fail with a clear message until the app is updated.&lt;/li&gt;
+&lt;li&gt;Facebook, Instagram, TikTok, SoundCloud and X are best-effort public page / API parsing. Private, login-only, region-locked or removed posts fail with a one-line message.&lt;/li&gt;
+&lt;li&gt;No login, no DRM bypass, no third-party server. Download only content you have the right to save.&lt;/li&gt;
+&lt;li&gt;Video posts are saved as m4a/webm (audio plays, a video track may remain).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Assets&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;MUSIC-PLAYER-1.9.0-debug.apk&lt;/code&gt;: debug-signed APK, 1548493 bytes.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;MUSIC-PLAYER-v1.9.0.zip&lt;/code&gt;: full project source ZIP, flat root, 260082 bytes.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Build with Termux: &lt;code&gt;bash build.sh&lt;/code&gt; (see README.md).&lt;/p&gt;</content>
+    <author>
+      <name>masudredgaming-dot</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/347552513?s=60&amp;v=4"/>
+  </entry>
+</feed>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.0.0 adaptive icon foreground: a glowing four-colour ring (pink, violet, blue, gold)
+     with a clean white music note on a deep dark disc. Everything sits inside the 66dp
+     safe zone (radius 33 around the centre 54,54). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- soft pink glow behind the ring -->
+    <path
+        android:fillColor="#26FF2D8A"
+        android:pathData="M54,54m-33,0a33,33 0 1,1 66,0a33,33 0 1,1 -66,0" />
+
+    <!-- deep dark disc that keeps the note sharp on any wallpaper -->
+    <path
+        android:fillColor="#FF120E2A"
+        android:pathData="M54,54m-21.5,0a21.5,21.5 0 1,1 43,0a21.5,21.5 0 1,1 -43,0" />
+
+    <!-- four-colour ring: pink, violet, blue, gold -->
+    <path
+        android:pathData="M80,54A26,26 0 0,1 54,80"
+        android:strokeColor="#FFFF2D8A"
+        android:strokeWidth="5.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,80A26,26 0 0,1 28,54"
+        android:strokeColor="#FF9D6BFF"
+        android:strokeWidth="5.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M28,54A26,26 0 0,1 54,28"
+        android:strokeColor="#FF22D3EE"
+        android:strokeWidth="5.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,28A26,26 0 0,1 80,54"
+        android:strokeColor="#FFFFB020"
+        android:strokeWidth="5.6"
+        android:strokeLineCap="round" />
+
+    <!-- clean white music note -->
+    <group
+        android:translateX="37.8"
+        android:translateY="37.8"
+        android:scaleX="1.35"
+        android:scaleY="1.35">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M12,3v10.55c-.59,-.34 -1.27,-.55 -2,-.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
+    </group>
+</vector>

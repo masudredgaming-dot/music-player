@@ -1,6 +1,6 @@
 package com.masud.musicplayer
 
-/** Theme presets for v2.4. Each preset has its own accent and background mood. */
+/** Theme presets: v2.4 added 4, v3.0.0 adds 4 more (8 colourful presets in total). */
 data class ThemePreset(
     val id: String,
     val label: String,
@@ -14,6 +14,10 @@ object ThemePresets {
     const val SUNSET = "sunset"
     const val OCEAN = "ocean"
     const val MONO = "mono"
+    const val GALAXY = "galaxy"
+    const val FOREST = "forest"
+    const val CANDY = "candy"
+    const val GOLD = "gold"
 
     val all: List<ThemePreset> = listOf(
         ThemePreset(
@@ -31,6 +35,22 @@ object ThemePresets {
         ThemePreset(
             MONO, "Mono Steel", "Clean silver and graphite, calm and sharp",
             0xFFE2E8F0.toInt(), 0xFF2A2A30.toInt()
+        ),
+        ThemePreset(
+            GALAXY, "Galaxy Violet", "Starry violet and indigo with a blue glow",
+            0xFF9D6BFF.toInt(), 0xFF6C3FD1.toInt()
+        ),
+        ThemePreset(
+            FOREST, "Forest Mint", "Fresh mint and emerald on a deep forest night",
+            0xFF2EE6A8.toInt(), 0xFF0E8F6E.toInt()
+        ),
+        ThemePreset(
+            CANDY, "Candy Rose", "Sweet rose and peach with a playful pink glow",
+            0xFFFF5CA8.toInt(), 0xFFD81B60.toInt()
+        ),
+        ThemePreset(
+            GOLD, "Golden Amber", "Warm amber and honey gold on a dark brown night",
+            0xFFFFB020.toInt(), 0xFFB26A00.toInt()
         )
     )
 

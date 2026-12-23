@@ -296,7 +296,7 @@ object Downloads {
                 taskById(item.id)?.let { task ->
                     if (cancelFlags[item.id] == true) return@let
                     task.status = DlTask.DOWNLOADING
-                    task.stage = "Saving to Music+..."
+                    task.stage = "Saving to ${UserData.downloadsFolder(ctx)}..."
                     notifyChanged()
                 }
             }
@@ -584,11 +584,13 @@ object Downloads {
      */
     private fun saveToLibrary(ctx: Context, temp: File, fileName: String, resolved: ResolvedAudio): Pair<Long, String> {
         val mime = if (resolved.mime.startsWith("audio/")) resolved.mime else FormatPicker.mimeForExt(resolved.ext)
+        // v3.0.0: downloads folder from Settings (default Music+).
+        val folder = UserData.downloadsFolder(ctx)
         if (Build.VERSION.SDK_INT >= 29) {
             val resolver = ctx.contentResolver
             var display = fileName
             var n = 2
-            while (nameExists(ctx, display)) {
+            while (nameExists(ctx, display, folder)) {
                 val base = fileName.substringBeforeLast('.')
                 val ext = fileName.substringAfterLast('.', "m4a")
                 display = "$base ($n).$ext"
@@ -598,18 +600,18 @@ object Downloads {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, display)
                 put(MediaStore.Audio.Media.MIME_TYPE, mime)
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music+/")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "$folder/")
                 put(MediaStore.Audio.Media.IS_PENDING, 1)
                 put(MediaStore.Audio.Media.TITLE, FormatPicker.tidyText(resolved.title).ifBlank { "Audio" })
                 put(MediaStore.Audio.Media.ARTIST, FormatPicker.tidyText(resolved.artist))
-                put(MediaStore.Audio.Media.ALBUM, "Music+")
+                put(MediaStore.Audio.Media.ALBUM, folder.substringAfterLast('/').ifBlank { folder })
             }
             val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("could not create the file in Music+")
+                ?: throw IOException("could not create the file in $folder")
             try {
                 resolver.openOutputStream(uri, "w")?.use { out ->
                     temp.inputStream().use { input -> input.copyTo(out, 32 * 1024) }
-                } ?: throw IOException("could not open the Music+ file for writing")
+                } ?: throw IOException("could not open the $folder file for writing")
                 val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
                 resolver.update(uri, done, null, null)
                 val songId = try {
@@ -630,8 +632,8 @@ object Downloads {
                 throw IOException(e.message ?: "could not save the file")
             }
         } else {
-            val dir = File(Environment.getExternalStorageDirectory(), "Music+")
-            if (!dir.exists() && !dir.mkdirs()) throw IOException("could not create the Music+ folder")
+            val dir = File(Environment.getExternalStorageDirectory(), folder)
+            if (!dir.exists() && !dir.mkdirs()) throw IOException("could not create the $folder folder")
             var display = fileName
             var n = 2
             while (File(dir, display).exists()) {
@@ -659,13 +661,13 @@ object Downloads {
         }
     }
 
-    private fun nameExists(ctx: Context, display: String): Boolean {
+    private fun nameExists(ctx: Context, display: String, folder: String): Boolean {
         return try {
             ctx.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Audio.Media._ID),
                 "${MediaStore.Audio.Media.DISPLAY_NAME} = ? AND ${MediaStore.Audio.Media.RELATIVE_PATH} = ?",
-                arrayOf(display, "Music+/"), null
+                arrayOf(display, "$folder/"), null
             )?.use { it.moveToFirst() } ?: false
         } catch (_: Throwable) {
             false

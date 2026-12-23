@@ -25,6 +25,13 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/btn_save_queue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:text="Save" />
+
+        <Button
             android:id="@+id/btn_clear_queue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -38,6 +45,17 @@
         android:text="Tap to jump. Long-press and drag to reorder."
         android:textColor="@color/text_hint"
         android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/queue_remaining"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:tag="section_header"
+        android:text=""
+        android:textColor="@color/accent_purple"
+        android:textSize="12sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/queue_empty"

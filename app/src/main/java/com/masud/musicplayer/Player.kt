@@ -40,6 +40,11 @@ object Player {
     private var sleepDeadlineMs: Long = 0L
     private var sleepStopRunnable: Runnable? = null
     private var sleepFadeRunnable: Runnable? = null
+    private var sleepMode: Int = SleepTimerMath.MODE_OFF
+    private var abRange: AbRepeatMath.Range = AbRepeatMath.Range()
+    private var lastTickAt: Long = 0L
+    private var listenAccumMs: Long = 0L
+    private var tickCounter: Int = 0
 
     private var appContext: Context? = null
     private var audio: AudioManager? = null
@@ -146,24 +151,25 @@ object Player {
     fun setSleepTimer(minutes: Int) {
         cancelSleepTimer()
         if (minutes <= 0) return
+        val ctx = appContext ?: return
+        sleepMode = SleepTimerMath.modeForMinutes(minutes)
         val totalMs = minutes * 60_000L
         sleepDeadlineMs = android.os.SystemClock.elapsedRealtime() + totalMs
-        val fadeMs = if (UserData.optBool(appContext ?: return, UserData.OPT_SLEEP_FADE, true)) {
-            minOf(8000L, totalMs / 3)
-        } else 0L
+        val fadeMs = SleepTimerMath.fadeMs(totalMs, UserData.optBool(ctx, UserData.OPT_SLEEP_FADE, true))
         if (fadeMs > 0) {
             val fadeTask = Runnable {
                 sleepFadeRunnable = null
                 fadeTo(0f, fadeMs) {
-                    if (hasSleepTimer()) pause()
+                    if (sleepMode == SleepTimerMath.MODE_TIME) pause()
                 }
             }
             sleepFadeRunnable = fadeTask
-            mainHandler.postDelayed(fadeTask, totalMs - fadeMs)
+            mainHandler.postDelayed(fadeTask, SleepTimerMath.delayBeforeFade(totalMs, fadeMs))
         }
         val stopTask = Runnable {
             sleepStopRunnable = null
             sleepDeadlineMs = 0L
+            sleepMode = SleepTimerMath.MODE_OFF
             fadeAnim?.cancel()
             fadeFactor = 1f
             pause()
@@ -174,12 +180,27 @@ object Player {
         changed()
     }
 
+    /** v3.0.0: stop when the current song ends. */
+    fun setSleepEndOfSong() {
+        cancelSleepTimer()
+        sleepMode = SleepTimerMath.MODE_END_OF_SONG
+        changed()
+    }
+
+    /** v3.0.0: stop when the queue has no more songs. */
+    fun setSleepEndOfQueue() {
+        cancelSleepTimer()
+        sleepMode = SleepTimerMath.MODE_END_OF_QUEUE
+        changed()
+    }
+
     fun cancelSleepTimer() {
         sleepStopRunnable?.let { mainHandler.removeCallbacks(it) }
         sleepFadeRunnable?.let { mainHandler.removeCallbacks(it) }
         sleepStopRunnable = null
         sleepFadeRunnable = null
         sleepDeadlineMs = 0L
+        sleepMode = SleepTimerMath.MODE_OFF
         fadeAnim?.cancel()
         fadeAnim = null
         if (fadeFactor < 1f) {
@@ -192,7 +213,172 @@ object Player {
     fun sleepTimerRemainingMs(): Long =
         (sleepDeadlineMs - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
 
-    fun hasSleepTimer(): Boolean = sleepStopRunnable != null
+    fun sleepMode(): Int = sleepMode
+
+    fun hasSleepTimer(): Boolean = sleepMode != SleepTimerMath.MODE_OFF
+
+    /** Stops at the end of the song or queue with the same fade as the minute timer. */
+    private fun sleepFinishNow() {
+        sleepMode = SleepTimerMath.MODE_OFF
+        sleepDeadlineMs = 0L
+        sleepStopRunnable?.let { mainHandler.removeCallbacks(it) }
+        sleepFadeRunnable?.let { mainHandler.removeCallbacks(it) }
+        sleepStopRunnable = null
+        sleepFadeRunnable = null
+        val ctx = appContext
+        val fadeOn = ctx != null && UserData.optBool(ctx, UserData.OPT_SLEEP_FADE, true)
+        if (fadeOn) fadeTo(0f, 4000L) { pause() } else pause()
+        changed()
+    }
+
+    // ---- v3.0.0 A-B repeat ----
+
+    fun abRange(): AbRepeatMath.Range = abRange
+
+    /** One tap: off -> A -> B (loop active) -> off. Returns the message for the snackbar. */
+    fun abCycle(): String {
+        if (current == null || !mediaReady) return "Play a song first"
+        val (next, msg) = AbRepeatMath.cycle(abRange, position.toLong(), duration.toLong())
+        abRange = next
+        changed()
+        return msg
+    }
+
+    fun abClear() {
+        if (abRange == AbRepeatMath.Range()) return
+        abRange = AbRepeatMath.Range()
+        changed()
+    }
+
+    // ---- v3.0.0 resume memory ----
+
+    /** Saves the position of a long track so it can continue later. */
+    fun saveResumeNow() {
+        val ctx = appContext ?: return
+        val song = current ?: return
+        if (!UserData.resumeLongTracks(ctx)) return
+        val saved = ResumeMath.positionToSave(duration.toLong(), position.toLong())
+        if (saved >= 0L) UserData.saveResumePosition(ctx, song.id, saved)
+    }
+
+    /** Starts the current song from 0:00 and forgets its resume point. */
+    fun startFromBeginning() {
+        val ctx = appContext
+        current?.let { if (ctx != null) UserData.clearResumePosition(ctx, it.id) }
+        seekTo(0)
+    }
+
+    /** True when the current long track will continue from a saved spot after play. */
+    fun resumePreviewMs(): Long {
+        val ctx = appContext ?: return 0L
+        val song = current ?: return 0L
+        if (!UserData.resumeLongTracks(ctx)) return 0L
+        val saved = UserData.resumePosition(ctx, song.id)
+        if (saved <= 0L) return 0L
+        val dur = if (duration > 0) duration.toLong() else song.durationMs
+        return ResumeMath.resumePosition(dur, saved)
+    }
+
+    // ---- v3.0.0 queue helpers ----
+
+    /** Adds a song after the last queued song. */
+    fun enqueueLast(context: Context, song: Song) {
+        init(context)
+        if (isBlocked(song)) {
+            appContext?.toast("This song is in Unfav. Remove it from Unfav to queue it.")
+            return
+        }
+        if (queue.isEmpty()) {
+            playManual(context, song, listOf(song))
+            return
+        }
+        val cur = currentQueueIndex()
+        queue.add(song)
+        rebuildOrder(cur, true)
+        changed()
+    }
+
+    /** Removes every queued song except the one playing. Returns the number removed. */
+    fun clearUpcoming(): Int {
+        var removed = 0
+        try {
+            while (true) {
+                val cur = currentQueueIndex()
+                val idx = queue.indices.firstOrNull { it != cur } ?: break
+                if (!removeFromQueue(idx)) break
+                removed++
+            }
+        } catch (t: Throwable) {
+            CrashLog.handled(appContext, t, "queue clear")
+        }
+        changed()
+        return removed
+    }
+
+    /** Time left in the current song plus every song after it in the play order. */
+    fun remainingQueueMs(): Long {
+        var ms = (duration - position).coerceAtLeast(0).toLong()
+        for (i in orderPos + 1 until order.size) {
+            val song = queue.getOrNull(order.getOrElse(i) { -1 })
+            if (song != null && !isBlocked(song)) ms += song.durationMs.coerceAtLeast(0L)
+        }
+        return ms
+    }
+
+    // ---- v3.0.0 light play ticker: A-B loop, resume save, listening stats ----
+
+    private val playTicker = object : Runnable {
+        override fun run() {
+            if (!wantsPlay) return
+            try {
+                if (abRange.isActive && mediaReady) {
+                    if (AbRepeatMath.shouldLoop(abRange, position.toLong())) {
+                        try {
+                            media?.seekTo(abRange.aMs.toInt())
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                val delta = if (lastTickAt > 0L) (now - lastTickAt).coerceIn(0L, 2000L) else 0L
+                lastTickAt = now
+                if (delta > 0L && mediaReady) {
+                    val ctx = appContext
+                    if (ctx != null) {
+                        listenAccumMs += delta
+                        if (listenAccumMs >= 5000L) {
+                            StatsStore.addListening(ctx, listenAccumMs)
+                            listenAccumMs = 0L
+                        }
+                    }
+                }
+                tickCounter++
+                if (tickCounter % 20 == 0) saveResumeNow()
+            } catch (t: Throwable) {
+                CrashLog.handled(appContext, t, "play ticker")
+            }
+            mainHandler.postDelayed(this, 250L)
+        }
+    }
+
+    private fun startPlayTicker() {
+        mainHandler.removeCallbacks(playTicker)
+        lastTickAt = android.os.SystemClock.elapsedRealtime()
+        mainHandler.postDelayed(playTicker, 250L)
+    }
+
+    private fun stopPlayTicker(flushStats: Boolean = true) {
+        mainHandler.removeCallbacks(playTicker)
+        lastTickAt = 0L
+        if (flushStats) {
+            val ctx = appContext
+            if (ctx != null && listenAccumMs > 0L) {
+                StatsStore.addListening(ctx, listenAccumMs)
+                StatsStore.flush(ctx)
+            }
+            listenAccumMs = 0L
+        }
+    }
 
     fun init(context: Context) {
         if (appContext == null) {
@@ -206,6 +392,8 @@ object Player {
                     } catch (_: Throwable) {
                     }
                     AudioFx.init(app)
+                    StatsStore.init(app)
+                    UserData.refreshEffects(app)
                     try {
                         AudioFx.onOutputChanged(app)
                     } catch (_: Throwable) {
@@ -411,6 +599,7 @@ object Player {
     fun jumpTo(queueIndex: Int) {
         val pos = order.indexOf(queueIndex)
         if (pos < 0) return
+        saveResumeNow()
         orderPos = pos
         loadAndPlay(true)
     }
@@ -449,6 +638,7 @@ object Player {
         releaseMedia()
         wantsPlay = autoPlay
         ended = false
+        abRange = AbRepeatMath.Range()
 
         // Per-song auto reset (v2.3): a new song starts with normal sound unless a preset is picked.
         soundForSong(ctx, song)
@@ -487,6 +677,14 @@ object Player {
                         CrashLog.handled(ctx, t, "AudioFx.attach")
                     }
                     applyPlaybackParams()
+                    // v3.0.0 resume memory: long tracks continue from the saved spot.
+                    try {
+                        if (UserData.resumeLongTracks(ctx)) {
+                            val resumeTo = ResumeMath.resumePosition(p.duration.toLong(), UserData.resumePosition(ctx, song.id))
+                            if (resumeTo > 0L) p.seekTo(resumeTo.toInt())
+                        }
+                    } catch (_: Throwable) {
+                    }
                     if (wantsPlay) {
                         requestFocus()
                         fadeFactor = 0f
@@ -497,6 +695,7 @@ object Player {
                             CrashLog.handled(ctx, t, "MediaPlayer.start")
                         }
                         fadeTo(1f, 260)
+                        startPlayTicker()
                     } else {
                         fadeFactor = 1f
                         applyVolume()
@@ -557,6 +756,7 @@ object Player {
         try {
             UserData.addRecent(ctx, song.id)
             UserData.incrementPlay(ctx, song.id)
+            StatsStore.recordPlay(ctx, song.id)
         } catch (_: Throwable) {
         }
         // ReplayGain lookup runs off the main thread.
@@ -623,10 +823,13 @@ object Player {
         }
         scheduleNextPrep()
         startCrossfadeLoop()
+        startPlayTicker()
         changed()
     }
 
     fun pause() {
+        saveResumeNow()
+        stopPlayTicker()
         wantsPlay = false
         mainHandler.removeCallbacks(crossfadeTicker)
         val mp = media
@@ -655,6 +858,7 @@ object Player {
 
     fun next() {
         if (current == null) return
+        saveResumeNow()
         cancelNextPrep()
         cancelCrossfade()
         if (!advance()) stopAtEnd()
@@ -666,6 +870,7 @@ object Player {
             seekTo(0)
             return
         }
+        saveResumeNow()
         cancelNextPrep()
         cancelCrossfade()
         var target = -1
@@ -735,8 +940,19 @@ object Player {
         return false
     }
 
-    private fun onCompleted() {
+    private     fun onCompleted() {
         val song = current
+        // v3.0.0 sleep timer: stop at the end of this song or when the queue ends.
+        if (SleepTimerMath.shouldStopAtSongEnd(sleepMode)) {
+            sleepFinishNow()
+            return
+        }
+        if (SleepTimerMath.shouldStopAtQueueEnd(sleepMode, nextAutoPos(orderPos) >= 0)) {
+            sleepFinishNow()
+            return
+        }
+        // The song finished: its resume point is no longer needed.
+        song?.let { s -> appContext?.let { c -> UserData.clearResumePosition(c, s.id) } }
         if (repeat == REPEAT_ONE && song != null && !isBlocked(song)) {
             try {
                 media?.seekTo(0)
@@ -750,6 +966,7 @@ object Player {
     }
 
     private fun stopAtEnd() {
+        stopPlayTicker()
         wantsPlay = false
         ended = true
         mainHandler.removeCallbacks(crossfadeTicker)
@@ -768,6 +985,7 @@ object Player {
     }
 
     private fun releaseMedia() {
+        stopPlayTicker(flushStats = false)
         mainHandler.removeCallbacks(crossfadeTicker)
         cancelCrossfade()
         cancelNextPrep()

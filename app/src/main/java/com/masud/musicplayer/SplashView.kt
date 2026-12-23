@@ -272,36 +272,43 @@ class SplashView @JvmOverloads constructor(
     }
 
     private fun drawMark(canvas: Canvas, cx: Float, cy: Float, r: Float, pal: ThemeManager.Palette) {
-        // Clay rounded square badge with highlight and a white music note.
-        val d = resources.displayMetrics.density
-        val size = r * 1.45f
-        if (size < 2f) return
-        rect.set(cx - size, cy - size, cx + size, cy + size)
-        p.shader = LinearGradient(cx - size, cy - size, cx + size, cy + size,
-            ThemeManager.lighten(pal.accent, 0.35f), pal.accentDeep, Shader.TileMode.CLAMP)
-        p.color = pal.accent
-        canvas.drawRoundRect(rect, size * 0.42f, size * 0.42f, p)
+        // v3.0.0 splash mark matches the new app icon: four-colour glowing ring (pink,
+        // violet, blue, gold), a deep dark disc and a clean white music note.
+        if (r < 2f) return
+        val size = r * 1.0f
+        drawGlow(canvas, cx, cy, size * 2.6f, 0xFFFF2D8A.toInt(), 0.34f)
         p.shader = null
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.6f * d
-        p.color = ThemeManager.withAlpha(Color.WHITE, 0.42f)
-        canvas.drawRoundRect(rect, size * 0.42f, size * 0.42f, p)
         p.style = Paint.Style.FILL
-
-        // Music note.
-        p.color = Color.WHITE
-        val headR = size * 0.20f
-        canvas.drawCircle(cx - size * 0.24f, cy + size * 0.28f, headR, p)
-        canvas.drawCircle(cx + size * 0.28f, cy + size * 0.18f, headR, p)
-        p.strokeWidth = size * 0.13f
+        p.color = Color.rgb(18, 14, 42)
+        canvas.drawCircle(cx, cy, size * 0.78f, p)
         p.style = Paint.Style.STROKE
+        p.strokeWidth = size * 0.20f
+        p.strokeCap = Paint.Cap.ROUND
+        val ring = size * 0.98f
+        rect.set(cx - ring, cy - ring, cx + ring, cy + ring)
+        val colors = intArrayOf(0xFFFF2D8A.toInt(), 0xFF9D6BFF.toInt(), 0xFF22D3EE.toInt(), 0xFFFFB020.toInt())
+        for (i in 0 until 4) {
+            p.color = colors[i]
+            canvas.drawArc(rect, -82f + i * 90f, 78f, false, p)
+        }
+        // Clean white music note.
+        p.style = Paint.Style.FILL
+        p.strokeCap = Paint.Cap.BUTT
+        p.color = Color.WHITE
+        val s = size * 0.90f
+        val headR = s * 0.24f
+        canvas.drawCircle(cx - s * 0.34f, cy + s * 0.42f, headR, p)
+        canvas.drawCircle(cx + s * 0.30f, cy + s * 0.28f, headR, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.16f
         p.strokeCap = Paint.Cap.ROUND
         path.reset()
-        path.moveTo(cx - size * 0.24f + headR, cy + size * 0.28f)
-        path.lineTo(cx - size * 0.24f + headR, cy - size * 0.34f)
-        path.lineTo(cx + size * 0.28f + headR, cy - size * 0.44f)
-        path.lineTo(cx + size * 0.28f + headR, cy + size * 0.18f)
+        path.moveTo(cx - s * 0.34f + headR, cy + s * 0.42f)
+        path.lineTo(cx - s * 0.34f + headR, cy - s * 0.42f)
+        path.lineTo(cx + s * 0.30f + headR, cy - s * 0.56f)
+        path.lineTo(cx + s * 0.30f + headR, cy + s * 0.28f)
         canvas.drawPath(path, p)
         p.style = Paint.Style.FILL
+        p.strokeCap = Paint.Cap.BUTT
     }
 }

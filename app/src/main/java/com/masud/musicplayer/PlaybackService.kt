@@ -192,6 +192,38 @@ class PlaybackService : MediaBrowserService() {
     private var lastNotifiedSongId: Long = -1L
     private var lastNotifiedPlaying: Boolean? = null
 
+    /** v3.0.0: keeps the lock-screen and Bluetooth progress bar in step with the song. */
+    private val stateTicker = object : Runnable {
+        override fun run() {
+            try {
+                val song = Player.current
+                if (song != null && Player.wantsPlay) {
+                    pushPlaybackState()
+                    handler.postDelayed(this, 1000L)
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun pushPlaybackState() {
+        try {
+            val state = if (Player.wantsPlay) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+            session.setPlaybackState(
+                PlaybackState.Builder()
+                    .setActions(
+                        PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+                            PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or
+                            PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO or
+                            PlaybackState.ACTION_STOP
+                    )
+                    .setState(state, Player.position.toLong(), if (Player.wantsPlay) 1f else 0f)
+                    .build()
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun refresh() {
         try {
             val song = Player.current
@@ -222,11 +254,18 @@ class PlaybackService : MediaBrowserService() {
             }
             pushSession(song)
             val playing = Player.wantsPlay
+            // v3.0.0: progress ticker for the lock screen (only while music plays).
+            handler.removeCallbacks(stateTicker)
+            if (playing) handler.postDelayed(stateTicker, 1000L)
             // Notification updates are also binder calls: only re-post when something changed.
             if (lastNotifiedSongId == song.id && lastNotifiedPlaying == playing) return
             lastNotifiedSongId = song.id
             lastNotifiedPlaying = playing
-            notifier.notify(NOTIF_ID, buildNotification(song))
+            try {
+                notifier.notify(NOTIF_ID, buildNotification(song))
+            } catch (_: SecurityException) {
+                // Android 13+ without the notification permission: playback still works.
+            }
             BaseWidgetProvider.updateAll(this)
         } catch (t: Throwable) {
             CrashLog.handled(this, t, "service refresh")
@@ -308,12 +347,14 @@ class PlaybackService : MediaBrowserService() {
         return builder.build()
     }
 
-    private fun actionIntent(action: String, code: Int): PendingIntent =
-        PendingIntent.getService(
-            this, code,
-            Intent(this, PlaybackService::class.java).setAction(action),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+    private fun actionIntent(action: String, code: Int): PendingIntent {
+        val intent = Intent(this, PlaybackService::class.java).setAction(action)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        // v3.0.0: on Android 8+ a notification action must start the service through
+        // getForegroundService, otherwise tapping Play on a stopped app can be refused.
+        return if (Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(this, code, intent, flags)
+        else PendingIntent.getService(this, code, intent, flags)
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep playing after the app is swiped away; stop only when idle.
@@ -436,6 +477,7 @@ class PlaybackService : MediaBrowserService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(clickRun)
+        handler.removeCallbacks(stateTicker)
         Player.removeListener(listener)
         // Release every AudioEffect with the service so no effect instance leaks.
         try {

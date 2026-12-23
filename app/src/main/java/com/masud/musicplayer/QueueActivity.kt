@@ -19,6 +19,7 @@ class QueueActivity : Activity() {
     private lateinit var adapter: RowAdapter
     private lateinit var emptyView: TextView
     private var dragFrom = -1
+    private lateinit var remainingView: TextView
     private val listener: () -> Unit = { reload() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +85,8 @@ class QueueActivity : Activity() {
             }
         }
         findViewById<Button>(R.id.btn_clear_queue).setOnClickListener { clearUpcoming() }
+        findViewById<Button>(R.id.btn_save_queue).setOnClickListener { saveQueueAsPlaylist() }
+        remainingView = findViewById(R.id.queue_remaining)
         val hint = findViewById<TextView>(R.id.queue_empty)
         hint.text = "Queue is empty.\nPlay a song and the next ones appear here."
         ClayMotion.install(window.decorView)
@@ -118,15 +121,54 @@ class QueueActivity : Activity() {
         }
         adapter.notifyDataSetChanged()
         ClayMotion.setVisible(emptyView, queue.isEmpty())
+        // v3.0.0: real remaining time of the playing song plus every song after it.
+        if (queue.isEmpty()) {
+            remainingView.visibility = View.GONE
+        } else {
+            remainingView.visibility = View.VISIBLE
+            val left = Player.remainingQueueMs()
+            val position = (cur + 1).coerceAtLeast(1)
+            remainingView.text = "$position of ${queue.size} • ${formatTime(left)} left in the queue"
+        }
+    }
+
+    /** v3.0.0: saves the whole live queue as a new playlist. */
+    private fun saveQueueAsPlaylist() {
+        val queue = Player.queueSnapshot()
+        if (queue.isEmpty()) {
+            ClaySnack.show(this, "The queue is empty. Play songs first.")
+            return
+        }
+        val input = android.widget.EditText(this).apply {
+            hint = "Playlist name"
+            setText("My Queue")
+            setSingleLine()
+        }
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        input.setPadding(pad, pad, pad, pad)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Save queue as playlist")
+            .setMessage("${queue.size} songs will be added in queue order.")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim().ifEmpty { "My Queue" }
+                try {
+                    val p = UserData.createPlaylist(this, name)
+                    queue.forEach { s -> if (!p.songIds.contains(s.id)) p.songIds.add(s.id) }
+                    UserData.updatePlaylist(this, p)
+                    ClaySnack.show(this, "Saved ${p.songIds.size} songs to \"$name\"")
+                } catch (t: Throwable) {
+                    CrashLog.handled(this, t, "queue save playlist")
+                    ClaySnack.show(this, "Could not save the playlist")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun clearUpcoming() {
         try {
-            while (true) {
-                val cur = Player.currentQueueIndex()
-                val idx = Player.queueSnapshot().indices.firstOrNull { it != cur } ?: break
-                if (!Player.removeFromQueue(idx)) break
-            }
+            Player.clearUpcoming()
         } catch (t: Throwable) {
             CrashLog.handled(this, t, "queue clear")
         }

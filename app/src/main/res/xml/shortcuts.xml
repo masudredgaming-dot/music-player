@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.0.0 static launcher shortcuts (Android 7.1+). The app also registers the same
+     shortcuts at runtime with ShortcutManager. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="play_all"
+        android:enabled="true"
+        android:icon="@drawable/ic_play"
+        android:shortcutShortLabel="@string/sc_play_all"
+        android:shortcutLongLabel="@string/sc_play_all">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="musicplayer://shortcut/play_all"
+            android:targetPackage="com.masud.musicplayer"
+            android:targetClass="com.masud.musicplayer.ShortcutActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shuffle_all"
+        android:enabled="true"
+        android:icon="@drawable/ic_shuffle"
+        android:shortcutShortLabel="@string/sc_shuffle_all"
+        android:shortcutLongLabel="@string/sc_shuffle_all">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="musicplayer://shortcut/shuffle_all"
+            android:targetPackage="com.masud.musicplayer"
+            android:targetClass="com.masud.musicplayer.ShortcutActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="favorites"
+        android:enabled="true"
+        android:icon="@drawable/ic_heart"
+        android:shortcutShortLabel="@string/sc_favorites"
+        android:shortcutLongLabel="@string/sc_favorites">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="musicplayer://shortcut/favorites"
+            android:targetPackage="com.masud.musicplayer"
+            android:targetClass="com.masud.musicplayer.ShortcutActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="downloads"
+        android:enabled="true"
+        android:icon="@drawable/ic_download"
+        android:shortcutShortLabel="@string/sc_downloads"
+        android:shortcutLongLabel="@string/sc_downloads">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="musicplayer://shortcut/downloads"
+            android:targetPackage="com.masud.musicplayer"
+            android:targetClass="com.masud.musicplayer.ShortcutActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_search"
+        android:shortcutShortLabel="@string/sc_search"
+        android:shortcutLongLabel="@string/sc_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="musicplayer://shortcut/search"
+            android:targetPackage="com.masud.musicplayer"
+            android:targetClass="com.masud.musicplayer.ShortcutActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

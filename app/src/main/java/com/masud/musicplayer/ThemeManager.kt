@@ -161,6 +161,34 @@ object ThemeManager {
                     inputBase = rgb(30, 30, 38); vinylBaseTop = rgb(48, 48, 58); vinylBaseBottom = rgb(10, 10, 14)
                     secondary = rgb(224, 224, 232); muted = rgb(170, 170, 182); iconSecondary = rgb(202, 202, 214)
                 }
+                ThemePresets.GALAXY -> {
+                    baseTop = rgb(12, 8, 30); baseBottom = rgb(30, 16, 62)
+                    cardBaseTop = rgb(34, 24, 64); cardBaseBottom = rgb(17, 11, 34)
+                    raisedBaseTop = rgb(50, 36, 86); raisedBaseBottom = rgb(26, 17, 48)
+                    inputBase = rgb(32, 22, 58); vinylBaseTop = rgb(48, 36, 82); vinylBaseBottom = rgb(9, 6, 20)
+                    secondary = rgb(220, 212, 255); muted = rgb(170, 160, 214); iconSecondary = rgb(196, 180, 250)
+                }
+                ThemePresets.FOREST -> {
+                    baseTop = rgb(5, 20, 16); baseBottom = rgb(10, 42, 32)
+                    cardBaseTop = rgb(16, 46, 38); cardBaseBottom = rgb(8, 24, 19)
+                    raisedBaseTop = rgb(24, 64, 52); raisedBaseBottom = rgb(12, 34, 27)
+                    inputBase = rgb(14, 42, 34); vinylBaseTop = rgb(24, 62, 52); vinylBaseBottom = rgb(4, 14, 11)
+                    secondary = rgb(204, 240, 226); muted = rgb(148, 190, 172); iconSecondary = rgb(168, 224, 200)
+                }
+                ThemePresets.CANDY -> {
+                    baseTop = rgb(22, 8, 18); baseBottom = rgb(48, 16, 34)
+                    cardBaseTop = rgb(50, 22, 38); cardBaseBottom = rgb(24, 11, 19)
+                    raisedBaseTop = rgb(66, 30, 50); raisedBaseBottom = rgb(34, 16, 26)
+                    inputBase = rgb(46, 20, 34); vinylBaseTop = rgb(60, 30, 46); vinylBaseBottom = rgb(12, 6, 10)
+                    secondary = rgb(252, 214, 232); muted = rgb(206, 158, 180); iconSecondary = rgb(244, 180, 208)
+                }
+                ThemePresets.GOLD -> {
+                    baseTop = rgb(20, 13, 6); baseBottom = rgb(42, 28, 10)
+                    cardBaseTop = rgb(46, 34, 16); cardBaseBottom = rgb(22, 15, 8)
+                    raisedBaseTop = rgb(62, 46, 22); raisedBaseBottom = rgb(32, 22, 11)
+                    inputBase = rgb(42, 30, 14); vinylBaseTop = rgb(58, 44, 22); vinylBaseBottom = rgb(12, 8, 4)
+                    secondary = rgb(248, 228, 190); muted = rgb(200, 172, 124); iconSecondary = rgb(238, 204, 140)
+                }
             }
             val bgTop = shiftColor(baseTop, shift)
             val bgBottom = shiftColor(baseBottom, shift / 2)
@@ -227,6 +255,34 @@ object ThemeManager {
                     inputBase = rgb(242, 242, 246); vinylBaseTop = rgb(250, 250, 252); vinylBaseBottom = rgb(226, 226, 232)
                     primary = rgb(24, 24, 28); secondary = rgb(86, 86, 96); muted = rgb(132, 132, 144)
                     iconSecondary = rgb(132, 132, 144); strokeBase = rgb(200, 200, 210)
+                }
+                ThemePresets.GALAXY -> {
+                    baseTop = rgb(246, 242, 255); baseBottom = rgb(220, 208, 250)
+                    cardBaseBottom = rgb(236, 228, 252); raisedBaseBottom = rgb(240, 232, 254)
+                    inputBase = rgb(242, 236, 254); vinylBaseTop = rgb(250, 246, 255); vinylBaseBottom = rgb(228, 216, 248)
+                    primary = rgb(26, 14, 54); secondary = rgb(78, 62, 128); muted = rgb(120, 104, 166)
+                    iconSecondary = rgb(120, 104, 166); strokeBase = rgb(186, 168, 240)
+                }
+                ThemePresets.FOREST -> {
+                    baseTop = rgb(240, 255, 248); baseBottom = rgb(200, 244, 226)
+                    cardBaseBottom = rgb(226, 250, 240); raisedBaseBottom = rgb(230, 252, 244)
+                    inputBase = rgb(232, 252, 242); vinylBaseTop = rgb(246, 255, 250); vinylBaseBottom = rgb(208, 240, 226)
+                    primary = rgb(8, 40, 30); secondary = rgb(40, 104, 82); muted = rgb(84, 140, 120)
+                    iconSecondary = rgb(84, 140, 120); strokeBase = rgb(140, 220, 190)
+                }
+                ThemePresets.CANDY -> {
+                    baseTop = rgb(255, 244, 250); baseBottom = rgb(255, 212, 232)
+                    cardBaseBottom = rgb(255, 230, 242); raisedBaseBottom = rgb(255, 234, 244)
+                    inputBase = rgb(255, 238, 246); vinylBaseTop = rgb(255, 246, 251); vinylBaseBottom = rgb(248, 220, 234)
+                    primary = rgb(54, 12, 32); secondary = rgb(132, 60, 92); muted = rgb(170, 104, 132)
+                    iconSecondary = rgb(170, 104, 132); strokeBase = rgb(250, 170, 210)
+                }
+                ThemePresets.GOLD -> {
+                    baseTop = rgb(255, 250, 238); baseBottom = rgb(255, 232, 190)
+                    cardBaseBottom = rgb(255, 242, 214); raisedBaseBottom = rgb(255, 244, 220)
+                    inputBase = rgb(255, 246, 226); vinylBaseTop = rgb(255, 252, 242); vinylBaseBottom = rgb(248, 228, 194)
+                    primary = rgb(48, 30, 8); secondary = rgb(122, 88, 32); muted = rgb(160, 126, 70)
+                    iconSecondary = rgb(160, 126, 70); strokeBase = rgb(242, 204, 140)
                 }
             }
             val bgTop = shiftColor(baseTop, shift)
@@ -308,8 +364,8 @@ object ThemeManager {
         val p = paletteFor(design, dark)
         val decor = activity.window.decorView
         val firstApply = root.getTag(R.id.tag_theme_version) == null
-        UserData.refreshLowPower(activity)
-        val lowPower = UserData.lowPower(activity)
+        UserData.refreshEffects(activity)
+        val lowPower = UserData.effectsOff(activity)
         if (root === decor) {
             val first = firstApply
             applyBackdrop(decor, p, animate = !first, lowPower = lowPower)
@@ -618,6 +674,7 @@ object ThemeManager {
                     "tile_recent" -> p.accent3
                     "tile_playlists" -> p.accent4
                     "tile_import" -> p.accent2
+                    "tile_stats" -> p.accent4
                     "continue_card" -> p.accent2
                     else -> 0
                 }
@@ -669,6 +726,17 @@ object ThemeManager {
                 )
                 view.elevation = p.elevation * 0.8f * d
             }
+            name == "whats_new_card" -> {
+                val dark = p.dark
+                view.background = claySurface(
+                    p, p.radiusDp * d,
+                    blend(p.cardTop, p.accent4, if (dark) 0.22f else 0.14f),
+                    blend(p.cardBottom, p.accent2, if (dark) 0.22f else 0.12f),
+                    shadowAlpha = 0.64f, glow = true, glowColor = p.accent4,
+                    strokeColor = withAlpha(blend(p.accent4, p.highlight, 0.40f), if (dark) 0.70f else 0.55f)
+                )
+                view.elevation = p.elevation * 0.45f * d
+            }
             name == "continue_card" -> {
                 val dark = p.dark
                 view.background = ripple(
@@ -684,7 +752,7 @@ object ThemeManager {
                 view.elevation = p.elevation * 0.45f * d
             }
             name == "tile_all" || name == "tile_favorites" || name == "tile_recent" ||
-                name == "tile_playlists" || name == "tile_import" -> {
+                name == "tile_playlists" || name == "tile_import" || name == "tile_stats" -> {
                 // v2.6: each Home quick card has its own colour, gradient and glow.
                 val dark = p.dark
                 val tint: Int
@@ -694,6 +762,7 @@ object ThemeManager {
                     "tile_favorites" -> { tint = p.accent2; tint2 = p.accent4 }
                     "tile_recent" -> { tint = p.accent3; tint2 = p.accent }
                     "tile_playlists" -> { tint = p.accent4; tint2 = p.accent2 }
+                    "tile_stats" -> { tint = p.accent3; tint2 = p.accent4 }
                     else -> { tint = p.accent2; tint2 = p.accent3 }
                 }
                 val top = blend(p.cardTop, tint, if (dark) 0.30f else 0.18f)

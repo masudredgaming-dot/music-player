@@ -17,7 +17,9 @@ enum class GuideAction {
     OPEN_UNFAV,
     OPEN_FAVORITES,
     OPEN_PERMISSIONS,
-    OPEN_UPDATES
+    OPEN_UPDATES,
+    OPEN_STATS,
+    OPEN_SEARCH
 }
 
 /** Animated demo styles drawn in code by [GuideDemoView]. */
@@ -47,9 +49,10 @@ data class GuideFeature(
  */
 object GuideData {
 
-    const val APP_VERSION = "2.6.0"
+    const val APP_VERSION = "3.0.0"
 
     val groups: List<String> = listOf(
+        "নতুন (v3.0.0)",
         "গান ও লাইব্রেরি",
         "প্লেব্যাক",
         "সাউন্ড",
@@ -59,6 +62,23 @@ object GuideData {
     )
 
     val whatsNew: List<String> = listOf(
+        "নতুন আধুনিক অ্যাপ আইকন: গাঢ় গোলাপি-বেগুনি-নীল-সোনালি রিংয়ের ভিতরে সাদা গানের নোট, গভীর অন্ধকার টাইলের উপরে। অ্যান্ড্রয়েড ১৩+ এ thematic আইকনেও কাজ করে, আর চালুর সময়ের স্প্ল্যাশ চিহ্নও একই রকম।",
+        "নতুন Listening Stats স্ক্রিন: মোট শোনার সময়, বাজানো গানের সংখ্যা, টপ ৫ শিল্পী, অ্যালবাম ও গান, ৭ দিনের বার চার্ট আর ৩০ দিনের মোট। সব তথ্য ফোনেই থাকে, Reset করা যায়।",
+        "লম্বা গানের (১০ মিনিট বা বেশি) জন্য Resume memory: মিক্স বা পডকাস্ট যেখানে ছেড়েছেন সেখান থেকেই আবার শুরু হয়। সেটিংসে বন্ধ করা যায়, আর গানের মেনুতে 'Start from beginning' আছে।",
+        "A-B repeat: Now Playing-এ A-B বাটনে চাপ দিয়ে আগে A তারপর B ঠিক করুন, গান ওই দুটোর মধ্যে লুপ হবে। আবার চাপ দিলে বন্ধ। সাধারণ seek ও next গান আগের মতোই কাজ করে।",
+        "অ্যাপ আইকন চেপে ধরে রাখলে শর্টকাট: Play All, Shuffle All, Favorites, Downloads আর Search।",
+        "Global Search: একটাই বক্সে গান, অ্যালবাম, শিল্পী, প্লেলিস্ট আর ফোল্ডার খোঁজা যায়। ফলাফল দলবদ্ধভাবে আসে, আর সাম্প্রতিক খোঁজা মনে রাখে।",
+        "প্রতিটি গানের মেনুতে Play next ও Add to queue, লাইব্রেরিতে একাধিক গান বেছে Play next, Add to queue, প্লেলিস্ট, Favorites বা Unfav করা যায়। Queue-তে বাকি সময় দেখা যায় আর পুরো queue নতুন প্লেলিস্ট হিসেবে সেভ করা যায়।",
+        "Batch downloads: একসাথে অনেকগুলো লিংক পেস্ট বা শেয়ার করুন। তারা ক্রম অনুযায়ী queue-তে যোগ হবে, প্রত্যেকের নিজের progress, cancel আর retry থাকবে।",
+        "Sleep timer আপগ্রেড: ১০, ১৫, ৩০, ৪৫, ৬০, ৯০ মিনিট, End of current song, End of queue, fade out আর Now Playing-এ ছোট বাকি সময়ের চিপ।",
+        "মোট ৮টি রঙিন থিম প্রিসেট (নতুন ৪টি: Galaxy Violet, Forest Mint, Candy Rose, Golden Amber) আর নতুন Animations সুইচ। বন্ধ করলে সব স্থির থাকে, তবু সুন্দর দেখায়।",
+        "নতুন Downloads folder সেটিং: আগের Music+ থাকল, অথবা নতুন ডাউনলোডের জন্য অন্য ফোল্ডার বেছে নিন বা নাম বদলান।",
+        "হোম স্ক্রিনে নতুন 'নতুন কী' কার্ড: আপডেটের পর একবার v3.0.0-এর নোটগুলো নম্বর দিয়ে দেখায়।",
+        "বাগ ও এরর ঠিক: প্লেয়ার অবস্থা আরও নির্ভরযোগ্য, লক স্ক্রিনের progress ঠিক সময়ে হালনাগাদ, অ্যান্ড্রয়েড ১৩/১৪ নোটিফিকেশন আরও নিরাপদ, queue ও ডাউনলোডের ছোট সমস্যা ঠিক। আগের সব ফিচার আগের মতোই কাজ করে।",
+        "সংস্করণ 3.0.0 (versionCode 23)। আগের সব ফিচার ও গাইড আগের মতোই কাজ করে, আর প্রতিটি APK একই ডিবাগ চাবিতে সই করা থাকে।"
+    )
+
+    private val legacyWhatsNew: List<String> = listOf(
         "ইন-অ্যাপ আপডেট সিস্টেম ঠিক করা হয়েছে: GitHub API কাজ না করলে Atom ফিড থেকে চেক হয়, চেক আটকে থাকলে সময়মতো ছেড়ে দেয়, আর ভুল হলে বাংলায় পরিষ্কার বার্তা দেখায়।",
         "নতুন 'সব আপডেট' স্ক্রিন: v2.6.0 থেকে পুরোনো সব রিলিজ, তারিখ, সাইজ, নম্বর দেওয়া নোট, 'আপনার ফোনে আছে' আর 'নতুন' ব্যাজ, Download APK ও Source ZIP বাটন একসাথে দেখা যায়।",
         "APK ডাউনলোডের পরে সাইজ, প্যাকেজ, ভার্সন আর সই যাচাই হয়। অনুমতি না থাকলে সেটিংস খোলে আর ফিরে এলে ইনস্টল নিজেই চলে। দরকারে 'ব্রাউজারে ডাউনলোড' কাজ করে।",
@@ -307,6 +327,97 @@ object GuideData {
             "গান পড়া আর নোটিফিকেশনের অনুমতি দেখুন বা বদলান।",
             "সেটিংস > Permissions ট্যাপ করলে ফোনের অ্যাপ সেটিংস খুলবে; সেখানে অনুমতি চালু বা বন্ধ করুন।",
             GuideDemo.PERMISSION, R.drawable.ic_settings, GuideAction.OPEN_PERMISSIONS, "পারমিশন খুলুন"
+        ),
+        // ---------------- v3.0.0 ----------------
+        GuideFeature(
+            "app_icon", "নতুন (v3.0.0)", "নতুন অ্যাপ আইকন", "New App Icon",
+            "নতুন আধুনিক আইকন: গোলাপি, বেগুনি, নীল আর সোনালি রঙের জ্বলজ্বলে রিংয়ের ভিতরে সাদা গানের নোট, গভীর অন্ধকার টাইলে। চালুর স্প্ল্যাশ চিহ্নও একই।",
+            "হোম স্ক্রিন বা অ্যাপ ড্রয়ার খুলে MUSIC PLAYER আইকনটি দেখুন। অ্যান্ড্রয়েড ১৩+ এর themed আইকনেও এটি কাজ করে।",
+            GuideDemo.THEME_SWATCH, R.drawable.ic_star, GuideAction.NONE, ""
+        ),
+        GuideFeature(
+            "stats", "নতুন (v3.0.0)", "Listening Stats", "Listening Stats",
+            "কত সময় গান শুনেছেন, কতটি গান বাজিয়েছেন, টপ ৫ শিল্পী, অ্যালবাম ও গান, ৭ দিনের বার চার্ট আর ৩০ দিনের মোট দেখায়। তথ্য ফোনেই থাকে।",
+            "হোমের Listening Stats কার্ড বা সেটিংস > Listening stats ট্যাপ করুন। Reset চেপে সব মুছে ফেলতে পারেন।",
+            GuideDemo.PROGRESS, R.drawable.ic_star, GuideAction.OPEN_STATS, "স্ট্যাটস খুলুন"
+        ),
+        GuideFeature(
+            "resume", "নতুন (v3.0.0)", "Resume memory", "Resume Long Tracks",
+            "১০ মিনিট বা তার বেশি লম্বা গান, মিক্স বা পডকাস্ট যেখানে ছেড়েছেন সেখান থেকেই পরের বার শুরু হয়।",
+            "এমন গান চালিয়ে মাঝপথে থামিয়ে আবার চালান। সেটিংস > Resume long tracks থেকে বন্ধ করা যায়, আর গানের মেনুতে Start from beginning আছে।",
+            GuideDemo.SLIDE_CARD, R.drawable.ic_clock, GuideAction.OPEN_SETTINGS, "সেটিংসে যান"
+        ),
+        GuideFeature(
+            "ab_repeat", "নতুন (v3.0.0)", "A-B repeat", "A-B Repeat",
+            "গানের যেকোনো অংশ A থেকে B পর্যন্ত বারবার লুপ করে শোনা যায়।",
+            "Now Playing-এ উপরে A-B বাটনে চাপ দিন: প্রথম চাপে A ঠিক হয়, দ্বিতীয় চাপে B (তখনই লুপ শুরু), তৃতীয় চাপে মুছে যায়। চিপে A-B ধরা থাকলে ট্যাপ করেও মোছা যায়।",
+            GuideDemo.RING, R.drawable.ic_repeat, GuideAction.OPEN_NOW_PLAYING, "Now Playing খুলুন"
+        ),
+        GuideFeature(
+            "shortcuts", "নতুন (v3.0.0)", "অ্যাপ শর্টকাট", "Launcher Shortcuts",
+            "অ্যাপ আইকন চেপে ধরে রাখলে Play All, Shuffle All, Favorites, Downloads আর Search শর্টকাট পাওয়া যায়।",
+            "হোম স্ক্রিনে MUSIC PLAYER আইকনটি এক সেকেন্ড চেপে ধরে শর্টকাট বেছে নিন।",
+            GuideDemo.SPHERE, R.drawable.ic_play, GuideAction.OPEN_HOME, "হোমে যান"
+        ),
+        GuideFeature(
+            "global_search", "নতুন (v3.0.0)", "Global search", "Global Search",
+            "একটাই সার্চ বক্সে গান, অ্যালবাম, শিল্পী, প্লেলিস্ট আর ফোল্ডার খুঁজে পাওয়া যায়, আর সাম্প্রতিক খোঁজা মনে থাকে।",
+            "সেটিংস > Global search বা লঞ্চার শর্টকাট থেকে খুলুন, লিখতে শুরু করুন। গানের ফলাফল চেপে ধরে Play next বা Add to queue করা যায়।",
+            GuideDemo.SEARCH, R.drawable.ic_search, GuideAction.OPEN_SEARCH, "সার্চ খুলুন"
+        ),
+        GuideFeature(
+            "queue_actions", "নতুন (v3.0.0)", "Play next ও Add to queue", "Play Next & Add to Queue",
+            "যেকোনো গানের তালিকায় গান চেপে ধরে Play next (পরের গান হিসেবে) বা Add to queue (লাইনের শেষে) করা যায়।",
+            "হোম, লাইব্রেরি, অ্যালবাম, প্লেলিস্ট বা সার্চে গান চেপে ধরুন। লাইব্রেরিতে একাধিক গান বেছে উপরের queue বাটন থেকেও করা যায়।",
+            GuideDemo.QUEUE, R.drawable.ic_queue, GuideAction.OPEN_LIBRARY, "লাইব্রেরি খুলুন"
+        ),
+        GuideFeature(
+            "queue_extras", "নতুন (v3.0.0)", "Queue: বাকি সময় ও প্লেলিস্ট", "Queue Remaining Time & Save",
+            "Queue স্ক্রিনে দেখা যায় এখনকার গানসহ বাকি সব গানের মোট সময়, আর পুরো queue নতুন প্লেলিস্ট হিসেবে সেভ করা যায়।",
+            "Now Playing থেকে queue খুলুন। উপরে বাকি সময় দেখাবে, Save চেপে queue-র সব গান একটি নতুন প্লেলিস্টে রাখুন, Clear upcoming দিয়ে বাকি গান মুছুন।",
+            GuideDemo.QUEUE, R.drawable.ic_playlist, GuideAction.OPEN_QUEUE, "Queue খুলুন"
+        ),
+        GuideFeature(
+            "batch_download", "নতুন (v3.0.0)", "Batch downloads", "Batch Downloads",
+            "একসাথে অনেকগুলো লিংক দিলে সবগুলোই ক্রম অনুযায়ী queue-তে যোগ হয়, প্রত্যেকের আলাদা progress, cancel আর retry থাকে।",
+            "Downloads স্ক্রিনে একাধিক লিংক লাইনে লাইনে পেস্ট করুন (বা শেয়ার করুন)। বক্সে কতটি লিংক পেয়েছে দেখাবে, তারপর Download audio চাপুন।",
+            GuideDemo.DOWNLOAD, R.drawable.ic_download, GuideAction.OPEN_DOWNLOAD, "ডাউনলোড খুলুন"
+        ),
+        GuideFeature(
+            "sleep_v3", "নতুন (v3.0.0)", "নতুন Sleep timer", "Sleep Timer Upgrades",
+            "১০, ১৫, ৩০, ৪৫, ৬০ বা ৯০ মিনিট, End of current song, End of queue, fade out আর Now Playing-এ বাকি সময়ের চিপ।",
+            "সেটিংস > Sleep timer ট্যাপ করুন অথবা Now Playing-এর মেনুতে Sleep timer নিন। চালু থাকলে Now Playing-এ ছোট চিপে বাকি সময় দেখায়।",
+            GuideDemo.SLEEP_MOON, R.drawable.ic_moon, GuideAction.OPEN_SLEEP_DIALOG, "টাইমার দিন"
+        ),
+        GuideFeature(
+            "themes8", "নতুন (v3.0.0)", "৮টি থিম প্রিসেট", "8 Theme Presets",
+            "Midnight Neon, Sunset Glow, Deep Ocean, Mono Steel ছাড়াও নতুন Galaxy Violet, Forest Mint, Candy Rose আর Golden Amber।",
+            "সেটিংস > Theme preset ট্যাপ করে যেকোনো প্রিসেট বেছে নিন। প্রতিটির নিজের অ্যাকসেন্ট আর ব্যাকগ্রাউন্ড রঙ আছে, Dark ও Light দুই মোডেই সুন্দর দেখায়।",
+            GuideDemo.THEME_SWATCH, R.drawable.ic_palette, GuideAction.OPEN_SETTINGS, "থিম বদলান"
+        ),
+        GuideFeature(
+            "animations", "নতুন (v3.0.0)", "Animations সুইচ", "Animations Switch",
+            "একটি সুইচ দিয়ে সব মোশন বন্ধ করা যায়: অ্যানিমেশন, রিং, কণা আর Now Playing-এর ইফেক্ট সব স্থির হয়ে যায়, দেখতে তখনও সুন্দর লাগে।",
+            "সেটিংস > Animations ট্যাপ করে On বা Off করুন। Low power মোড আগের মতোই আলাদা আছে।",
+            GuideDemo.SWITCH, R.drawable.ic_vibe, GuideAction.OPEN_SETTINGS, "সেটিংসে যান"
+        ),
+        GuideFeature(
+            "downloads_folder", "নতুন (v3.0.0)", "Downloads folder", "Downloads Folder Setting",
+            "নতুন ডাউনলোড কোন ফোল্ডারে সেভ হবে তা বাছা যায়। আগের Music+ থাকল, অথবা নাম বদলে Music/MySongs-এর মতো ফোল্ডার দেওয়া যায়।",
+            "সেটিংস > Downloads folder ট্যাপ করুন, নতুন নাম লিখে Save চাপুন। আগের ফাইল যেখানে আছে সেখানেই থাকে, শুধু নতুন ডাউনলোড নতুন ফোল্ডারে যায়।",
+            GuideDemo.FOLDER, R.drawable.ic_folder, GuideAction.OPEN_SETTINGS, "সেটিংসে যান"
+        ),
+        GuideFeature(
+            "whats_new_card", "নতুন (v3.0.0)", "নতুন কী কার্ড", "What's New Card",
+            "আপডেটের পর হোম স্ক্রিনে একবার v3.0.0-এর নতুন সব কিছু নম্বর দেওয়া নোট হিসেবে দেখায়।",
+            "অ্যাপ আপডেট করে খুললেই হোমের উপরে কার্ডটি দেখাবে। ✕ চাপলে আর দেখাবে না।",
+            GuideDemo.SLIDE_CARD, R.drawable.ic_star, GuideAction.OPEN_HOME, "হোমে যান"
+        ),
+        GuideFeature(
+            "bug_sweep", "নতুন (v3.0.0)", "বাগ ও এরর ঠিক", "Bug & Error Sweep",
+            "ছোট থেকে বড় সমস্যা ঠিক করা হয়েছে: প্লেয়ার অবস্থা এক জায়গা থেকে আসে, লক স্ক্রিনের progress ঠিক সময়ে বদলায়, ডাউনলোড ব্যর্থ হলে সঠিক বাংলা কারণ দেখায় আর কখনো ঝুলে থাকে না, Android 13/14-এ নোটিফিকেশন নিরাপদ।",
+            "আগের মতোই ব্যবহার করুন। আপডেটের পর সব ফিচার আরও মসৃণভাবে কাজ করবে।",
+            GuideDemo.REFRESH, R.drawable.ic_refresh, GuideAction.OPEN_UPDATES, "আপডেট দেখুন"
         )
     )
 

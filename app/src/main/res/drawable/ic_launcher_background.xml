@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.0.0 adaptive icon background: deep dark purple-blue night with a soft pink glow. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#FF2A0E3E"
+        android:centerColor="#FF151033"
+        android:endColor="#FF080A1C"
+        android:type="linear" />
+</shape>

@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 2.6.0 (versionCode 22)  
+**Version:** 3.0.0 (versionCode 23)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,74 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 3.0.0
+
+Version 3.0.0 is the biggest update so far: a bug and error sweep from small to big, new
+modern app icon, big new features, a 3.0 look and a new Bengali guide section.
+Every v2.0.0 to v2.6.0 feature still works, including the Unfav autoplay block, the
+Bengali Feature Guide, the **সব আপডেট** screen and the in-app update flow.
+
+1. **New modern app icon:** adaptive icon (API 26+) with a gradient background, a
+   four-colour glowing ring (pink, violet, blue, gold) and a clean white music note on a
+   deep dark tile, plus a monochrome layer for Android 13+ themed icons. Legacy PNGs
+   (mdpi to xxxhdpi) cover Android 7.0-7.1. The opening splash mark now matches it.
+2. **Listening Stats screen** (Home card and Settings): total listening time, songs
+   played, top 5 artists, albums and songs, a real 7-day bar chart, a 30-day total and a
+   Reset button. Data is stored on the phone only (StatsStore) and updates as songs play.
+3. **Resume memory for long tracks:** songs of 10 minutes or more (mixes, podcasts)
+   continue from where you stopped. Switch it off in Settings. `Start from beginning` is
+   in every song menu.
+4. **A-B repeat:** the A-B button on Now Playing cycles off -> A -> B (loop) -> off. A
+   chip shows the active range. Normal seek, next and previous still work.
+5. **Launcher app shortcuts:** long-press the app icon for Play All, Shuffle All,
+   Favorites, Downloads and Search. Registered with the framework `ShortcutManager`
+   (API 25+) and also listed as static shortcuts XML.
+6. **Global search:** one box finds songs, albums, artists, playlists and folders, with
+   grouped results, instant filter and a recent-search list.
+7. **Play next and Add to queue everywhere:** in every song menu, plus Library
+   multi-select for Play next, Add to queue, Add to playlist, Add to favorites and Unfav.
+8. **Queue improvements:** remaining time of the queue (with the playing song's time
+   left), Clear upcoming and Save queue as playlist.
+9. **Batch downloads:** paste or share several links at once (one per line). They join
+   the queue in order and each keeps real progress, cancel and retry.
+10. **Sleep timer upgrades:** 10, 15, 30, 45, 60 or 90 minutes, End of current song, End
+    of queue, fade out and a small remaining-time chip on Now Playing.
+11. **8 theme presets:** Midnight Neon, Sunset Glow, Deep Ocean, Mono Steel and the new
+    Galaxy Violet, Forest Mint, Candy Rose and Golden Amber. Each has its own dark and
+    light background mood and gradient accents.
+12. **Animations switch:** one switch in Settings turns every motion effect off (rings,
+    particles, stage, transitions). Everything stays still and still looks good. Low
+    power mode keeps its own lighter effect set.
+13. **Downloads folder setting:** new downloads go to Music+ by default, or to a folder
+    name you choose or rename (for example `Music/MySongs`). Old files stay where they are.
+14. **নতুন কী (What's new) card on Home:** shows the numbered v3.0.0 notes once after an
+    update, with a close button.
+15. **Bug and error sweep (real fixes):**
+    - Lock-screen / Bluetooth progress now updates every second while music plays
+      (PlaybackService keeps the MediaSession state in step instead of showing an old
+      position).
+    - Notification Play / Next / Previous actions use `PendingIntent.getForegroundService`
+      on Android 8+, so tapping Play on a stopped playback service is not refused.
+    - Notification posts are wrapped against `SecurityException` for Android 13+ phones
+      without the notification permission; playback still works without the banner.
+    - One play ticker in `Player` drives A-B looping, resume saves and listening stats,
+      stops on pause / stop / release, and flushes stats to storage so nothing leaks.
+    - Resume points are cleared when a song finishes normally, and saved before next,
+      previous, jump and pause, so a long track never resumes at the wrong spot.
+    - Queue clearing uses one guarded `Player.clearUpcoming()` call; the queue save and
+      remaining-time update stop cleanly when the screen closes.
+    - Batch link parsing ignores duplicates, trailing punctuation and non-http text, and
+      tells the user exactly how many links were added and how many were skipped.
+    - Downloads folder names are sanitized (no `..`, no empty parts), and download
+      errors, progress and completion text use the chosen folder name.
+    - Settings, Playlist and History labels now describe the real sleep timer options.
+      Update flow, Atom fallback, APK checks and "সব আপডেট" stay as fixed in v2.6.0.
+
+Self-tests: 116 checks in `work23/jvm/Test30.kt` (stats maths, A-B repeat bounds, queue
+helpers, sleep timer end-of-song / end-of-queue, resume rules, batch link parsing, version
+compare, release parsing, theme presets and What's new text) and 70 checks in
+`work22/jvm/Test26.kt` for release parsing, all pass.
 
 ## What is new in 2.6.0
 
@@ -199,6 +267,22 @@ Screenshots are not included in this repository.
 
 ## Features
 
+### New in 3.0.0 (all free, all real)
+- New adaptive app icon (vector foreground, gradient background, monochrome layer) plus
+  legacy PNGs, and a matching splash mark.
+- Listening Stats screen with local storage and Reset.
+- Resume memory for tracks of 10 minutes or more, with a Settings switch.
+- A-B repeat on Now Playing (button cycles A, B, clear; chip shows the range).
+- Launcher shortcuts (dynamic + static XML): Play All, Shuffle All, Favorites, Downloads, Search.
+- Global search with grouped results and recent searches.
+- Play next / Add to queue in every song menu and in Library multi-select.
+- Queue remaining time, Clear upcoming, Save queue as playlist.
+- Batch downloads (many links at once, one per line or shared text).
+- Sleep timer: 10/15/30/45/60/90 minutes, End of current song, End of queue, fade out, chip.
+- 8 theme presets and an Animations on/off switch.
+- Downloads folder setting (Music+ default, rename or choose another folder).
+- One-time "নতুন কী" What's new card on Home.
+
 ### Music library and playback
 - Scans songs from MediaStore: All Songs, Albums, Artists, Folders, Playlists.
 - Search, multi-select, sort by name / date added / length / artist.
@@ -207,7 +291,8 @@ Screenshots are not included in this repository.
   playback continues with the next allowed song.
 - Hide folders, find duplicate songs, auto rescan when files change.
 - Play all / shuffle by song, album, artist, folder or playlist.
-- Queue screen with long-press drag reorder and "Play next".
+- Queue screen with long-press drag reorder, Play next / Add to queue, remaining time,
+  Save queue as playlist and Clear upcoming.
 - Fade in / fade out, crossfade (two players), gapless (`setNextMediaPlayer`), sleep timer
   with fade out, ReplayGain normalizer for tagged files.
 - Per-song speed and pitch (0.5x to 2.0x) and balance.
@@ -450,6 +535,16 @@ sent only to the site you paste.
   notification SeekBar.
 - Android Auto browsing is basic (Songs, Albums, Artists, Playlists, Favorites). A full car
   interface needs the AndroidX car library, which this project does not use.
+- Launcher shortcuts need Android 7.1 (API 25) or newer. Android 7.0 has no shortcut API
+  in the framework.
+- Listening stats, A-B repeat, resume memory and queue actions need the app to be open or
+  playing in the foreground service. Shortcuts still need the audio permission before
+  Play All / Shuffle All can start.
+- The Downloads folder setting changes where new downloads are saved. A folder picker is
+  not used: you type or rename the folder name (for example `Music/MySongs`). Files that
+  are already downloaded stay in their old folder.
+- The icon is now an adaptive icon on Android 8+. Some launchers show the monochrome
+  themed icon only when the launcher supports themed icons.
 - Pull-to-refresh is not used because it needs AndroidX; Library has a **Rescan** button and
   the library also rescans by itself when files change.
 - Equalizer bands and effects depend on the phone's audio system. Unsupported effects are

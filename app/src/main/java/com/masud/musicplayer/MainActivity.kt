@@ -22,6 +22,7 @@ class MainActivity : Activity() {
         private const val REQ_AUDIO = 101
         private const val REQ_NOTIF = 102
         const val EXTRA_TAB = "open_tab"
+        const val EXTRA_SHORTCUT = "shortcut_cmd"
         const val TAB_HOME = 0
         const val TAB_LIBRARY = 1
         const val TAB_PLAYLIST = 2
@@ -47,6 +48,8 @@ class MainActivity : Activity() {
         ThemeManager.apply(this)
         aurora = findViewById(R.id.main_aurora)
         aurora.refresh()
+        // v3.0.0: launcher long-press shortcuts (Play All, Shuffle All, Favorites, Downloads, Search).
+        V3Shortcuts.register(this)
 
         TABS.forEach { id -> findViewById<View>(id).setOnClickListener { selectTab(id) } }
         // Mini player artwork is a small disc so the glow ring fits around it.
@@ -91,12 +94,14 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(audioPermission()), REQ_AUDIO)
         }
         handleIncomingShare(intent)
+        handleShortcut(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingShare(intent)
+        handleShortcut(intent)
         // v2.5: the Bengali guide can jump straight to a real tab (Library, Playlist, Home, Settings).
         val requested = intent.getIntExtra(EXTRA_TAB, -1)
         if (requested >= 0) {
@@ -110,6 +115,51 @@ class MainActivity : Activity() {
         TAB_PLAYLIST -> R.id.nav_playlist
         TAB_SETTINGS -> R.id.nav_settings
         else -> R.id.nav_home
+    }
+
+    /** v3.0.0 launcher shortcuts: Play All, Shuffle All and Favorites start from Home. */
+    private fun handleShortcut(source: Intent?) {
+        val cmd = source?.getStringExtra(EXTRA_SHORTCUT)?.takeIf { it.isNotBlank() } ?: return
+        source.removeExtra(EXTRA_SHORTCUT)
+        when (cmd) {
+            "search" -> {
+                startActivity(Intent(this, SearchActivity::class.java))
+                return
+            }
+            "downloads" -> {
+                DownloadActivity.open(this)
+                return
+            }
+        }
+        val shuffle = cmd == V3Shortcuts.CMD_SHUFFLE_ALL
+        val favoritesOnly = cmd == V3Shortcuts.CMD_FAVORITES
+        val run = Runnable {
+            if (isFinishing || isDestroyed) return@Runnable
+            val list = if (favoritesOnly) LibraryRepository.songsFor(UserData.favorites(this)) else LibraryRepository.songs
+            if (list.isEmpty()) {
+                ClaySnack.show(this, if (favoritesOnly) "No favorites yet. Tap the heart on a song first." else "No songs yet. Add music to your phone first.")
+                return@Runnable
+            }
+            selectTab(R.id.nav_home)
+            Player.playList(this, list, 0, shuffle)
+        }
+        if (LibraryRepository.songs.isEmpty() && hasAudioPermission(this)) {
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            val waiter = object : () -> Unit {
+                override fun invoke() {
+                    LibraryRepository.removeListener(this)
+                    main.postDelayed(run, 120L)
+                }
+            }
+            LibraryRepository.addListener(waiter)
+            LibraryRepository.refresh(this)
+            main.postDelayed({
+                LibraryRepository.removeListener(waiter)
+                run.run()
+            }, 3000L)
+        } else {
+            run.run()
+        }
     }
 
     private fun handleIncomingShare(source: Intent?) {

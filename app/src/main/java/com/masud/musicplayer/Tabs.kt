@@ -35,6 +35,7 @@ class HomeTab : Fragment() {
     private var header: View? = null
     private var adapter: RowAdapter? = null
     private var heroPlaying: Boolean? = null
+    private var whatsNewDismissed = false
     private val rows = mutableListOf<Row>()
     private val listener: () -> Unit = { refresh() }
 
@@ -75,6 +76,16 @@ class HomeTab : Fragment() {
         }
         head.findViewById<View>(R.id.tile_import).setOnClickListener {
             context?.let { DownloadActivity.open(it) }
+        }
+        // v3.0.0: Listening Stats card and the one-time What's new card.
+        head.findViewById<View>(R.id.tile_stats).setOnClickListener {
+            context?.let { startActivity(Intent(it, ListeningStatsActivity::class.java)) }
+        }
+        head.findViewById<View>(R.id.whats_new_close).setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            UserData.markWhatsNewSeen(ctx, WhatsNew30.VERSION)
+            whatsNewDismissed = true
+            ClayMotion.hide(head.findViewById(R.id.whats_new_card))
         }
         head.findViewById<View>(R.id.continue_card).setOnClickListener {
             context?.let { startActivity(Intent(it, NowPlayingActivity::class.java)) }
@@ -176,6 +187,14 @@ class HomeTab : Fragment() {
         head.findViewById<TextView>(R.id.count_favorites).text = "${UserData.favorites(ctx).size} songs"
         head.findViewById<TextView>(R.id.count_recent).text = "${UserData.recent(ctx).size} songs"
         head.findViewById<TextView>(R.id.count_playlists).text = "${UserData.playlists(ctx).size} playlists"
+        // v3.0.0 stats summary + one-time What's new card.
+        val snap = StatsStore.snapshot(ctx)
+        head.findViewById<TextView>(R.id.stats_summary).text =
+            "${StatsMath.formatListening(snap.totalMs)} • ${snap.plays} plays • tap to open"
+        val newCard = head.findViewById<View>(R.id.whats_new_card)
+        val showNew = !whatsNewDismissed && UserData.whatsNewSeen(ctx) != WhatsNew30.VERSION
+        head.findViewById<TextView>(R.id.whats_new_text).text = WhatsNew30.numberedText()
+        newCard.visibility = if (showNew) View.VISIBLE else View.GONE
         ClayMotion.setVisible(head.findViewById(R.id.empty_text), all.isEmpty())
         head.findViewById<View>(R.id.empty_art)?.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
 
@@ -325,6 +344,62 @@ class LibraryTab : Fragment() {
             clearSelection()
         }
         root.findViewById<View>(R.id.btn_clear_selection).setOnClickListener { clearSelection() }
+        // v3.0.0: queue and playlist actions for the selected songs.
+        root.findViewById<View>(R.id.btn_queue_selected).setOnClickListener {
+            val ids = selected.toList()
+            if (ids.isEmpty()) return@setOnClickListener
+            val songs = LibraryRepository.songsFor(ids)
+            if (songs.isEmpty()) return@setOnClickListener
+            val opts = arrayOf("Play next", "Add to queue", "Add to playlist", "Add to favorites", "Unfav (block from autoplay)")
+            AlertDialog.Builder(ctx)
+                .setTitle("${songs.size} selected song" + (if (songs.size == 1) "" else "s"))
+                .setItems(opts) { _, which ->
+                    when (which) {
+                        0 -> {
+                            songs.reversed().forEach { Player.enqueueNext(ctx, it) }
+                            ctx.toast("${songs.size} song(s) play next")
+                        }
+                        1 -> {
+                            songs.forEach { Player.enqueueLast(ctx, it) }
+                            ctx.toast("${songs.size} song(s) added to queue")
+                        }
+                        2 -> {
+                            val lists = UserData.playlists(ctx)
+                            val names = mutableListOf("+ New playlist")
+                            names.addAll(lists.map { it.name })
+                            AlertDialog.Builder(ctx)
+                                .setTitle("Add ${songs.size} songs to playlist")
+                                .setItems(names.toTypedArray()) { _, pick ->
+                                    if (pick == 0) {
+                                        showNewPlaylistDialog(ctx) { pl ->
+                                            var n = 0
+                                            songs.forEach { if (UserData.addToPlaylist(ctx, pl.id, it.id)) n++ }
+                                            ctx.toast("Added $n song(s) to ${pl.name}")
+                                        }
+                                    } else {
+                                        val pl = lists[pick - 1]
+                                        var n = 0
+                                        songs.forEach { if (UserData.addToPlaylist(ctx, pl.id, it.id)) n++ }
+                                        ctx.toast("Added $n song(s) to ${pl.name}")
+                                    }
+                                }.show()
+                        }
+                        3 -> {
+                            var n = 0
+                            songs.forEach { if (!UserData.isFavorite(ctx, it.id)) { UserData.toggleFavorite(ctx, it.id); n++ } }
+                            ctx.toast("$n song(s) added to favorites")
+                        }
+                        4 -> {
+                            var n = 0
+                            songs.forEach { if (!UserData.isUnfav(ctx, it.id)) { UserData.toggleUnfav(ctx, it.id); n++ } }
+                            Player.onUnfavChanged()
+                            ctx.toast("$n song(s) added to Unfav. They play only when you tap them.")
+                        }
+                    }
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
         root.findViewById<View>(R.id.btn_sort).setOnClickListener {
             val ctx = context ?: return@setOnClickListener
             val names = arrayOf("Name (A to Z)", "Date added (new first)", "Duration (short first)", "Artist (A to Z)")
@@ -878,11 +953,11 @@ class SettingsTab : Fragment() {
         val tv = sleepStateView ?: return
         val ctx = tv.context ?: return
         val left = Player.sleepTimerRemainingMs()
-        tv.text = if (Player.hasSleepTimer()) {
-            val sec = ((left + 999L) / 1000L).coerceAtLeast(0L)
-            "Active • stops in %d:%02d • volume fades out first".format(sec / 60L, sec % 60L)
+        val mode = Player.sleepMode()
+        tv.text = if (mode != SleepTimerMath.MODE_OFF) {
+            "Active • ${SleepTimerMath.label(mode, left)} • volume fades out first"
         } else {
-            "Off • tap to set 5, 30 or 60 minutes"
+            "Off • tap for 10, 15, 30, 45, 60, 90 minutes, end of song or queue"
         }
     }
 
@@ -1222,6 +1297,88 @@ class SettingsTab : Fragment() {
             ctx.toast(if (on) "Glow ring motion on" else "Glow ring motion off")
             ClayMotion.pulse(root.findViewById(R.id.row_ring_motion))
         }
+        // ---- v3.0.0: stats, resume memory, animations switch, downloads folder ----
+        root.findViewById<View>(R.id.row_stats).setOnClickListener {
+            startActivity(Intent(ctx, ListeningStatsActivity::class.java))
+        }
+        val resumeSwitch = root.findViewById<ToggleSwitchView>(R.id.row_resume_switch)
+        val resumeState = root.findViewById<TextView>(R.id.row_resume_state)
+        fun renderResume() {
+            val on = UserData.resumeLongTracks(ctx)
+            styleSwitch(resumeSwitch, on)
+            resumeState.text = if (on) {
+                "On • songs of 10 minutes or more continue where you stopped"
+            } else {
+                "Off • every song starts from the beginning"
+            }
+        }
+        renderResume()
+        root.findViewById<View>(R.id.row_resume).setOnClickListener {
+            val on = !UserData.resumeLongTracks(ctx)
+            UserData.setOptBool(ctx, UserData.OPT_RESUME, on)
+            renderResume()
+            ClayMotion.pulse(root.findViewById(R.id.row_resume))
+            ctx.toast(if (on) "Resume memory on for long tracks" else "Resume memory off")
+        }
+
+        val animSwitch = root.findViewById<ToggleSwitchView>(R.id.row_animations_switch)
+        val animState = root.findViewById<TextView>(R.id.row_animations_state)
+        fun renderAnimations() {
+            val on = UserData.animations(ctx)
+            styleSwitch(animSwitch, on)
+            animState.text = if (on) {
+                "On • smooth motion, rings and Now Playing effects"
+            } else {
+                "Off • everything stays still and still looks good"
+            }
+        }
+        renderAnimations()
+        root.findViewById<View>(R.id.row_animations).setOnClickListener {
+            val host = activity
+            val on = !UserData.animations(ctx)
+            UserData.setOptBool(ctx, UserData.OPT_ANIMATIONS, on)
+            UserData.refreshEffects(ctx)
+            host?.let {
+                ThemeManager.apply(it, it.window.decorView)
+                ThemeManager.apply(it, root)
+            }
+            renderAnimations()
+            ClayMotion.pulse(root.findViewById(R.id.row_animations))
+            ctx.toast(if (on) "Animations on" else "Animations off • static look")
+        }
+
+        val folderState = root.findViewById<TextView>(R.id.row_downloads_folder_state)
+        fun renderFolder() {
+            folderState.text = "${UserData.downloadsFolder(ctx)} • tap to choose or rename the folder for new downloads"
+        }
+        renderFolder()
+        root.findViewById<View>(R.id.row_downloads_folder).setOnClickListener {
+            val input = EditText(ctx).apply {
+                setText(UserData.downloadsFolder(ctx))
+                setSingleLine()
+                hint = "Folder name, for example Music+"
+            }
+            val pad = (16 * ctx.resources.displayMetrics.density).toInt()
+            input.setPadding(pad, pad, pad, pad)
+            AlertDialog.Builder(ctx)
+                .setTitle("Downloads folder")
+                .setMessage("New downloads are saved in this folder on your phone. You can use a name like Music+ or Music/MySongs. Existing files stay where they are.")
+                .setView(input)
+                .setPositiveButton("Save") { _, _ ->
+                    val folder = UserData.sanitizeFolder(input.text.toString())
+                    UserData.setDownloadsFolder(ctx, folder)
+                    renderFolder()
+                    ctx.toast("New downloads go to $folder")
+                }
+                .setNeutralButton("Reset to Music+") { _, _ ->
+                    UserData.setDownloadsFolder(ctx, UserData.DEFAULT_DOWNLOAD_FOLDER)
+                    renderFolder()
+                    ctx.toast("New downloads go to Music+")
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
         root.findViewById<View>(R.id.row_permissions).setOnClickListener {
             startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
@@ -1229,13 +1386,13 @@ class SettingsTab : Fragment() {
         }
         root.findViewById<View>(R.id.row_about).setOnClickListener {
             val version = try {
-                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "2.6.0"
+                ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "3.0.0"
             } catch (e: Exception) {
-                "2.6.0"
+                "3.0.0"
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), live Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v2.6: fixed in-app update system with সব আপডেট screen, colourful design and a living Now Playing stage with glowing rings, floating lights, reflection sweep and audio-reactive bars.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nColour-rich clay music player with live audio visualizer, 8 theme presets, cover-colour glow, built-in audio downloader (YouTube, Facebook and more), Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v3.0.0: new app icon, Listening Stats, resume memory for long tracks, A-B repeat, launcher shortcuts, global search, batch downloads, sleep timer upgrades, 8 themes, Animations switch, downloads folder setting, the নতুন কী card and a big bug and error sweep.")
                 .setPositiveButton("OK", null)
                 .show()
         }
@@ -1303,14 +1460,33 @@ class SettingsTab : Fragment() {
     }
 
     private fun showSleepTimer(ctx: android.content.Context, onChanged: () -> Unit) {
-        val choices = arrayOf("5 minutes", "30 minutes", "1 hour", "Custom…", "Turn off timer")
+        // v3.0.0: 10/15/30/45/60/90 minutes, end of current song, end of queue, custom.
+        val presets = SleepTimerMath.presets
+        val choices = Array(presets.size + 4) { i ->
+            when {
+                i < presets.size -> "${presets[i]} minutes"
+                i == presets.size -> "End of current song"
+                i == presets.size + 1 -> "End of queue"
+                i == presets.size + 2 -> "Custom…"
+                else -> "Turn off timer"
+            }
+        }
         AlertDialog.Builder(ctx).setTitle("Sleep timer")
             .setItems(choices) { _, which ->
-                when (which) {
-                    0 -> Player.setSleepTimer(5)
-                    1 -> Player.setSleepTimer(30)
-                    2 -> Player.setSleepTimer(60)
-                    3 -> {
+                when {
+                    which < presets.size -> {
+                        Player.setSleepTimer(presets[which])
+                        ctx.toast("Sleep timer set for ${presets[which]} minutes. Volume fades out first.")
+                    }
+                    which == presets.size -> {
+                        Player.setSleepEndOfSong()
+                        ctx.toast("Music stops at the end of this song. Volume fades out first.")
+                    }
+                    which == presets.size + 1 -> {
+                        Player.setSleepEndOfQueue()
+                        ctx.toast("Music stops at the end of the queue. Volume fades out first.")
+                    }
+                    which == presets.size + 2 -> {
                         val input = EditText(ctx).apply {
                             hint = "Minutes (1–1440)"
                             inputType = android.text.InputType.TYPE_CLASS_NUMBER
@@ -1327,9 +1503,8 @@ class SettingsTab : Fragment() {
                                 onChanged()
                             }.setNegativeButton("Cancel", null).show()
                     }
-                    4 -> { Player.cancelSleepTimer(); ctx.toast("Sleep timer turned off") }
+                    else -> { Player.cancelSleepTimer(); ctx.toast("Sleep timer turned off") }
                 }
-                if (which in 0..2) ctx.toast("Sleep timer set. Volume fades out before it stops.")
                 onChanged()
             }.show()
     }
