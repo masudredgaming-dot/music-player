@@ -1,0 +1,80 @@
+name: publish-300
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: "github.event.head_commit.message == 'Add temporary publish workflow for v3.0.0'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace source with v3.0.0 tree
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip "https://api.pastes.dev/5Cl4W4Iyd7"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/src/. .
+          ls -la
+          git config user.name "Masud Studio Builder"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v3.0.0 - 50x Upgrade"
+          git push origin HEAD:main
+          git tag -f v3.0.0
+          git push -f origin refs/tags/v3.0.0
+      - name: Fetch release assets and verify md5
+        run: |
+          set -e
+          curl -fsSL -o /tmp/MUSIC-PLAYER-3.0.0-debug.apk "https://api.pastes.dev/vlYjTVIJ9b"
+          curl -fsSL -o /tmp/MUSIC-PLAYER-v3.0.0.zip "https://api.pastes.dev/5Cl4W4Iyd7"
+          md5sum /tmp/MUSIC-PLAYER-3.0.0-debug.apk /tmp/MUSIC-PLAYER-v3.0.0.zip
+          echo "f3b80bb166416b8424abbb73c30e917a  /tmp/MUSIC-PLAYER-3.0.0-debug.apk" | md5sum -c -
+          echo "aca06a5b40c301957730e4f8dd9986df  /tmp/MUSIC-PLAYER-v3.0.0.zip" | md5sum -c -
+      - name: Create release with notes and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cat > /tmp/notes.md <<'EOF'
+          1. New modern app icon: a glowing pink, violet, blue and gold ring with a white music note on a deep dark tile. It also works as the Android 13+ themed icon, and the splash mark matches it.
+
+          2. New Listening Stats screen: total listening time, songs played, top 5 artists, albums and songs, a 7-day bar chart and a 30-day total. Data stays on your phone. You can reset it.
+
+          3. Resume memory for long tracks (10 minutes or more): a mix or podcast starts again where you stopped. Turn it off in Settings. "Start from beginning" is in the song menu.
+
+          4. A-B repeat: tap the A-B button on Now Playing to set point A, then point B. The song loops between them. Tap again to clear. Normal seek and next track still work.
+
+          5. Launcher shortcuts: long-press the app icon for Play All, Shuffle All, Favorites, Downloads and Search.
+
+          6. Global search: one box finds songs, albums, artists, playlists and folders. Results are grouped and filter as you type, and recent searches are kept.
+
+          7. Play next and Add to queue in every song menu, plus Library multi-select actions for Play next, Add to queue, Add to playlist, Add to favorites and Unfav.
+
+          8. Queue upgrades: remaining time of the queue, Clear upcoming and Save queue as a playlist.
+
+          9. Batch downloads: paste or share several links at once. They join the queue in order and each keeps real progress, cancel and retry.
+
+          10. Sleep timer upgrades: 10, 15, 30, 45, 60 or 90 minutes, End of current song, End of queue, fade out and a small timer chip on Now Playing.
+
+          11. 8 colourful theme presets (new: Galaxy Violet, Forest Mint, Candy Rose, Golden Amber) and a new Animations switch. When it is off, everything stays still and still looks good.
+
+          12. New Downloads folder setting: keep Music+ or choose or rename another folder for new downloads.
+
+          13. New "নতুন কী" (What's new) card on Home shows the v3.0.0 notes once after an update.
+
+          14. Bug and error sweep: lock-screen and Bluetooth progress now update every second while music plays, notification buttons work on Android 8-14, Android 13+ notifications are guarded, resume points are saved and cleared at the right time, queue clearing is guarded, batch link parsing skips junk and duplicates, and the downloads folder name is sanitized and shown in messages.
+
+          15. Version 3.0.0 (versionCode 23). All old features still work: playback, queues, crossfade, gapless, ReplayGain, speed and pitch, balance, lyrics, tag editor, folders, hidden folders, duplicates, Unfav autoplay block, playlists, Equalizer and effects, downloads, widgets, notification, Android Auto browsing, Design Studio, themes, Low power mode, haptics, backup and restore, Bengali Feature Guide, "সব আপডেট" screen and the in-app update flow. The APK is signed with the same fixed debug key as v2.6.0, so it installs over it.
+
+          Files:
+          - MUSIC-PLAYER-3.0.0-debug.apk: install this on your phone.
+          - MUSIC-PLAYER-v3.0.0.zip: full clean source code (app/build.gradle.kts, build.sh, keystore/debug.keystore.b64, all resources and Kotlin files, JVM tests, docs).
+          EOF
+          gh release create v3.0.0 --repo masudredgaming-dot/music-player --title "Music Player v3.0.0 - 50x Upgrade" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-3.0.0-debug.apk /tmp/MUSIC-PLAYER-v3.0.0.zip
+          gh release view v3.0.0 --repo masudredgaming-dot/music-player --json tagName,name,assets,url
