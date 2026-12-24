@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 5.0.0 (versionCode 25)  
+**Version:** 6.0.0 (versionCode 26)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,58 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 6.0.0
+
+Version 6.0.0 is the "Open-Source Downloader, English/Bangla & Pro Polish" update.
+
+1. **Download bug fixed (top priority).** v5 and older wrote new files to the bare folder
+   `Music+` at the storage root. Android 10 and newer refuse that with
+   "Primary directory Music+ not allowed". v6.0.0 has one storage resolver
+   (`StorageRules` in `V6Core.kt`):
+   - a folder you pick with the system folder picker (SAF, permission kept across restarts),
+   - on Android 10+: the public Music collection with `RELATIVE_PATH` = `Music/Music+`
+     (no storage permission needed),
+   - always-working fallback: `getExternalFilesDir(DIRECTORY_MUSIC)/Music+`.
+   If a folder is refused the download continues in the next target and the task shows the
+   reason in English or Bangla. A refused folder is never a dead end. Old saved folder
+   `Music+` is moved under `Music/` so the same name works everywhere.
+2. **Redesigned Download music screen.** Preview card (thumbnail, title, duration, Rename),
+   save location row (real folder, free space, Change and Reset), two-column Music quality
+   grid with only the real formats the engine produces (Best M4A, 128K M4A, 64K M4A), a
+   Video quality note that points to the open-source tool, a big Download button, and the
+   open-source tool row. All new text is in English and Bangla.
+3. **Link preview before download.** Paste a link and the app reads the real title and
+   thumbnail (YouTube, Vimeo and SoundCloud oEmbed, plus Open Graph page title and image for
+   other sites) into a glass card. When the network preview fails the card says so and keeps
+   the site name.
+4. **Background download manager.** Progress notification with Pause, Cancel, Continue
+   (Retry keeps the `.part` file and resumes with HTTP Range) and an Open action on the
+   finished notification. Downloads keep running when you leave the screen.
+5. **Language switch (English / বাংলা).** Settings has a new Language row. The choice is
+   saved at once and applied to the Download screen, the consent dialog, the download
+   notification, the new v6 Guide entries and the What's new card. See Known limits for the
+   screens that still use the older mixed text.
+6. **More sites in the app.** The in-app downloader now also recognises Vimeo and
+   Dailymotion, plus YouTube Shorts, youtu.be, music.youtube.com, Facebook watch/reel and
+   fb.watch, Instagram reels and posts, TikTok short links, X, Twitter and t.co, SoundCloud
+   and snd.sc, and direct media links.
+7. **Downloader tool on GitHub.** See the section below.
+
+## Downloader tool
+
+The folder [`downloader/`](downloader) holds an open-source (MIT) Python 3 + yt-dlp tool:
+CLI (`download.py`, short `dl`), Termux installer (`install.sh`) and a small local web page
+(`web.py`). It downloads video (MP4) or audio (M4A / MP3) from YouTube, Facebook,
+Instagram, TikTok, X/Twitter, SoundCloud, Vimeo, Dailymotion and direct links.
+
+- GitHub page: https://github.com/masudredgaming-dot/music-player/tree/main/downloader
+- The app's Download music screen has a row "Open-source downloader tool" that opens that page.
+- `downloader/sites.json` is the shared spec: hosts, quality mapping, filename sanitizer and
+  English/Bangla error texts. The app ships the same file byte for byte in
+  `app/src/main/res/raw/sites.json`; `Test60` fails if they differ.
+- The Android app stays framework-only: no Python, no new app dependency. `yt-dlp` lives only
+  in the tool.
 
 ## What is new in 5.0.0
 
@@ -695,3 +747,24 @@ sent only to the site you paste.
 
 Built by **Masud** (MASUD STUDIO BUILDER) with the Android framework and Kotlin.
 Thanks to everyone who tests the app on real phones and reports what breaks.
+
+### v6.0.0 known limits (honest list)
+- The Language switch applies to the new Download screen, consent dialog, download
+  notification, v6 Guide entries and What's new card. Older Home, Library, Playlist, Now
+  Playing, Settings rows and update texts still use their existing English/Bangla mix and
+  were not all moved to the new `Lang` helper yet.
+- SAF folder: files are written into the folder you pick with the system picker. The best
+  effort media scan works for normal phone storage; on other providers the song may need one
+  media scan or a restart before the library lists it. MediaStore `Music/Music+` and the app
+  fallback are the main paths.
+- App fallback folder is under Android/data (app private external storage). MediaScan is
+  requested, but some Android 11+ phones hide Android/data from other apps.
+- Vimeo and Dailymotion: the app recognises the links and tries to read a direct audio URL
+  from the page. When the page does not offer one, the card says so and points to the
+  downloader tool. Full support for those two sites is in the Python tool.
+- Video (MP4) download quality picker is in the Python tool; the app's grid shows the three
+  real audio formats only, and says so.
+- No new visual polish pass (album-art bloom, tab-bar blur, row action strip, smart playlist
+  cover) was completed in this build; the v5 motion and colour features are unchanged.
+- Nothing in v6.0.0 was installed or run on a real phone: all new behaviour is NOT
+  DEVICE-TESTED.

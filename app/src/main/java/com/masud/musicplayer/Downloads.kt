@@ -1,6 +1,7 @@
 package com.masud.musicplayer
 
 import android.content.ContentUris
+import android.provider.DocumentsContract
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
@@ -36,6 +37,7 @@ object Downloads {
     private val tasks = ArrayList<DlTask>()
     private val pending = ArrayDeque<String>()
     private val cancelFlags = ConcurrentHashMap<String, Boolean>()
+    private val pauseFlags = ConcurrentHashMap<String, Boolean>()
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     private val active = AtomicInteger(0)
     private var app: Context? = null
@@ -102,6 +104,8 @@ object Downloads {
         Site.TIKTOK -> "TikTok audio"
         Site.SOUNDCLOUD -> "SoundCloud track"
         Site.X -> "X audio"
+        Site.VIMEO -> "Vimeo audio"
+        Site.DAILYMOTION -> "Dailymotion audio"
         Site.DIRECT -> {
             val raw = link.url.substringAfter("://", "").substringBefore('#').substringBefore('?').substringAfterLast('/')
             raw.ifBlank { "Audio file" }
@@ -150,12 +154,23 @@ object Downloads {
         }
     }
 
+    /** v6.0.0: pauses a running download. The .part file is kept and Continue resumes it. */
+    fun pause(context: Context, id: String) {
+        init(context)
+        val task = tasks.firstOrNull { it.id == id } ?: return
+        if (!task.isActive) return
+        pauseFlags[id] = true
+        task.stage = "Pausing..."
+        notifyChanged()
+    }
+
     fun retry(context: Context, id: String) {
         init(context)
         val ctx = context.applicationContext
         val task = tasks.firstOrNull { it.id == id } ?: return
         if (task.isActive) return
         cancelFlags.remove(id)
+        pauseFlags.remove(id)
         task.status = DlTask.QUEUED
         task.error = null
         task.stage = "Queued"
@@ -329,6 +344,20 @@ object Downloads {
                 DownloadService.notifyDone(ctx, taskById(item.id))
                 finishWork(ctx)
             }
+        } catch (e: PausedException) {
+            // v6.0.0: keep the temp .part file and the bytes so Continue resumes with Range.
+            pauseFlags.remove(item.id)
+            main.post {
+                taskById(item.id)?.let { task ->
+                    task.status = DlTask.PAUSED
+                    task.speedBps = 0
+                    task.stage = ""
+                    task.error = null
+                    persist(ctx)
+                    notifyChanged()
+                }
+                finishWork(ctx)
+            }
         } catch (e: CancelledException) {
             tempFile?.delete()
             cancelFlags.remove(item.id)
@@ -388,6 +417,7 @@ object Downloads {
     }
 
     private class CancelledException : Exception("Cancelled")
+    private class PausedException : Exception("Paused")
 
     private class HttpStatusException(val code: Int, val detail: String = "") : IOException("server returned HTTP $code")
 
@@ -514,6 +544,7 @@ object Downloads {
                             var written = base
                             while (true) {
                                 if (cancelFlags[item.id] == true) throw CancelledException()
+                                if (pauseFlags[item.id] == true) throw PausedException()
                                 val n = input.read(buf)
                                 if (n < 0) break
                                 output.write(buf, 0, n)
@@ -587,84 +618,176 @@ object Downloads {
      */
     private fun saveToLibrary(ctx: Context, temp: File, fileName: String, resolved: ResolvedAudio): Pair<Long, String> {
         val mime = if (resolved.mime.startsWith("audio/")) resolved.mime else FormatPicker.mimeForExt(resolved.ext)
-        // v3.0.0: downloads folder from Settings (default Music+).
         val folder = UserData.downloadsFolder(ctx)
-        if (Build.VERSION.SDK_INT >= 29) {
-            val resolver = ctx.contentResolver
-            var display = fileName
-            var n = 2
-            while (nameExists(ctx, display, folder)) {
-                val base = fileName.substringBeforeLast('.')
-                val ext = fileName.substringAfterLast('.', "m4a")
-                display = "$base ($n).$ext"
-                n++
-                if (n > 50) break
-            }
-            val values = ContentValues().apply {
-                put(MediaStore.Audio.Media.DISPLAY_NAME, display)
-                put(MediaStore.Audio.Media.MIME_TYPE, mime)
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "$folder/")
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
-                put(MediaStore.Audio.Media.TITLE, FormatPicker.tidyText(resolved.title).ifBlank { "Audio" })
-                put(MediaStore.Audio.Media.ARTIST, FormatPicker.tidyText(resolved.artist))
-                put(MediaStore.Audio.Media.ALBUM, folder.substringAfterLast('/').ifBlank { folder })
-            }
-            val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("could not create the file in $folder")
+        val tree = UserData.downloadsTree(ctx)
+        // v6.0.0 storage resolver: SAF folder the user picked, then MediaStore Music/Music+ on
+        // API 29+, then the app-owned Music+ folder which Android always allows. A refused
+        // folder is never a dead end: the next target is tried and the task note says so.
+        val plan = StorageRules.plan(Build.VERSION.SDK_INT, tree.isNotBlank())
+        val errors = ArrayList<String>()
+        for (mode in plan) {
             try {
-                resolver.openOutputStream(uri, "w")?.use { out ->
-                    temp.inputStream().use { input -> input.copyTo(out, 32 * 1024) }
-                } ?: throw IOException("could not open the $folder file for writing")
-                val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-                resolver.update(uri, done, null, null)
-                val songId = try {
-                    ContentUris.parseId(uri)
-                } catch (_: Exception) {
-                    -1L
+                when (mode) {
+                    StorageRules.MODE_SAF -> return saveToTree(ctx, tree, temp, fileName, mime, resolved)
+                    StorageRules.MODE_MEDIASTORE -> return saveToMediaStore(ctx, temp, fileName, mime, resolved, folder)
+                    else -> return saveToAppFolder(ctx, temp, fileName, mime, resolved)
                 }
-                try {
-                    MediaScannerConnection.scanFile(ctx, arrayOf(uri.toString()), arrayOf(mime), null)
-                } catch (_: Throwable) {
-            // harmless: optional call, failure is safe to ignore
-        }
-                return songId to display
             } catch (e: Throwable) {
-                try {
-                    resolver.delete(uri, null, null)
-                } catch (_: Throwable) {
-            // harmless: optional call, failure is safe to ignore
+                errors.add("$mode: ${e.message ?: e.javaClass.simpleName}")
+                CrashLog.handled(ctx, e, "download save $mode")
+            }
         }
-                throw IOException(e.message ?: "could not save the file")
-            }
-        } else {
-            val dir = File(Environment.getExternalStorageDirectory(), folder)
-            if (!dir.exists() && !dir.mkdirs()) throw IOException("could not create the $folder folder")
-            var display = fileName
-            var n = 2
-            while (File(dir, display).exists()) {
-                val base = fileName.substringBeforeLast('.')
-                val ext = fileName.substringAfterLast('.', "m4a")
-                display = "$base ($n).$ext"
-                n++
-                if (n > 50) break
-            }
-            val out = File(dir, display)
-            temp.inputStream().use { input ->
-                FileOutputStream(out).use { o -> input.copyTo(o, 32 * 1024) }
-            }
-            var songId = -1L
-            val latch = java.util.concurrent.CountDownLatch(1)
+        throw IOException("Could not save the file: " + errors.joinToString("; "))
+    }
+
+    private fun uniqueDisplay(ctx: Context, dir: File?, fileName: String): String {
+        var display = fileName
+        if (dir == null) return display
+        var n = 2
+        while (File(dir, display).exists() && n <= 50) {
+            val base = fileName.substringBeforeLast('.')
+            val ext = fileName.substringAfterLast('.', "m4a")
+            display = "$base ($n).$ext"
+            n++
+        }
+        return display
+    }
+
+    /** SAF: writes into the folder the user picked with the system picker. */
+    private fun saveToTree(ctx: Context, tree: String, temp: File, fileName: String, mime: String, resolved: ResolvedAudio): Pair<Long, String> {
+        val cr = ctx.contentResolver
+        val treeUri = Uri.parse(tree)
+        val docId = DocumentsContract.getTreeDocumentId(treeUri)
+        val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+        var display = fileName
+        var n = 2
+        while (n <= 50 && treeHasName(ctx, parent, display)) {
+            val base = fileName.substringBeforeLast('.')
+            val ext = fileName.substringAfterLast('.', "m4a")
+            display = "$base ($n).$ext"
+            n++
+        }
+        val uri = DocumentsContract.createDocument(cr, parent, mime, display)
+            ?: throw IOException("could not create the file in the chosen folder")
+        try {
+            cr.openOutputStream(uri, "w")?.use { out ->
+                temp.inputStream().use { input -> input.copyTo(out, 32 * 1024) }
+            } ?: throw IOException("could not open the chosen folder for writing")
+            // Best effort: ask the media scanner to index the new file when the provider is
+            // the normal phone storage, so it appears in the library at once.
             try {
-                MediaScannerConnection.scanFile(ctx, arrayOf(out.absolutePath), arrayOf(mime)) { _, uri ->
-                    if (uri != null) songId = ContentUris.parseId(uri)
-                    latch.countDown()
+                if (docId.startsWith("primary:")) {
+                    val rel = docId.substringAfter("primary:").trimEnd('/')
+                    val abs = File(Environment.getExternalStorageDirectory(), "$rel/$display").absolutePath
+                    MediaScannerConnection.scanFile(ctx, arrayOf(abs), arrayOf(mime), null)
                 }
-                latch.await(4, java.util.concurrent.TimeUnit.SECONDS)
             } catch (_: Throwable) {
+                // harmless: optional call, failure is safe to ignore
+            }
+            return -1L to display
+        } catch (e: Throwable) {
+            try {
+                DocumentsContract.deleteDocument(cr, uri)
+            } catch (_: Throwable) {
+                // harmless: optional call, failure is safe to ignore
+            }
+            throw IOException(e.message ?: "could not save the file")
+        }
+    }
+
+    private fun treeHasName(ctx: Context, parent: Uri, name: String): Boolean {
+        return try {
+            val c = DocumentsContract.buildChildDocumentsUriUsingTree(
+                parent,
+                DocumentsContract.getDocumentId(parent).substringAfterLast(':')
+            )
+            var found = false
+            ctx.contentResolver.query(c, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cur ->
+                while (cur.moveToNext()) {
+                    if (cur.getString(0) == name) { found = true; break }
+                }
+            }
+            found
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** MediaStore (API 29+): Music/Music+ with RELATIVE_PATH. No storage permission needed. */
+    private fun saveToMediaStore(ctx: Context, temp: File, fileName: String, mime: String, resolved: ResolvedAudio, folder: String): Pair<Long, String> {
+        val resolver = ctx.contentResolver
+        val rel = StorageRules.mediaStoreRelative(folder, Build.VERSION.SDK_INT)
+        var display = fileName
+        var n = 2
+        while (nameExists(ctx, display, rel) && n <= 50) {
+            val base = fileName.substringBeforeLast('.')
+            val ext = fileName.substringAfterLast('.', "m4a")
+            display = "$base ($n).$ext"
+            n++
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, display)
+            put(MediaStore.Audio.Media.MIME_TYPE, mime)
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "$rel/")
+            put(MediaStore.Audio.Media.IS_PENDING, 1)
+            put(MediaStore.Audio.Media.TITLE, FormatPicker.tidyText(resolved.title).ifBlank { "Audio" })
+            put(MediaStore.Audio.Media.ARTIST, FormatPicker.tidyText(resolved.artist))
+            put(MediaStore.Audio.Media.ALBUM, rel.substringAfterLast('/').ifBlank { "Music+" })
+        }
+        val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("could not create the file in $rel")
+        try {
+            resolver.openOutputStream(uri, "w")?.use { out ->
+                temp.inputStream().use { input -> input.copyTo(out, 32 * 1024) }
+            } ?: throw IOException("could not open the $rel file for writing")
+            val done = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            val songId = try {
+                ContentUris.parseId(uri)
+            } catch (_: Exception) {
+                -1L
+            }
+            try {
+                MediaScannerConnection.scanFile(ctx, arrayOf(uri.toString()), arrayOf(mime), null)
+            } catch (_: Throwable) {
+                // harmless: optional call, failure is safe to ignore
+            }
+            return songId to "$rel/$display"
+        } catch (e: Throwable) {
+            try {
+                resolver.delete(uri, null, null)
+            } catch (_: Throwable) {
+                // harmless: optional call, failure is safe to ignore
+            }
+            throw IOException(e.message ?: "could not save the file")
+        }
+    }
+
+    /** App-owned Music+ folder: getExternalFilesDir(DIRECTORY_MUSIC)/Music+. Always allowed. */
+    private fun saveToAppFolder(ctx: Context, temp: File, fileName: String, mime: String, resolved: ResolvedAudio): Pair<Long, String> {
+        val base = ctx.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: File(ctx.filesDir, "Music")
+        val dir = File(base, StorageRules.APP_FOLDER)
+        if (!dir.exists() && !dir.mkdirs()) throw IOException("could not create the Music+ folder")
+        val display = uniqueDisplay(ctx, dir, fileName)
+        val out = File(dir, display)
+        temp.inputStream().use { input ->
+            FileOutputStream(out).use { o -> input.copyTo(o, 32 * 1024) }
+        }
+        var songId = -1L
+        try {
+            MediaScannerConnection.scanFile(ctx, arrayOf(out.absolutePath), arrayOf(mime)) { _, uri ->
+                if (uri != null) {
+                    try {
+                        songId = ContentUris.parseId(uri)
+                    } catch (_: Exception) {
+                        // harmless: optional call, failure is safe to ignore
+                    }
+                }
+            }
+        } catch (_: Throwable) {
             // harmless: optional call, failure is safe to ignore
         }
-            return songId to display
-        }
+        return songId to out.absolutePath
     }
 
     private fun nameExists(ctx: Context, display: String, folder: String): Boolean {

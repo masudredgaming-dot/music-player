@@ -21,6 +21,7 @@ class DownloadService : Service() {
     companion object {
         const val ACTION_START = "com.masud.musicplayer.downloads.START"
         const val ACTION_CANCEL = "com.masud.musicplayer.downloads.CANCEL"
+        const val ACTION_PAUSE = "com.masud.musicplayer.downloads.PAUSE"
         const val EXTRA_ID = "task_id"
         private const val CH_PROGRESS = "downloads_progress"
         private const val CH_DONE = "downloads_done"
@@ -75,6 +76,12 @@ class DownloadService : Service() {
                     .setContentTitle("Download complete")
                     .setContentText("${task.title} saved to ${UserData.downloadsFolder(ctx)}")
                     .setContentIntent(pi)
+                    .addAction(
+                        Notification.Action.Builder(
+                            android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_download),
+                            Lang.t(ctx, "open"), pi
+                        ).build()
+                    )
                     .setAutoCancel(true)
                     .setColor(ThemeManager.notificationAccent(ctx))
                     .build()
@@ -116,6 +123,8 @@ class DownloadService : Service() {
             startForegroundCompat(buildProgress(Downloads.snapshot()))
             if (intent?.action == ACTION_CANCEL) {
                 intent.getStringExtra(EXTRA_ID)?.let { Downloads.cancel(this, it) }
+            } else if (intent?.action == ACTION_PAUSE) {
+                intent.getStringExtra(EXTRA_ID)?.let { Downloads.pause(this, it) }
             }
             refresh()
         } catch (t: Throwable) {
@@ -187,6 +196,7 @@ class DownloadService : Service() {
                     .setContentText(stage)
                     .setProgress(0, 0, true)
                 if (first.status == DlTask.QUEUED && first.isActive) addCancel(builder, first.id)
+                if (first.isActive) addPause(builder, first.id)
             }
             else -> {
                 val pct = first.percent
@@ -206,6 +216,20 @@ class DownloadService : Service() {
         return builder.build()
     }
 
+    private fun addPause(builder: Notification.Builder, taskId: String) {
+        val pause = PendingIntent.getService(
+            this, 9,
+            Intent(this, DownloadService::class.java).setAction(ACTION_PAUSE).putExtra(EXTRA_ID, taskId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        builder.addAction(
+            Notification.Action.Builder(
+                android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_close),
+                Lang.t(this, "pause"), pause
+            ).build()
+        )
+    }
+
     private fun addCancel(builder: Notification.Builder, taskId: String) {
         val cancel = PendingIntent.getService(
             this, 8,
@@ -215,7 +239,7 @@ class DownloadService : Service() {
         builder.addAction(
             Notification.Action.Builder(
                 android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_close),
-                "Cancel", cancel
+                Lang.t(this, "cancel"), cancel
             ).build()
         )
     }

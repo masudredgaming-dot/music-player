@@ -435,7 +435,7 @@ object UserData {
     }
 
     // ---- v3.0.0 downloads folder ----
-    const val DEFAULT_DOWNLOAD_FOLDER = "Music+"
+    const val DEFAULT_DOWNLOAD_FOLDER = "Music/Music+"
 
     /** Folder name for new downloads, for example "Music+" or "Music/Music+". */
     fun downloadsFolder(context: Context): String {
@@ -444,7 +444,27 @@ object UserData {
         } catch (_: Throwable) {
             DEFAULT_DOWNLOAD_FOLDER
         }
-        return sanitizeFolder(raw)
+        val clean = sanitizeFolder(raw)
+        // v6.0.0: a bare "Music+" at the storage root is refused by Android 10+ scoped storage.
+        // Move it under Music/ so the same name works on every Android version.
+        return if (clean == "Music+") "Music/Music+" else clean
+    }
+
+    /** v6.0.0: user-chosen SAF folder (tree document uri), empty when not set. */
+    fun downloadsTree(context: Context): String {
+        return try {
+            opsPrefs(context).getString("downloads_tree", "") ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    fun setDownloadsTree(context: Context, uri: String) {
+        try {
+            opsPrefs(context).edit().putString("downloads_tree", uri).apply()
+        } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
+        }
     }
 
     fun setDownloadsFolder(context: Context, folder: String) {

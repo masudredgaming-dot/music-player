@@ -49,9 +49,10 @@ data class GuideFeature(
  */
 object GuideData {
 
-    const val APP_VERSION = "5.0.0"
+    const val APP_VERSION = "6.0.0"
 
     val groups: List<String> = listOf(
+        "নতুন (v6.0.0)",
         "নতুন (v5.0.0)",
         "নতুন (v4.0.0)",
         "নতুন (v3.0.0)",
@@ -64,20 +65,53 @@ object GuideData {
     )
 
     val whatsNew: List<String> = listOf(
-        "নতুন MotionEngine: চাপ, শিট, স্লাইডার আর পেজ বদলে ফিজিক্স স্প্রিং (snappy, smooth, gentle)। Animations বন্ধ, Low power চালু বা Android-এর Remove animations চালু থাকলে সব অ্যানিমেশন সোজা শেষ অবস্থায় চলে যায়।",
-        "iPhone-এর মতো अनुभूতি: নতুন স্ক্রিন ডান দিক থেকে parallax হয়ে ঢোকে, বাঁ ধার থেকে ২০ dp টেনে পিছনে যাওয়া যায়, শিট peek, half আর full-এ আটকে যায়, আর ট্যাব বদলায় ক্রসফেড আর নেভ পিলের স্লাইডে।",
-        "Shared element morph: মিনি প্লেয়ারের গোল ছবিতে চাপ দিলে সেটি বড় হয়ে Now Playing-এর রেকর্ডে বসে, বন্ধ করলে ছোট হয়ে ফিরে আসে। মাঝপথে গান বদলালেও কাজ করে।",
-        "৩৬০ ডিগ্রি Colour cycle: নতুন সেটিংয়ে Off, Album আর Cycle 360 (৩০, ৬০ বা ১২০ সেকেন্ড)। OKLCH-এ রং মসৃণভাবে ঘোরে, লেখার contrast সবসময় ৪.৫:১ বা বেশি থাকে, আর অ্যাপ পিছনে গেলে, Low power বা battery saver চালু হলে ঘড়ি থেমে যায়।",
-        "জীবন্ত Now Playing: স্টেজের গ্রেডিয়েন্ট accent থেকে ১২০ ডিগ্রি দূরে থাকে, রেকর্ড সেকেন্ডে ০.২৫ পাক ঘোরে আর থামলে ধীরে থামে, কাঁচের ঝিলিক ৬ সেকেন্ডে একবার চলে, আর সর্বোচ্চ ২৪টি কণা (Low power-এ ৮টি)।",
-        "হোমে Collapsing title: লিস্ট স্ক্রল করলে বড় শিরোনাম ৩৪ sp থেকে ১৭ sp-এ ছোট হয়। Row swipe: গানের সারি বাঁ দিকে টানলে নীল Play next আর গোলাপি Favorite আসে, প্রতিটি ধাপে হ্যাপটিক টিক পড়ে।",
-        "নিরাপদ আপডেট: ডাউনলোড শুধু এই রিপোর নির্দিষ্ট GitHub release লিংক থেকে হয়, ইনস্টলের আগে SHA-256 মিলিয়ে দেখা হয়, পুরোনো ভার্সনে নামতে দেয় না, আর User-Agent একটাই ভার্সন কনস্ট্যান্ট থেকে আসে।",
-        "বাগ ও নিরাপত্তা মেরামত: ভয়াবহ force unwrap (!!) সরিয়ে null চেক, Player-এর queue আর order-এর একটাই মালিক ও immutable snapshot, আর ব্যাকগ্রাউন্ড কাজ একটাই shared executor-এ চলে যা দেখে স্ক্রিন এখনো জীবিত কি না।",
-        "ডাউনলোডার consent: প্রথমবার একটি consent স্ক্রিন বোঝায় যে ডাউনলোড করা ফাইলের অধিকার আপনার থাকতে হবে। নতুন কোনো সাইট যোগ হয়নি।",
-        "সেটিংস আর Feature Guide-এ নতুন 'নতুন (v5.0.0)' বিভাগ, আর হোমে নতুন What's new কার্ড।",
-        "সংস্করণ 5.0.0 (versionCode 25)। v4.0.0-এর সব ফিচার আগের মতোই কাজ করে, আর প্রতিটি APK একই ডিজাইন করা ডিবাগ চাবিতে সই থাকে।"
+        "ডাউনলোড সমস্যা সমাধান: অ্যাপ আর স্টোরেজের গোড়ায় থাকা নিষিদ্ধ Music+ ফোল্ডারে লিখতে যায় না। Android 10 বা তার উপরে MediaStore দিয়ে Music/Music+ ফোল্ডারে, আপনার বাছাই করা ফোল্ডারে, অথবা অ্যাপের নিজের Music+ ফোল্ডারে নিরাপদে সেভ হয়। কোনো জায়গা না মিললে অ্যাপ নিজেই পরের জায়গায় সেভ করে আপনাকে জানায়।",
+        "নতুন Download music স্ক্রিন: থাম্বনেইল, শিরোনাম, সময় আর Rename-সহ প্রিভিউ কার্ড, ফ্রি স্পেস আর Change-সহ সেভের জায়গা, আসল ফরম্যাটের দুই কলামের কোয়ালিটি গ্রিড, আর একটি বড় Download বাটন।",
+        "লিংক প্রিভিউ: লিংক পেস্ট করলেই ডাউনলোডের আগে গ্লাস কার্ডে আসল শিরোনাম আর থাম্বনেইল দেখা যায়।",
+        "ব্যাকগ্রাউন্ড ডাউনলোড ম্যানেজার: প্রগ্রেস নোটিফিকেশনে Pause, Continue, Cancel আর Open থাকে, তাই স্ক্রিন ছেড়েও ডাউনলোড চলে।",
+        "ওপেন সোর্স ডাউনলোডার টুল: রিপোর downloader ফোল্ডারে Python 3 আর yt-dlp-এর টুল আছে। এটি YouTube, Facebook, Instagram, TikTok, X, SoundCloud, Vimeo, Dailymotion আর সরাসরি লিংক থেকে ভিডিও বা অডিও নামায়। একটি shared sites.json টুল আর অ্যাপকে যুক্ত করে।",
+        "ভাষা সুইচ: সেটিংসে Language সারিতে English আর বাংলা। বাছাই সঙ্গে সঙ্গে কাজ করে আর সেভ থাকে।",
+        "অ্যাপের ডাউনলোডার এখন Vimeo আর Dailymotion লিংকও চিনে, সঙ্গে YouTube Shorts, youtu.be, music.youtube.com, Instagram reels ও posts, TikTok ছোট লিংক আর সরাসরি মিডিয়া লিংক।",
+        "সংস্করণ 6.0.0 (versionCode 26)। v4.0.0 আর v5.0.0-এর সব ফিচার আগের মতোই কাজ করে, APK একই ডিবাগ চাবিতে সই থাকে, আর নতুন Test60 সব নিয়ম পরীক্ষা করে।"
     )
 
     val features: List<GuideFeature> = listOf(
+        GuideFeature(
+            "download_fix_v6", "নতুন (v6.0.0)", "ডাউনলোড ফোল্ডার ফিক্স", "Download Folder Fix",
+            "Android 10+ আর Music+ ফোল্ডারে লেখা নিষেধ করে না। অ্যাপ এখন Music/Music+ (MediaStore), আপনি বেছানো ফোল্ডার (SAF), বা নিজের Music+ ফোল্ডারে সেভ করে; একটাতে না পারলে পরেরটিতে নিজেই সেভ হয়।",
+            "Download music খুলে যেকোনো লিংক পেস্ট করে ডাউনলোড করুন। জায়গা বদলাতে Change চাপুন, আর ফ্রি স্পেস পাশে দেখা যাবে।",
+            GuideDemo.DOWNLOAD, R.drawable.ic_download, GuideAction.OPEN_DOWNLOAD, "ডাউনলোড খুলুন"
+        ),
+        GuideFeature(
+            "link_preview_v6", "নতুন (v6.0.0)", "লিংক প্রিভিউ", "Link Preview",
+            "লিংক দিলেই ডাউনলোডের আগে আসল শিরোনাম, থাম্বনেইল আর সাইটের নাম গ্লাস কার্ডে দেখা যায়, সঙ্গে Rename বাটন।",
+            "Download music-এ একটি লিংক পেস্ট করুন। প্রিভিউ কার্ড আসবে; নাম বদলাতে Rename চাপুন। নেটওয়ার্ক না থাকলে কার্ড সৎভাবে সাইটের নাম দেখায়।",
+            GuideDemo.SEARCH, R.drawable.ic_download, GuideAction.OPEN_DOWNLOAD, "ডাউনলোড খুলুন"
+        ),
+        GuideFeature(
+            "download_manager_v6", "নতুন (v6.0.0)", "ব্যাকগ্রাউন্ড ডাউনলোড ম্যানেজার", "Background Download Manager",
+            "ডাউনলোড ব্যাকগ্রাউন্ডে প্রগ্রেস নোটিফিকেশনসহ চলে। Pause, Continue, Cancel আর শেষ হলে Open করা যায়; বাতিল বা paused ডাউনলোড Retry/Continue দিয়ে শুরু জায়গা থেকেই চালু হয়।",
+            "ডাউনলোড শুরু করে অ্যাপ থেকে বেরিয়ে যান; নোটিফিকেশন বারে প্রগ্রেস দেখবেন। Download স্ক্রিনে Pause, Continue, Cancel আর Retry বাটন আছে।",
+            GuideDemo.PROGRESS, R.drawable.ic_download, GuideAction.OPEN_DOWNLOAD, "ডাউনলোড খুলুন"
+        ),
+        GuideFeature(
+            "downloader_tool_v6", "নতুন (v6.0.0)", "ওপেন সোর্স ডাউনলোডার টুল", "Open-Source Downloader Tool",
+            "রিপোর downloader ফোল্ডারে Python 3 আর yt-dlp-এর একটি MIT টুল আছে: CLI, Termux install.sh আর ছোট লোকাল ওয়েব পেজ। এটি ভিডিও (MP4) আর অডিও (M4A/MP3) নামায় এবং অ্যাপের সঙ্গে একই sites.json শেয়ার করে।",
+            "Download music স্ক্রিনের নিচে 'ওপেন সোর্স ডাউনলোডার টুল' সারি ট্যাপ করলে GitHub পেজ খোলে। Termux-এ README দেখে install.sh চালান।",
+            GuideDemo.DOWNLOAD, R.drawable.ic_download, GuideAction.NONE, "দেখাও"
+        ),
+        GuideFeature(
+            "language_switch_v6", "নতুন (v6.0.0)", "ভাষা সুইচ: English / বাংলা", "Language Switch: English / বাংলা",
+            "সেটিংসে Language সারি থেকে English বা বাংলা বাছলেই সঙ্গে সঙ্গে বদলায় আর সেভ থাকে। নতুন সব লেখা দুই ভাষায় আছে।",
+            "সেটিংস > নতুন (v6.0.0) > Language ট্যাপ করুন। English আর বাংলার মধ্যে বদল হবে, আর অ্যাপ খুললে আগের বাছাই থাকবে।",
+            GuideDemo.THEME_SWATCH, R.drawable.ic_settings, GuideAction.OPEN_SETTINGS, "সেটিংস খুলুন"
+        ),
+        GuideFeature(
+            "sites_v6", "নতুন (v6.0.0)", "নতুন সাইট: Vimeo ও Dailymotion", "New Sites: Vimeo & Dailymotion",
+            "অ্যাপের ডাউনলোডার এখন Vimeo আর Dailymotion লিংকও চিনে, আর shared sites.json অনুযায়ী সব সাইটের তালিকা, কোয়ালিটি আর ফাইলের নাম একই নিয়মে চলে।",
+            "Download music-এ Vimeo বা Dailymotion লিংক পেস্ট করুন। সাইট শনাক্ত হবে; উপলব্ধ না হলে কার্ডটি ওপেন সোর্স টুল ব্যবহারের পরামর্শ দেবে।",
+            GuideDemo.DOWNLOAD, R.drawable.ic_download, GuideAction.OPEN_DOWNLOAD, "ডাউনলোড খুলুন"
+        ),
         GuideFeature(
             "motion_engine", "নতুন (v5.0.0)", "Motion Engine ও স্প্রিং", "Motion Engine & Springs",
             "চাপ, পেজ, শিট আর স্লাইডারে একটাই ফিজিক্স স্প্রিং ইঞ্জিন কাজ করে, তাই প্রতিটি নড়াচড়া নরম আর দ্রুত লাগে।",

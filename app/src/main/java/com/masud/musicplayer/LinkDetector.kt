@@ -13,6 +13,8 @@ enum class Site(val label: String) {
     TIKTOK("TikTok"),
     SOUNDCLOUD("SoundCloud"),
     X("X (Twitter)"),
+    VIMEO("Vimeo"),
+    DAILYMOTION("Dailymotion"),
     DIRECT("Direct media link"),
     UNKNOWN("Unknown site")
 }
@@ -81,9 +83,16 @@ object LinkDetector {
         if (bare == "soundcloud.com" || bare.endsWith(".soundcloud.com")) {
             return LinkInfo(Site.SOUNDCLOUD, url)
         }
-        if (bare == "x.com" || bare == "twitter.com" || bare.endsWith(".twitter.com") || bare.endsWith(".x.com")) {
+        if (bare == "x.com" || bare == "twitter.com" || bare.endsWith(".twitter.com") || bare.endsWith(".x.com") || bare == "t.co") {
             return LinkInfo(Site.X, url)
         }
+        if (bare == "vimeo.com" || bare.endsWith(".vimeo.com")) {
+            return LinkInfo(Site.VIMEO, url)
+        }
+        if (bare == "dailymotion.com" || bare.endsWith(".dailymotion.com") || bare == "dai.ly") {
+            return LinkInfo(Site.DAILYMOTION, url)
+        }
+        if (bare == "snd.sc") return LinkInfo(Site.SOUNDCLOUD, url)
         val ext = pathExtension(url)
         if (ext in DIRECT_EXTENSIONS) return LinkInfo(Site.DIRECT, url, directExt = ext)
         return LinkInfo(Site.UNKNOWN, url)
@@ -357,7 +366,7 @@ object FormatPicker {
     fun fileName(title: String, artist: String, ext: String): String {
         val t = cleanPart(tidyText(title)).ifBlank { "Audio" }
         val a = cleanPart(tidyText(artist))
-        var base = if (a.isBlank() || a.equals("Unknown artist", true)) t else "$t - $a"
+        var base = if (isJunkArtistName(a)) t else "$t - $a"
         if (base.length > 80) base = base.take(80).trim()
         return "$base.$ext"
     }

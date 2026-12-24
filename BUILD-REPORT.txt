@@ -1859,3 +1859,184 @@ ADDED NOTES
 - Test50 is kept in mp20/jvm-tests/ with Test26/30/40 as the project test set; no temporary
   Robolectric test files are included in the shipped ZIP (Robolectric test lived in /tmp).
 - Temporary GitHub publish workflow is removed from the repo after publishing.
+================================================================================
+VERSION 6.0.0 (versionCode 26) - "Open-Source Downloader, English/Bangla & Pro Polish"
+================================================================================
+Built from v5.0.0 (commit 511c5cc). Package com.masud.musicplayer. Same fixed signing key
+keystore/debug.keystore.b64 (cert SHA-256
+06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda). dependencies { } is still
+empty, build.sh unchanged, minSdk 24, targetSdk 34, versionCode 26, versionName 6.0.0.
+
+A. DOWNLOAD BUG FIX (the reported "Primary directory Music+ not allowed... Stopped at 5.6 MB
+   of 6.3 MB - Retry resumes")
+Root cause: Downloads.saveToLibrary built MediaStore RELATIVE_PATH from
+UserData.downloadsFolder() whose default was the bare "Music+" (and the old Settings folder
+dialog could save any bare name). On Android 10+ MediaStore refuses a folder at the storage
+root that is not a standard collection, so the save threw after the file had downloaded and
+the task failed at 89%, showing the exact error from the owner's screenshot.
+Fix:
+- V6Core.kt StorageRules: mediaStoreRelative(folder, api) never returns a bare "Music+"; on
+  API 29+ it maps it to "Music/Music+" and other names to "Music/<name>". plan(api, hasTree)
+  gives the ordered targets: SAF (only when a tree is set), MediaStore (API 29+), app folder
+  (always last). isFolderRefused() recognises the scoped-storage error texts.
+- UserData.kt: DEFAULT_DOWNLOAD_FOLDER is now "Music/Music+"; downloadsFolder() maps a stored
+  legacy "Music+" to "Music/Music+"; new downloadsTree()/setDownloadsTree() keep the SAF tree.
+- Downloads.kt saveToLibrary(): tries each target in plan order. SAF writes with
+  DocumentsContract (createDocument + stream); MediaStore inserts with IS_PENDING=1,
+  RELATIVE_PATH "Music/Music+", ALBUM "Music+", then IS_PENDING=0; app fallback writes to
+  getExternalFilesDir(DIRECTORY_MUSIC)/Music+ and asks MediaScannerConnection to index it.
+  Any failure is logged with CrashLog.handled and the next target runs; only if all fail is
+  the task marked failed. Resume is unchanged: .part stays in cache, HTTP Range continues,
+  a paused task keeps its .part and bytes.
+- DownloadActivity pickFolder(): ACTION_OPEN_DOCUMENT_TREE with persistable permission,
+  takePersistableUriPermission, saved in UserData; Path row shows real chosen folder / real
+  MediaStore path / app folder + free space from StatFs.
+- Manifest permissions audited: INTERNET, WRITE_EXTERNAL_STORAGE maxSdk 28,
+  READ_EXTERNAL_STORAGE maxSdk 32, READ_MEDIA_AUDIO, POST_NOTIFICATIONS, FOREGROUND_SERVICE,
+  FOREGROUND_SERVICE_MEDIA_PLAYBACK, FOREGROUND_SERVICE_DATA_SYNC, WAKE_LOCK,
+  REQUEST_INSTALL_PACKAGES. No new permission was added; SAF and MediaStore need none.
+
+B. OPEN-SOURCE DOWNLOADER TOOL (folder downloader/, MIT)
+- downloader/LICENSE (MIT), README.md (Termux install, examples, sites, legal note, link to
+  app), install.sh, dl, download.py (CLI, lazy yt-dlp import, audio BEST/AAC/SMALL ->
+  M4A, video 144..1440 -> MP4), web.py (local page on 127.0.0.1:8765), test_tool.py,
+  sites.json (shared spec: 9 sites, hosts, audio/video quality mapping with yt-dlp format
+  selectors, filename rules, English and Bangla error texts).
+- app/src/main/res/raw/sites.json is a byte-for-byte copy of downloader/sites.json.
+  Test60 fails if the two files differ or if the app enum, quality keys, filename limits or
+  error texts drift from the JSON.
+- Download music screen has a row "Open-source downloader tool / ওপেন সোর্স ডাউনলোডার টুল"
+  opening https://github.com/masudredgaming-dot/music-player/tree/main/downloader.
+- In-app parser (LinkDetector.kt): VIMEO and DAILYMOTION added, plus t.co and snd.sc; all
+  existing YouTube (watch, shorts, youtu.be, music.youtube.com, m), Facebook (watch, reel,
+  fb.watch), Instagram (reel, reels, p), TikTok (video, vm., vt.), X/Twitter, SoundCloud and
+  direct media links still parsed. DownloadEngine.resolveOpenPage gives Vimeo and Dailymotion
+  a real best-effort page scan and a clear message when the site offers no direct audio URL.
+
+C. APP UPDATE 6.0.0
+Files changed/added:
+- V6Core.kt (new, pure): AppVersion6 (6.0.0 / 26 / User-Agent / tool URL), Site6, V6Spec,
+  LangStrings (69 keys in English and Bangla), StorageRules, V6ResumeMath, LinkPreviewMath,
+  WhatsNew60 (12 points).
+- Lang.kt (new): one language setting (prefs app_language_v6), Lang.t / Lang.error,
+  Lang.applyTo (saves, updates resources locale, recreates activity at once), Lang.toggle.
+- DownloadActivity.kt (rewritten): preview card (thumbnail, title, duration, Rename), save
+  location card with Change/Reset and free space, two-column Music quality grid (Best M4A,
+  128K M4A, 64K M4A - the only formats the engine produces), Video note pointing to the tool,
+  big Download button, tool row, Pause/Continue/Cancel/Retry/Remove/Play actions, consent
+  dialog and all new text through Lang.
+- Downloads.kt: storage resolver saving, pause() + PausedException keeping .part, PAUSED
+  status, defaultTitle for Vimeo/Dailymotion. DownloadStore.kt: DlTask.PAUSED.
+- DownloadService.kt: Pause action in the progress notification, Open action in the done
+  notification, notification action labels in both languages.
+- DownloadEngine.kt: Vimeo/Dailymotion route + honest unsupported-site message.
+- LinkDetector.kt: Vimeo/Dailymotion/t.co/snd.sc; FormatPicker.fileName now treats all junk
+  artist names ("<unknown>", "Unknown artist") as no artist.
+- UserData.kt: default folder "Music/Music+", legacy mapping, SAF tree get/set.
+- SettingsTab.kt + fragment_settings.xml: new "নতুন (v6.0.0) / New in v6.0.0" section with
+  the Language row (row_language, row_language_state); About text updated for v6.0.0.
+- GuideData.kt: APP_VERSION 6.0.0, new "নতুন (v6.0.0)" group, 6 new guide entries (download
+  fix, link preview, download manager, downloader tool, language switch, Vimeo/Dailymotion)
+  with Bengali and English name lines, new v6 Bengali whatsNew list of 8 points.
+- HomeTab.kt: What's new card now uses WhatsNew60.
+- UpdateChecker.kt: User-Agent from AppVersion6.
+- app/build.gradle.kts: versionCode 26, versionName 6.0.0.
+- AndroidManifest.xml: unchanged (permissions audited, nothing extra needed).
+
+BUGS FIXED (v6.0.0)
+- Downloads.kt saveToLibrary (was lines 587-664): bare "Music+" RELATIVE_PATH caused
+  "Primary directory Music+ not allowed". Replaced with the resolver chain above.
+- UserData.kt downloadsFolder line 441: legacy "Music+" now mapped to "Music/Music+".
+- LinkDetector.kt FormatPicker.fileName line ~357: junk artist "<unknown>" produced file
+  names like "Song - <unknown>.m4a"; now uses isJunkArtistName.
+- V6Core.kt V6ResumeMath.etaSeconds: very large totals overflowed Int before clamping; fixed
+  to clamp as Long first.
+- V6Core.kt hint_body string: a broken escape in the first draft was replaced; build passes.
+- v5 open item resolved: the download dead-end error is gone; a refused folder falls back.
+
+TESTS (real counts, run on the final source)
+- Test26: ALL PASS (70 checks).
+- Test30: TOTAL PASS=116 FAIL=0.
+- Test40: TOTAL PASS=72 FAIL=0.
+- Test50: TOTAL PASS=126 FAIL=0.
+- Test60 (new): PASS 154 FAIL 0. Covers: version and What's new; byte-for-byte match of
+  downloader/sites.json and app/src/main/res/raw/sites.json; site enum vs JSON hosts; quality
+  keys and yt-dlp selectors; filename limits; error texts match; all 69 language keys present
+  in English and Bangla and different; placeholder check; 15 storage resolver checks
+  (legacy folder, blank, Music, MySongs, already public, API 28, traversal, illegal chars,
+  plan orders for API 34/29/28 with and without tree, app fallback, refused/not refused
+  errors); 20 resume maths checks; link parser for every supported site and lookalike host;
+  filename sanitizer and quality pick mapping; preview JSON parse, fallback and duration.
+- Python tool tests: `python3 downloader/test_tool.py` -> "Python tool tests: PASS 53 FAIL 0"
+  (offline: sites, detection for 14 URLs, qualities, filename rules, error texts, yt-dlp
+  argument builder, no-link error). `python3 -m py_compile` on all three .py files: OK.
+- Build: gradle --no-daemon assembleDebug BUILD SUCCESSFUL; aapt badging shows
+  versionCode 26, versionName 6.0.0, minSdk 24, targetSdk 34; apksigner cert SHA-256
+  06b7d29b...9dda (same fixed key).
+- Robolectric: not run this release (no Robolectric setup in the restored workspace). All
+  new UI behaviour is NOT DEVICE-TESTED.
+
+PERFORMANCE: HOW IT WAS MEASURED
+- Method: code-level reasoning only. No phone or emulator, so frame timing was NOT measured
+  and no smoothness is claimed.
+- Reasoning: the Download screen only rebuilds task cards when the id list changes and
+  re-binds fields otherwise; link preview runs on the shared 2-thread AppExecutors pool with
+  a sequence counter so stale results are dropped and the UI update checks isFinishing /
+  isDestroyed; preview reads are capped (200 KB JSON, 140 KB HTML); the save step copies
+  with a 32 KB buffer once, after the download finishes; pause checks one map lookup per
+  read chunk; MediaStore/SAF writes are single streams, no extra full-file copy. v5 colour
+  cycle and motion code was not changed.
+
+NOT DEVICE-TESTED (everything here was only compiled or tested on a JVM)
+- Install over v5.0.0 and key compatibility on the phone.
+- The actual scoped-storage fix: saving via MediaStore Music/Music+ on Android 10+, saving
+  through the SAF folder picker, the app-folder fallback, and whether the library scanner
+  lists the saved song at once in each mode.
+- Free space display, Rename dialog, preview card with real thumbnails on the phone.
+- Pause/Continue/Cancel/Open notification actions and background downloads.
+- Language row switching at once, and how the older screens read in Bangla.
+- Vimeo/Dailymotion link resolution, and the tool in Termux with real yt-dlp downloads.
+- Performance / smoothness (not measured).
+
+LEFT FOR LATER (honest list)
+- Full English/Bangla translation of older screens (Home, Library, Playlist, Now Playing,
+  Settings rows, Update Center, dialogs and toasts that still use v5 text).
+- Visual polish pass items from the v6 brief: album-art colour bloom, tab-bar blur, row
+  action strip, collapsing titles on Library and Settings, smart 4-tile playlist cover.
+- Video (MP4) downloading inside the app: today the app produces audio formats only and the
+  Python tool does video; the Download screen says this.
+- SAF folder scan into the library for non-primary providers.
+- Vimeo/Dailymotion native resolvers beyond the best-effort page scan.
+
+OWNER CHECKLIST
+1. Install over v5.0.0; open Download music; paste a YouTube link and check the preview card.
+2. Tap Change, pick a folder, then download one song; check the Path row and where the file
+   lands. Also try Reset (phone storage Music/Music+) and download again.
+3. Retry the link that failed at 5.6 MB of 6.3 MB. It must finish or fall back with a clear
+   message, never a dead end.
+4. Start a download, leave the screen, pause and cancel from the notification, then finish
+   one and tap Open.
+5. Settings > নতুন (v6.0.0) > Language: switch to বাংলা and back; check the Download screen.
+6. Tap the "ওপেন সোর্স ডাউনলোডার টুল" row; in Termux run bash downloader/install.sh and try
+   one audio and one video link.
+7. Send Download/appcrash.txt if anything crashes.
+
+BENGALI SUMMARY FOR THE OWNER (সংক্ষিপ্ত বাংলা সারাংশ)
+কী বদলেছে:
+- ডাউনলোডের সমস্যা ঠিক: "Primary directory Music+ not allowed" এর কারণ ছিল স্টোরেজের গোড়ায়
+  Music+ ফোল্ডারে লেখার চেষ্টা। এখন অ্যাপ Android 10+ এ Music/Music+ (MediaStore)-এ সেভ করে,
+  চাইলে আপনি ফোল্ডার বাছতে পারেন (Change), আর কোনো কারণে না পারলে অ্যাপের নিজের Music+
+  ফোল্ডারে সেভ করে আপনাকে বাংলা আর ইংরেজিতে জানায়। ডাউনলোড আর কখনো মাঝপথে আটকে থাকবে না।
+- নতুন Download music স্ক্রিন: প্রিভিউ কার্ডে ছবি, নাম, সময় আর Rename; সেভের জায়গা, খালি
+  জায়গা আর Change; দুই কলামের কোয়ালিটি পিকার (Best M4A, 128K, 64K); বড় Download বাটন;
+  আর ওপেন সোর্স টুল খোলার সারি।
+- ডাউনলোড ম্যানেজার: নোটিফিকেশনে Pause, Cancel, Continue আর শেষ হলে Open। অ্যাপ থেকে
+  বেরিয়ে গেলেও ডাউনলোড চলে।
+- ওপেন সোর্স ডাউনলোডার টুল: GitHub-এ downloader ফোল্ডারে Python 3 + yt-dlp টুল (MIT)।
+  CLI, Termux install.sh আর লোকাল ওয়েব পেজ আছে। এটি ভিডিও (MP4) আর অডিও (M4A/MP3) নামায়।
+  অ্যাপের সঙ্গে একই sites.json শেয়ার করে, তাই সাইটের তালিকা আর নিয়ম দুই জায়গায় একই।
+- ভাষা সুইচ: সেটিংস > নতুন (v6.0.0) > Language থেকে English বা বাংলা। সঙ্গে সঙ্গে বদলায়
+  আর সেভ থাকে (নতুন সব লেখায়; পুরোনো কিছু স্ক্রিনে আগের মিশ্র লেখা এখনো আছে)।
+- অ্যাপ এখন Vimeo আর Dailymotion লিংকও চিনে। বাকি সব v4/v5 ফিচার আগের মতোই আছে।
+কী পরীক্ষা করবেন: উপরের ৭টি ধাপ (বিশেষ করে আগে যেখানে 5.6 MB-এ আটকেছিল সেই লিংকটি)।
+কিছু ভাঙলে: ফোনের Download/appcrash.txt পাঠান।

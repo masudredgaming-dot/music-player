@@ -60,6 +60,14 @@ class SettingsTab : Fragment() {
         val ctx = inflater.context
         rootView = root
 
+        // v6.0.0: Language switch (English / বাংলা). Applies at once and is saved.
+        val langState = root.findViewById<TextView>(R.id.row_language_state)
+        langState.text = Lang.t(ctx, "language_state")
+        root.findViewById<View>(R.id.row_language).setOnClickListener {
+            ClayMotion.pulse(root.findViewById(R.id.row_language))
+            activity?.let { a -> Lang.toggle(a) }
+        }
+
         // v5.0.0: Colour cycle (Off / Album / Cycle 360) and its period.
         val cycleState = root.findViewById<TextView>(R.id.row_cycle_state)
         val periodState = root.findViewById<TextView>(R.id.row_cycle_period_state)
@@ -556,7 +564,7 @@ class SettingsTab : Fragment() {
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v5.0.0: MotionEngine springs, push transitions and edge-swipe back, snapping sheets, shared element morph, collapsing titles, row swipe actions, 360 degree Colour cycle, living Now Playing, safer updates with SHA-256 check, downloader consent and a bug and safety sweep.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v6.0.0: fixed downloads with safe storage fallback, redesigned Download screen with link preview and folder picker, background download manager with Pause and Continue, open-source yt-dlp downloader tool, Vimeo and Dailymotion links, and a Language switch (English / বাংলা).")
                 .setPositiveButton("OK", null)
                 .show()
         }

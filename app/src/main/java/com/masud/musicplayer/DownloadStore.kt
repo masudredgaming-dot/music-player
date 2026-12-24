@@ -42,6 +42,7 @@ data class DlTask(
         const val DONE = "DONE"
         const val FAILED = "FAILED"
         const val CANCELED = "CANCELED"
+        const val PAUSED = "PAUSED"
     }
 }
 

@@ -416,7 +416,7 @@ object UpdateChecker {
             conn.readTimeout = 30_000
             conn.instanceFollowRedirects = true
             conn.useCaches = false
-            conn.setRequestProperty("User-Agent", AppVersion.USER_AGENT)
+            conn.setRequestProperty("User-Agent", AppVersion6.USER_AGENT)
             conn.setRequestProperty("Accept", "application/octet-stream")
             val code = conn.responseCode
             if (code !in 200..299) {
@@ -771,7 +771,7 @@ object UpdateChecker {
             conn.readTimeout = readMs
             conn.instanceFollowRedirects = true
             conn.useCaches = false
-            conn.setRequestProperty("User-Agent", AppVersion.USER_AGENT)
+            conn.setRequestProperty("User-Agent", AppVersion6.USER_AGENT)
             conn.setRequestProperty("Accept", accept)
             conn.setRequestProperty("Cache-Control", "no-cache")
             if (url.contains("api.github.com")) conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")

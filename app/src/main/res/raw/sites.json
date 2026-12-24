@@ -1,0 +1,48 @@
+{
+  "specVersion": 1,
+  "tool": "Music Player Downloader Tool",
+  "github": "https://github.com/masudredgaming-dot/music-player/tree/main/downloader",
+  "sites": [
+    {"key": "YOUTUBE", "label": "YouTube", "hosts": ["youtube.com", "youtu.be", "music.youtube.com", "m.youtube.com"]},
+    {"key": "FACEBOOK", "label": "Facebook", "hosts": ["facebook.com", "fb.watch", "fb.com", "m.facebook.com"]},
+    {"key": "INSTAGRAM", "label": "Instagram", "hosts": ["instagram.com", "m.instagram.com"]},
+    {"key": "TIKTOK", "label": "TikTok", "hosts": ["tiktok.com", "vm.tiktok.com", "vt.tiktok.com"]},
+    {"key": "X", "label": "X (Twitter)", "hosts": ["x.com", "twitter.com", "mobile.twitter.com"]},
+    {"key": "SOUNDCLOUD", "label": "SoundCloud", "hosts": ["soundcloud.com", "m.soundcloud.com", "snd.sc"]},
+    {"key": "VIMEO", "label": "Vimeo", "hosts": ["vimeo.com", "player.vimeo.com"]},
+    {"key": "DAILYMOTION", "label": "Dailymotion", "hosts": ["dailymotion.com", "dai.ly", "m.dailymotion.com"]},
+    {"key": "DIRECT", "label": "Direct media link", "hosts": ["*"]}
+  ],
+  "audioQualities": [
+    {"key": "BEST", "label": "Best M4A", "format": "m4a", "bitrateKbps": 0, "ytdlp": "bestaudio[ext=m4a]/bestaudio/best"},
+    {"key": "AAC", "label": "128K M4A", "format": "m4a", "bitrateKbps": 128, "ytdlp": "bestaudio[abr<=160][ext=m4a]/bestaudio[abr<=160]/bestaudio"},
+    {"key": "SMALL", "label": "64K M4A", "format": "m4a", "bitrateKbps": 64, "ytdlp": "worstaudio[abr<=80]/bestaudio[abr<=80]/worstaudio"}
+  ],
+  "videoQualities": [
+    {"key": "144", "label": "144p", "height": 144},
+    {"key": "240", "label": "240p", "height": 240},
+    {"key": "360", "label": "360p", "height": 360},
+    {"key": "480", "label": "480p", "height": 480},
+    {"key": "720", "label": "720p HD", "height": 720},
+    {"key": "1080", "label": "1080p HD", "height": 1080},
+    {"key": "1440", "label": "2K", "height": 1440}
+  ],
+  "filename": {
+    "maxBase": 80,
+    "maxPart": 60,
+    "illegalChars": "\\/:*?\"<>|",
+    "controlChars": "\\u0000-\\u001f",
+    "defaultTitle": "Audio",
+    "audioExt": "m4a",
+    "videoExt": "mp4"
+  },
+  "errors": {
+    "no_link": {"en": "Paste a full https:// link first.", "bn": "আগে একটি পূর্ণ https:// লিংক পেস্ট করুন।"},
+    "unsupported_site": {"en": "This site is not supported.", "bn": "এই সাইটটি সমর্থিত নয়।"},
+    "network": {"en": "Network error. Check your internet and try again.", "bn": "নেটওয়ার্ক সমস্যা। ইন্টারনেট দেখে আবার চেষ্টা করুন।"},
+    "expired": {"en": "The download link expired. Tap Retry to get a fresh link.", "bn": "ডাউনলোড লিংকের মেয়াদ শেষ। নতুন লিংক পেতে Retry ট্যাপ করুন।"},
+    "storage_fallback": {"en": "Could not save to your chosen folder. The file was saved to Music+ in the app folder. Tap Change to pick another folder.", "bn": "আপনার বাছাই করা ফোল্ডারে সেভ করা যায়নি। ফাইলটি অ্যাপের Music+ ফোল্ডারে সেভ হয়েছে। অন্য ফোল্ডার বাছতে Change ট্যাপ করুন।"},
+    "storage_ok": {"en": "Saved to Music+ and added to your library.", "bn": "Music+ ফোল্ডারে সেভ হয়ে লাইব্রেরিতে যোগ হয়েছে।"},
+    "consent": {"en": "Only download audio or video that you own or have the right to save. You are responsible for what you download and how you use it.", "bn": "শুধু সেই অডিও বা ভিডিও ডাউনলোড করুন যার মালিক আপনি, অথবা যা সংরক্ষণের অধিকার আপনার আছে। কী ডাউনলোড করছেন এবং কীভাবে ব্যবহার করছেন তার দায়িত্ব আপনার।"}
+  }
+}

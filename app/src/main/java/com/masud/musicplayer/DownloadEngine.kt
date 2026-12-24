@@ -163,10 +163,29 @@ object DownloadEngine {
             Site.TIKTOK -> resolveTikTok(link, quality, onStage)
             Site.SOUNDCLOUD -> resolveSoundCloud(link, quality, onStage)
             Site.X -> resolveX(link, quality, onStage)
+            Site.VIMEO, Site.DAILYMOTION -> resolveOpenPage(link, onStage)
             Site.UNKNOWN -> throw ResolveException(
-                "This site is not supported. Use YouTube, Facebook, Instagram, TikTok, SoundCloud, X or a direct media link."
+                "This site is not supported. Use YouTube, Facebook, Instagram, TikTok, SoundCloud, X, Vimeo, Dailymotion or a direct media link."
             )
         }
+    }
+
+    /** v6.0.0: Vimeo and Dailymotion pages. Reads the page and takes a direct audio or media URL when the page offers one; otherwise asks the user to use the downloader tool. */
+    private fun resolveOpenPage(link: LinkInfo, onStage: (String) -> Unit): ResolvedAudio {
+        onStage("Reading the ${link.site.label} page...")
+        val page = request(link.url, headers = mapOf("User-Agent" to UA_DESKTOP, "Accept-Language" to "en-US,en;q=0.9"))
+        if (page.code !in 200..299) throw ResolveException("The ${link.site.label} page returned HTTP ${page.code}.")
+        val html = page.text()
+        val m = Regex("https:\\\\?/\\\\?/[^\"'\\\\ ]+?\\.(?:m4a|mp3|aac)(?:\\?[^\"'\\\\ ]*)?", RegexOption.IGNORE_CASE).find(html)
+            ?: Regex("https://[^\"' ]+?\\.(?:mp4)(?:\\?[^\"' ]*)?", RegexOption.IGNORE_CASE).find(html)
+        val raw = m?.value?.replace("\\/", "/")?.replace("\\u0026", "&") ?: throw ResolveException(
+            "In-app audio for ${link.site.label} is not available for this link. Use the open-source downloader tool for it."
+        )
+        val probe = request(raw, headers = mapOf("User-Agent" to UA_DESKTOP, "Range" to "bytes=0-0"))
+        if (probe.code !in 200..299) throw ResolveException("The ${link.site.label} media link was refused (HTTP ${probe.code}). Use the open-source downloader tool.")
+        val mime = if (raw.contains(".mp4", true)) "audio/mp4" else if (raw.contains(".mp3", true)) "audio/mpeg" else "audio/mp4"
+        val ext = if (raw.contains(".mp3", true)) "mp3" else "m4a"
+        return ResolvedAudio(raw, mime, ext, "${link.site.label} audio", "", link.site, mapOf("User-Agent" to UA_DESKTOP), -1L, 0, "")
     }
 
     // ---------------------------------------------------------------- direct links

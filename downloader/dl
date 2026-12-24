@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Short launcher for download.py (MIT)
+HERE="$(cd "$(dirname "$0")" && pwd)"
+exec python3 "$HERE/download.py" "$@"
