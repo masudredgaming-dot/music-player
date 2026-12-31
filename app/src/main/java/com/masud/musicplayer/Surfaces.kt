@@ -52,7 +52,19 @@ fun claySurface(
         ).apply {
             this.shape = shape
             cornerRadius = d
-            setStroke(maxOf(1, (1.5f * dpi).toInt()), strokeColor)
+            // v7.1.0 Aurora Glass: rim picks up the second accent colour.
+            setStroke(maxOf(1, (1.4f * dpi).toInt()), ThemeManager.blend(strokeColor, p.accent2, 0.34f))
+        }
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                ThemeManager.withAlpha(Color.WHITE, if (p.dark) 0.10f else 0.24f),
+                ThemeManager.withAlpha(ThemeManager.blend(p.accent, Color.WHITE, 0.5f), if (p.dark) 0.06f else 0.08f),
+                ThemeManager.withAlpha(Color.WHITE, 0f)
+            )
+        ).apply {
+            this.shape = shape
+            cornerRadius = d
         }
         val gloss = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
@@ -78,6 +90,7 @@ fun claySurface(
         layers.add(rim)    // top light
         layers.add(body)   // clay body
         layers.add(gloss)  // inner gloss
+        if (!oval) layers.add(sheen)  // v7.1.0 Aurora Glass diagonal sheen
         val ld = LayerDrawable(layers.toTypedArray())
         val bodyTop = rimY.toInt()
         val bodyBottom = depthY.toInt()
@@ -90,6 +103,7 @@ fun claySurface(
         ld.setLayerInset(i++, 0, 0, 0, bodyTop / 2)
         ld.setLayerInset(i++, 0, bodyTop, 0, bodyBottom)
         ld.setLayerInset(i++, 0, bodyTop, 0, bodyBottom)
+        if (!oval) ld.setLayerInset(i, 0, bodyTop, 0, bodyBottom)
         return ld
     }
 

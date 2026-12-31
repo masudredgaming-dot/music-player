@@ -88,7 +88,7 @@ class HomeTab : Fragment() {
         }
         head.findViewById<View>(R.id.whats_new_close).setOnClickListener {
             val ctx = context ?: return@setOnClickListener
-            UserData.markWhatsNewSeen(ctx, WhatsNew70.VERSION)
+            UserData.markWhatsNewSeen(ctx, WhatsNew71.VERSION)
             whatsNewDismissed = true
             ClayMotion.hide(head.findViewById(R.id.whats_new_card))
         }
@@ -214,8 +214,9 @@ class HomeTab : Fragment() {
         }
         head.findViewById<TextView>(R.id.home_subtitle).text = "$greet • Feel the music"
         val newCard = head.findViewById<View>(R.id.whats_new_card)
-        val showNew = !whatsNewDismissed && UserData.whatsNewSeen(ctx) != WhatsNew60.VERSION
-        head.findViewById<TextView>(R.id.whats_new_text).text = WhatsNew70.numberedText()
+        val showNew = !whatsNewDismissed && UserData.whatsNewSeen(ctx) != WhatsNew71.VERSION
+        head.findViewById<TextView>(R.id.whats_new_text).text =
+            if (Lang.isBangla(ctx)) WhatsNew71.numberedTextBn() else WhatsNew71.numberedText()
         newCard.visibility = if (showNew) View.VISIBLE else View.GONE
         ClayMotion.setVisible(head.findViewById(R.id.empty_text), all.isEmpty())
         head.findViewById<View>(R.id.empty_art)?.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE

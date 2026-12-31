@@ -28,7 +28,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "7.0.0"
+VERSION = "7.1.0"
 HERE = Path(__file__).resolve().parent
 SITES_FILE = HERE / "sites.json"
 DEFAULT_OUT = os.environ.get("DOWNLOADER_OUT", str(Path.home() / "Music+"))

@@ -27,7 +27,9 @@ data class Row(
     val songIds: List<Long> = emptyList(),
     val playlistId: String? = null,
     /** Collection icon (heart, clock, star...) shown in a pink circle instead of artwork. */
-    val iconRes: Int? = null
+    val iconRes: Int? = null,
+    /** v7.1.0 playlist collage: song ids used for the 2 to 4 tile cover when there is no cover. */
+    val collageIds: List<Long> = emptyList()
 )
 
 fun songRow(song: Song, contextIds: List<Long>): Row = Row(
@@ -111,6 +113,14 @@ class RowAdapter(context: Context, private val rows: MutableList<Row>) : BaseAda
         if (isHeader) {
             Artwork.clear(art)
             art.setImageResource(R.drawable.ic_music)
+        } else if (row.iconRes != null && row.collageIds.isNotEmpty() && CollageStore.drawable(appContext, row.collageIds) != null) {
+            // v7.1.0: playlists without a cover draw a cached 2 to 4 tile collage.
+            art.background = null
+            art.setPadding(0, 0, 0, 0)
+            art.imageTintList = null
+            art.scaleType = ImageView.ScaleType.CENTER_CROP
+            art.setTag(R.id.tag_artwork_key, null)
+            art.setImageDrawable(CollageStore.drawable(appContext, row.collageIds))
         } else if (row.iconRes != null) {
             // Collections keep their own icon (heart, clock, plus, star, moon, ban...).
             Artwork.clear(art)

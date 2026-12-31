@@ -126,6 +126,19 @@ class SongListActivity : Activity() {
             ?: emptyList()
         songs = LibraryRepository.songsFor(ids)
         rows.clear()
+        // v7.1.0: playlist detail header shows the same 4-tile collage when there is no cover.
+        val p = playlistOrNull()
+        if (p != null && CollageStore.drawable(this, ids) != null) {
+            rows.add(
+                Row(
+                    key = "collage:header",
+                    title = p.name,
+                    subtitle = "${songs.size} songs",
+                    songIds = emptyList(),
+                    collageIds = ids
+                )
+            )
+        }
         rows.addAll(songs.map { songRow(it, ids) })
         adapter.notifyDataSetChanged()
         subtitleView.text = "${songs.size} songs"

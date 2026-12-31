@@ -959,7 +959,7 @@ class DownloadActivity : Activity() {
             AppExecutors.bg {
                 val out = HashMap<String, TermuxStatus?>()
                 val act = this@DownloadActivity
-                for (j in jobs) out[j.id] = TermuxBridge.poll(act, j.id)
+                for (j in jobs) out[j.id] = TermuxBridge.poll(act, j.id, j.port)
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     for (j in jobs) {
@@ -1104,7 +1104,7 @@ class DownloadActivity : Activity() {
         }
         if (active) {
             add(t("cancel"), false) {
-                if (TermuxBridge.stop(this, job.id)) ClaySnack.show(this, t("termux_stop_sent"))
+                if (TermuxBridge.stop(this, job.id, job.port)) ClaySnack.show(this, t("termux_stop_sent"))
                 else ClaySnack.show(this, t("termux_send_failed"))
             }
         } else if (status != null && status.isDone) {

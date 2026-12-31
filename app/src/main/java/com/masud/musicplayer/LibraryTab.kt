@@ -57,6 +57,8 @@ class LibraryTab : Fragment() {
         list = lv
         adapter = ad
         rootView = root
+        // v7.1.0: the Library title collapses as the list scrolls.
+        AuroraUi.attachCollapsingTitle(lv, root.findViewById(R.id.library_title))
 
         ad.onRowClick = { row ->
             if (tabIndex == 0) {

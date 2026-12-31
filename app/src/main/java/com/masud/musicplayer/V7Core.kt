@@ -82,7 +82,7 @@ object TermuxSpec {
     fun shellJoin(args: List<String>): String = args.joinToString(" ") { shellQuote(it) }
 
     /** Arguments passed to download.py for one Termux job. Pure, easy to test. */
-    fun downloadArgs(url: String, kind: String, quality: String, jobId: String, lang: String): List<String> {
+    fun downloadArgs(url: String, kind: String, quality: String, jobId: String, lang: String, port: Int = PORT): List<String> {
         val k = if (kind == "video") "video" else "audio"
         val q = if (k == "video") {
             if (V6Spec.videoQualities.contains(quality)) quality else V6Spec.videoQualities.last()
@@ -90,15 +90,15 @@ object TermuxSpec {
             if (V6Spec.audioQualities.contains(quality.uppercase(Locale.US))) quality.uppercase(Locale.US) else "BEST"
         }
         return listOf(
-            SCRIPT, "--job", jobId, "--serve-port", PORT.toString(), "--status-dir", STATUS_DIR,
+            SCRIPT, "--job", jobId, "--serve-port", port.toString(), "--status-dir", STATUS_DIR,
             "--lang", if (lang == LangStrings.BN) LangStrings.BN else LangStrings.EN,
             if (k == "video") "--video" else "--audio", q, "--out", OUT_DIR, url
         )
     }
 
     /** Full bash command line run in Termux for one download job. */
-    fun downloadCommand(url: String, kind: String, quality: String, jobId: String, lang: String): String {
-        val args = downloadArgs(url, kind, quality, jobId, lang)
+    fun downloadCommand(url: String, kind: String, quality: String, jobId: String, lang: String, port: Int = PORT): String {
+        val args = downloadArgs(url, kind, quality, jobId, lang, port)
         return "python3 " + shellJoin(args)
     }
 
@@ -126,8 +126,8 @@ object TermuxSpec {
         return TermuxIntent(ACTION_RUN_SERVICE, SERVICE_COMPONENT, extras)
     }
 
-    fun downloadIntent(url: String, kind: String, quality: String, jobId: String, lang: String): TermuxIntent =
-        intentFor(downloadCommand(url, kind, quality, jobId, lang), true)
+    fun downloadIntent(url: String, kind: String, quality: String, jobId: String, lang: String, port: Int = PORT): TermuxIntent =
+        intentFor(downloadCommand(url, kind, quality, jobId, lang, port), true)
 
     fun stopIntent(jobId: String, port: Int = PORT): TermuxIntent =
         intentFor(stopCommand(jobId, port), true)

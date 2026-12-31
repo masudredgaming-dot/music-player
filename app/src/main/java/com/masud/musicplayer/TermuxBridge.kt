@@ -22,7 +22,8 @@ data class TermuxJob(
     val kind: String,
     val quality: String,
     val title: String,
-    val startedAt: Long
+    val startedAt: Long,
+    val port: Int = TermuxSpec.PORT
 )
 
 /**
@@ -37,6 +38,7 @@ object TermuxBridge {
     private const val CH_PROGRESS = "termux_progress"
     const val NOTIF_BASE = 4300
     const val EXTRA_JOB = "termux_job_id"
+    const val EXTRA_PORT = "termux_job_port"
 
     enum class SendResult { SENT, NOT_INSTALLED, DENIED, FAILED }
 
@@ -63,10 +65,12 @@ object TermuxBridge {
         val jobId = JobIds.newId(System.currentTimeMillis(), (System.nanoTime() and 0x3F).toInt())
         if (!JobIds.isValid(jobId)) return SendResult.FAILED to null
         val lang = Lang.code(app)
-        val spec = TermuxSpec.downloadIntent(url, kind, quality, jobId, lang)
+        // v7.1.0: one free port per active job so a second job reports progress too.
+        val port = TermuxPorts.choosePort(activeJobs(app).map { it.port }.toSet())
+        val spec = TermuxSpec.downloadIntent(url, kind, quality, jobId, lang, port)
         val result = runIntent(app, spec)
         if (result != SendResult.SENT) return result to null
-        val job = TermuxJob(jobId, url, kind, quality, title.ifBlank { url }, System.currentTimeMillis())
+        val job = TermuxJob(jobId, url, kind, quality, title.ifBlank { url }, System.currentTimeMillis(), port)
         addActive(app, job)
         markConnected(app)
         return SendResult.SENT to job
@@ -100,18 +104,19 @@ object TermuxBridge {
     }
 
     /** Asks the progress server to stop a job. Returns true when the command was sent. */
-    fun stop(ctx: Context, jobId: String): Boolean {
+    fun stop(ctx: Context, jobId: String, port: Int = TermuxSpec.PORT): Boolean {
         if (!JobIds.isValid(jobId)) return false
-        return runIntent(ctx, TermuxSpec.stopIntent(jobId)) == SendResult.SENT
+        return runIntent(ctx, TermuxSpec.stopIntent(jobId, port)) == SendResult.SENT
     }
 
     /** Blocking status poll. Call from a background thread. Null means polling failed. */
-    fun poll(ctx: Context, jobId: String): TermuxStatus? {
+    fun poll(ctx: Context, jobId: String, port: Int = TermuxSpec.PORT): TermuxStatus? {
         if (!JobIds.isValid(jobId)) return null
         var conn: HttpURLConnection? = null
         return try {
             val query = URLEncoder.encode(jobId, "UTF-8")
-            conn = URL("http://127.0.0.1:${TermuxSpec.PORT}/status?job=$query").openConnection() as HttpURLConnection
+            val safePort = if (TermuxPorts.isValid(port)) port else TermuxSpec.PORT
+            conn = URL(TermuxPorts.statusUrl(safePort, query)).openConnection() as HttpURLConnection
             conn.connectTimeout = 1500
             conn.readTimeout = 1500
             conn.instanceFollowRedirects = false
@@ -129,7 +134,7 @@ object TermuxBridge {
 
     private fun encode(j: TermuxJob): JSONObject = JSONObject()
         .put("id", j.id).put("url", j.url).put("kind", j.kind).put("quality", j.quality)
-        .put("title", j.title).put("startedAt", j.startedAt)
+        .put("title", j.title).put("startedAt", j.startedAt).put("port", j.port)
 
     private fun decode(o: JSONObject?): TermuxJob? {
         if (o == null) return null
@@ -140,7 +145,8 @@ object TermuxBridge {
             kind = if (o.optString("kind") == "video") "video" else "audio",
             quality = o.optString("quality", "BEST"),
             title = o.optString("title"),
-            startedAt = o.optLong("startedAt")
+            startedAt = o.optLong("startedAt"),
+            port = o.optInt("port", TermuxSpec.PORT).let { if (TermuxPorts.isValid(it)) it else TermuxSpec.PORT }
         )
     }
 
@@ -197,8 +203,8 @@ object TermuxBridge {
 
     private fun notifId(jobId: String): Int = NOTIF_BASE + (jobId.hashCode() and 0x7F)
 
-    private fun cancelPending(ctx: Context, jobId: String): PendingIntent {
-        val i = Intent(ctx, TermuxStopReceiver::class.java).putExtra(EXTRA_JOB, jobId)
+    private fun cancelPending(ctx: Context, jobId: String, port: Int): PendingIntent {
+        val i = Intent(ctx, TermuxStopReceiver::class.java).putExtra(EXTRA_JOB, jobId).putExtra(EXTRA_PORT, port)
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
         if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
         return PendingIntent.getBroadcast(ctx, 40 + (jobId.hashCode() and 0x3F), i, flags)
@@ -241,7 +247,7 @@ object TermuxBridge {
                 b.addAction(
                     Notification.Action.Builder(
                         android.graphics.drawable.Icon.createWithResource(ctx, R.drawable.ic_close),
-                        Lang.t(ctx, "cancel"), cancelPending(ctx, job.id)
+                        Lang.t(ctx, "cancel"), cancelPending(ctx, job.id, job.port)
                     ).build()
                 )
             }
@@ -270,7 +276,8 @@ object TermuxBridge {
 class TermuxStopReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val jobId = intent.getStringExtra(TermuxBridge.EXTRA_JOB) ?: return
-        val sent = TermuxBridge.stop(context, jobId)
+        val port = intent.getIntExtra(TermuxBridge.EXTRA_PORT, TermuxSpec.PORT)
+        val sent = TermuxBridge.stop(context, jobId, port)
         try {
             android.widget.Toast.makeText(
                 context,

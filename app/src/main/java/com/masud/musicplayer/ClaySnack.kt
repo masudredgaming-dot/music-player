@@ -20,10 +20,11 @@ object ClaySnack {
 
     fun show(context: Context?, message: String) {
         if (context == null || message.isBlank()) return
+        val translated = Localizer.text(context, message)
         val activity = findActivity(context)
         if (activity == null || activity.isFinishing) {
             try {
-                Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context.applicationContext, translated, Toast.LENGTH_SHORT).show()
             } catch (_: Throwable) {
             // harmless: optional call, failure is safe to ignore
         }
@@ -35,7 +36,7 @@ object ClaySnack {
             val p = ThemeManager.palette(activity)
             val density = activity.resources.displayMetrics.density
             val tv = TextView(activity).apply {
-                text = message
+                text = translated
                 textSize = 14f
                 setTextColor(p.textPrimary)
                 maxLines = 3
@@ -65,7 +66,7 @@ object ClaySnack {
             }, 2400L)
         } catch (_: Throwable) {
             try {
-                Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context.applicationContext, translated, Toast.LENGTH_SHORT).show()
             } catch (_: Throwable) {
             // harmless: optional call, failure is safe to ignore
         }

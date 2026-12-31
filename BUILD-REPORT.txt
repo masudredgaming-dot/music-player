@@ -2233,3 +2233,89 @@ App (changed files)
 কী পরীক্ষা করবেন: ফোনে Termux ইনস্টল করে Download music > Termux কার্ড > Connect ও সেটআপ
 কমান্ড চালান, তারপর Use Termux mode চালু করে একটি গান পাঠান; প্রগ্রেস, Cancel আর নোটিফিকেশন
 দেখুন। কিছু ভাঙলে Download/appcrash.txt পাঠান।
+
+============================================================
+VERSION 7.1.0 (versionCode 28)
+Music Player v7.1.0 - Full English/Bangla, Aurora Glass Look & Finishing Touches
+============================================================
+
+VERSION: 7.1.0 (versionCode 28), package com.masud.musicplayer, minSdk 24, target/compile 34
+APK: MUSIC-PLAYER-7.1.0-debug.apk (built with gradle --no-daemon assembleDebug, Gradle 8.2,
+JDK 17, build-tools 34.0.0, aapt2 override; empty dependencies block)
+Signing key: same fixed key keystore/debug.keystore.b64
+Certificate SHA-256: 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda
+
+WHAT CHANGED
+- V8Core.kt (new): AppVersion8 (7.1.0 / 28 / UA / downloader 7.1.0), TermuxPorts (ports
+  8765..8772, choosePort, statusUrl, stopUrl), MorphMath, CollapseMath, ScrimMath, BloomMath,
+  TabBarMath, CollageUiMath (2/3/4 tile slots, cache key, shouldDraw), LegacyBn (293 English to
+  Bangla entries + number patterns), WhatsNew71 (12 points in English and Bangla).
+- V8Ui.kt (new): Localizer (applies LegacyBn to view text and hints with keyed English tags,
+  translates snack/toast text), CollageDrawable + CollageStore (cached 2 to 4 tile cover),
+  BloomDrawable + AuroraBloom (static cached radial bloom bitmap), AuroraUi (glass tab bar,
+  collapsing title for ListView and ScrollView).
+- V7Core.kt: TermuxSpec downloadArgs / downloadCommand / downloadIntent take a port (default
+  8765, so the single-job path and Test70 stay unchanged).
+- TermuxBridge.kt: TermuxJob gains port (encoded in prefs, validated on load), send() picks a
+  free port from TermuxPorts.choosePort(active ports), poll/stop use the job port, the stop
+  receiver and the notification Cancel carry EXTRA_PORT.
+- DownloadActivity.kt: polls and cancels each job on its own port.
+- downloader/download.py: VERSION 7.1.0. downloader/sites.json + app raw sites.json:
+  toolVersion 7.1.0 (copies stay byte-identical). test_tool.py: new multi-job checks (two
+  status servers on two ports, separate status, stop on one port, shared /jobs registry, other
+  port stays up).
+- Adapters.kt: Row gains collageIds; RowAdapter draws the collage for playlist rows instead of
+  the default icon when 2 or more songs exist.
+- PlaylistTab.kt: playlist rows carry p.songIds for the collage.
+- SongListActivity.kt: playlist detail adds a collage header row (refreshes in reload()).
+- ThemeManager.kt: calls Localizer.apply on the painted tree, uses AuroraUi.glassTabBar for
+  nav_shell, installs the static bloom behind hero_artwork and the Now Playing artwork.
+- Surfaces.kt: clay surfaces get the Aurora Glass accent rim and diagonal sheen.
+- ClaySnack.kt: translates messages through Localizer.
+- LibraryTab.kt + fragment_library.xml (library_title) and SettingsTab.kt +
+  fragment_settings.xml (settings_scroll): collapsing titles.
+- HomeTab.kt: What's new card uses WhatsNew71 (English or Bangla text).
+- GuideData.kt: APP_VERSION 7.1.0, new group নতুন (v7.1.0), 5 new features, new whatsNew list.
+- SettingsTab.kt About message describes v7.1.0. UpdateChecker.kt uses AppVersion8.USER_AGENT.
+- app/build.gradle.kts: versionCode 28, versionName 7.1.0. ids.xml: tag_text_en, tag_hint_en.
+
+TESTS (real counts from this build)
+- Test26: ALL PASS (70 checks, 0 fail)
+- Test30: PASS 116 FAIL 0
+- Test40: PASS 72 FAIL 0
+- Test50: PASS 126 FAIL 0
+- Test60: PASS 154 FAIL 0
+- Test70: PASS 212 FAIL 0 (one version assertion updated from 7.0.0 to 7.1.0 because the tool
+  version moved; the rule "sites toolVersion equals the tool version" is kept)
+- Test80 (new): PASS 184 FAIL 0
+- Python downloader/test_tool.py: PASS 130 FAIL 0 (5 new multi-job checks)
+- Gradle assembleDebug: BUILD SUCCESSFUL
+- aapt2 badging: versionCode 28, versionName 7.1.0, minSdk 24, targetSdk 34, 11 permissions
+- apksigner: certificate SHA-256 matches the fixed key above
+
+HONEST LIMITS AND LEFT FOR LATER
+- Bilingual coverage is broad but not proven complete. LegacyBn (293 strings + patterns) is
+  applied to views when ThemeManager.apply runs, so labels set AFTER that call (for example a
+  toggle state label changed in a listener) can stay English until the next apply. AlertDialog
+  Builder call sites (36 old dialogs) and long error bodies are not all translated yet.
+  Text is translated when it exactly matches a table entry; other sentences stay English.
+- Aurora Glass is applied through the shared surface layer (rim, sheen, glass tab bar, bloom,
+  collapsing headers on Library and Settings). The brief's per-screen redesigns (new Home
+  hero layout, new mini player layout, Now Playing redesign, empty-state art, dialog and
+  action-sheet restyle, light theme repolish) were not rebuilt screen by screen.
+- Morph corner/position, drag scrim and open row action strip helpers exist and are tested as
+  pure rules, but are not wired into every screen; the existing v5 open row swipe and sheet
+  motion stay as they were.
+- The "bloom" uses the current accent colour (which follows album cover dynamic accent), not
+  a separate colour extracted from each cover bitmap.
+- NOT DEVICE-TESTED: no part of v7.1.0 was run on a phone. Animation smoothness, 60 fps,
+  multi-job Termux polling on a real device and the collage rendering were not observed on a
+  device. No smoothness claim is made.
+- Robolectric smoke test was not added (would need new dependencies; the project stays
+  framework-only).
+- The temporary publish workflow is removed by the tree-replacement commit after publishing.
+
+MD5 / SHA-256
+- MUSIC-PLAYER-7.1.0-debug.apk: md5 6e1b9715abeaca2d1be26340542eb435
+  sha256 b74e0f9a991a1da477eedc37ba4a0835af5c92eb219a9c024c5a9d65f65f4382
+- MUSIC-PLAYER-v7.1.0.zip: md5/sha256 recorded after packaging (see release notes).

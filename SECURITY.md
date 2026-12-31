@@ -1,4 +1,4 @@
-# Security notes for MUSIC PLAYER v7.0.0
+# Security notes for MUSIC PLAYER v7.1.0
 
 ## Signing key (important)
 
@@ -26,8 +26,8 @@ A later version (not v5.0.0) can move to a private release key:
 3. Store the private key password in a password manager, not in the repository.
 4. Publish the new certificate SHA-256 in release notes and in `SECURITY.md`.
 
-**In v5.0.0 and v7.0.0 the key is unchanged**, so v7.0.0 installs over v6.0.0, v5.0.0 and older.
-The certificate SHA-256 was re-checked on the v7.0.0 APK and matches the value above.
+**In v5.0.0, v7.0.0 and v7.1.0 the key is unchanged**, so v7.1.0 installs over v7.0.0, v6.0.0, v5.0.0 and older.
+The certificate SHA-256 was re-checked on the v7.1.0 APK and matches the value above.
 
 ## App update safety (v5.0.0)
 
@@ -81,6 +81,10 @@ These are code-level protections, **NOT DEVICE-TESTED** on a phone in this build
 - v5.0.0 adds no new download sites and no bypass of any site's rules.
 - v7.0.0 adds the optional Termux background path; the same sites, consent and rules apply.
 - v6.0.0 and v7.0.0 keep the consent screen and the shared `sites.json`.
+- In v7.1.0 each Termux job uses its own loopback port from 127.0.0.1:8765 to 127.0.0.1:8772
+  (still loopback only, chosen from free slots 8765..8772, invalid ports fall back to 8765).
+  The status folder is shared by all jobs, and the /jobs endpoint lists every job.
+- v7.1.0 adds no new permissions, no new sites and no new network destination.
 - The Termux bridge is code-reviewed and JVM/offline tested, **NOT DEVICE-TESTED** on a phone.
 
 ## Reporting

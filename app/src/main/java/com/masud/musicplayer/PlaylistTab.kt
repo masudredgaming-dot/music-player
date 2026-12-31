@@ -278,7 +278,8 @@ class PlaylistTab : Fragment() {
                     subtitle = "${p.songIds.size} songs",
                     songIds = p.songIds.toList(),
                     playlistId = p.id,
-                    iconRes = R.drawable.ic_playlist
+                    iconRes = R.drawable.ic_playlist,
+                    collageIds = p.songIds.toList()
                 )
             )
         }

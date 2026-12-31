@@ -141,3 +141,10 @@ and the terms of each site. You are responsible for what you download and how yo
 ## License
 
 MIT. See `LICENSE` in this folder.
+
+## v7.1.0 multi-job note
+
+Each job can run its own status server with `--serve-port <port>`. The app gives the first
+job port 8765 and the next free slot up to 8772, and polls each card on that job's port. All
+jobs share the same `--status-dir`, so `/jobs` on any port lists every active job. The tool
+version is 7.1.0; the CLI flags are unchanged from 7.0.0.

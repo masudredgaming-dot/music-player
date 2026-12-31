@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 7.0.0 (versionCode 27)  
+**Version:** 7.1.0 (versionCode 28)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,40 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 7.1.0
+
+Version 7.1.0 is the "Full English/Bangla, Aurora Glass Look & Finishing Touches" update.
+
+1. **Full English and বাংলা.** The Language switch now reaches the older screens too. A
+   translation table (`LegacyBn` in `V8Core.kt`, 293 entries plus number patterns) is applied
+   to every view tree by `Localizer` (called from `ThemeManager.apply`), and to snackbars and
+   toasts. It covers Home, Library, Playlist list and detail, Now Playing, Queue, Settings,
+   Guide chrome, update screens, What's new, About, empty states, common dialogs and messages.
+   The English original is kept in a keyed tag, so switching back restores it.
+2. **Aurora Glass redesign and finishing touches.** All clay surfaces get an accent-tinted
+   glass rim and a diagonal sheen, the bottom tab bar is a translucent glass bar (cheap
+   translucency, not a blur pass), the main cover art gets a static cached colour bloom
+   bitmap, and the Library and Settings titles collapse on scroll. The default theme keeps
+   its neon-pink and black glass identity; all 12 presets use the new surfaces. Render rules
+   (morph corner and position, collapse, drag scrim, bloom, tab translucency) are pure
+   functions in `V8Core.kt`, and the bloom is static (one small bitmap per accent).
+3. **Playlist collage cover.** A playlist with no custom cover and 2 or more songs draws a
+   2, 3 or 4 tile collage (`CollageDrawable` + `CollageStore`, cache keyed by song ids) on
+   the playlist list row and in the playlist detail header. Tiles decode once on a single
+   background thread; the collage refreshes when the playlist changes.
+4. **Termux multi-job progress.** Each Termux job gets its own port from 8765 to 8772
+   (`TermuxPorts.choosePort`), stored with the job, and the app polls and stops that job on
+   its own port. Each job shows its own progress card. The single-job path on port 8765 works
+   as before.
+5. **Version 7.1.0 (versionCode 28).** Same package, same fixed debug key, empty
+   `dependencies { }`, `build.sh` unchanged. Downloader tool 7.1.0 (same CLI, version bump).
+6. **Tests.** Test26, Test30, Test40, Test50, Test60, Test70 stay green. New Test80 (184
+   checks) covers version values, multi-job port choice and poll/stop URLs, collage slots and
+   keys, render helper rules, every LegacyBn entry in both languages and wiring markers.
+   Python tool tests: 130 pass, including two jobs on two ports at the same time.
+
+See `BUILD-REPORT.txt` section "VERSION 7.1.0 (versionCode 28)" for details and limits.
 
 ## What is new in 7.0.0
 

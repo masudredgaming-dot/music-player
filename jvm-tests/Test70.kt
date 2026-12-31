@@ -35,7 +35,7 @@ fun main() {
     check("sites.json copy matches app raw", toolText == appText && toolText.isNotEmpty())
     check("sites no em dash", !toolText.contains('\u2014'))
     val spec = JSONObject(toolText)
-    check("sites toolVersion 7", spec.optString("toolVersion") == "7.0.0")
+    check("sites toolVersion follows tool 7.1.0", spec.optString("toolVersion") == "7.1.0" && spec.optString("toolVersion") == AppVersion8.DOWNLOADER_VERSION)
     val termux = spec.optJSONObject("termux")
     check("termux block exists", termux != null)
     if (termux != null) {

@@ -59,6 +59,10 @@ class SettingsTab : Fragment() {
         val root = inflater.inflate(R.layout.fragment_settings, container, false)
         val ctx = inflater.context
         rootView = root
+        // v7.1.0: the Settings title collapses as the page scrolls.
+        (root as? android.widget.ScrollView)?.let { sv ->
+            AuroraUi.attachCollapsingTitle(sv, root.findViewById(R.id.settings_title))
+        }
 
         // v6.0.0: Language switch (English / বাংলা). Applies at once and is saved.
         val langState = root.findViewById<TextView>(R.id.row_language_state)
@@ -564,7 +568,7 @@ class SettingsTab : Fragment() {
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.0.0: Termux background download with live percent, speed, ETA and title plus a setup helper; video MP4 144p to 1440p through Termux; Aurora Glass design tokens; karaoke lyric highlight; listening streak; smart playlist collage; new English and বাংলা Termux messages.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.1.0: full English and বাংলা on older screens (home, library, playlist, now playing, queue, settings, dialogs, toasts and empty states); Aurora Glass surfaces with a cached album colour bloom behind the cover art, a translucent glass tab bar and redesigned headers; collapsing titles on Library and Settings; 2 to 4 tile playlist collage; multi-job Termux progress with one port per job; 12 polished themes.")
                 .setPositiveButton("OK", null)
                 .show()
         }

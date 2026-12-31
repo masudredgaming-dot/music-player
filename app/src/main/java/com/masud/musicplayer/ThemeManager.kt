@@ -447,6 +447,9 @@ object ThemeManager {
         }
         paint(root, p)
         if (root !== decor) paint(decor, p)
+        // v7.1.0: full English/Bangla on older screens + Aurora Glass bloom behind cover art.
+        Localizer.apply(root)
+        if (root !== decor) Localizer.apply(decor)
         applySystemBars(activity.window, p)
         root.setTag(R.id.tag_theme_version, tagOf(design, dark))
         // Subtle fade + rise when a screen opens for the first time.
@@ -594,9 +597,16 @@ object ThemeManager {
         if (view is NowPlayingStageView) view.refreshTheme()
         if (view is DiscSweepView || view is WaveBarsView) view.invalidate()
 
-        if (view is ImageView && view.drawable !is BitmapDrawable) {
+        if (view is ImageView) {
             val isArt = name.contains("artwork") || name.endsWith("_art") || name == "hero_artwork"
-            if (!isArt) {
+            if (isArt && (name == "hero_artwork" || name == "artwork")) {
+                // v7.1.0: static cached colour bloom radiates around the main cover art.
+                val pad = (10f * d).toInt()
+                view.setPadding(pad, pad, pad, pad)
+                view.background = AuroraBloom.drawable(view.context, p.accent, UserData.effectsOff(view.context))
+                view.clipToOutline = false
+            }
+            if (!isArt && view.drawable !is BitmapDrawable) {
                 val parentName = (view.parent as? View)?.let { idName(it) } ?: ""
                 val tileTint = when (parentName) {
                     "tile_all" -> p.accent
@@ -750,7 +760,8 @@ object ThemeManager {
                 if (view is ViewGroup) view.elevation = p.elevation * 0.45f * d
             }
             name == "nav_shell" -> {
-                view.background = claySurface(p, (p.radiusDp + 4f) * d, p.raisedTop, p.cardBottom, shadowAlpha = 0.72f)
+                // v7.0.0/7.1.0 Aurora Glass: translucent tab bar with accent rim and sheen.
+                view.background = AuroraUi.glassTabBar(view.context)
                 view.elevation = p.elevation * 0.95f * d
             }
             name == "disc" -> {

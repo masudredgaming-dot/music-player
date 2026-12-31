@@ -26,7 +26,7 @@ def check(name, cond):
 
 
 spec = dl.load_spec()
-check("tool version", dl.VERSION == "7.0.0")
+check("tool version", dl.VERSION == "7.1.0")
 check("spec version", spec["specVersion"] == 1)
 check("nine sites", len(spec["sites"]) == 9)
 for key in ("YOUTUBE", "FACEBOOK", "INSTAGRAM", "TIKTOK", "X", "SOUNDCLOUD", "VIMEO", "DAILYMOTION", "DIRECT"):
@@ -161,6 +161,44 @@ except dl.DownloadCancelled:
     check("hook stop raises", True)
 st = dl.read_status(sd, "job-hook-0")
 check("hook stop writes paused", st and st["state"] == "paused" and st["error"] == dl.termux_msg(spec, "termux_paused", "en"))
+# ---- multi-job: two jobs on two ports at the same time (v7.1.0)
+import socket
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+p1, p2 = free_port(), free_port()
+dl.write_status(sd, "job-one-0", dl.status_payload("downloading", "job-one-0", percent=20, title="One"))
+dl.write_status(sd, "job-two-0", dl.status_payload("downloading", "job-two-0", percent=70, title="Two"))
+srv1 = dl.serve_status(sd, p1)
+srv2 = dl.serve_status(sd, p2)
+check("two servers different ports", srv1.server_address[1] != srv2.server_address[1])
+with urllib.request.urlopen(f"http://127.0.0.1:{p1}/status?job=job-one-0", timeout=5) as r:
+    o1 = json.loads(r.read().decode("utf-8"))
+with urllib.request.urlopen(f"http://127.0.0.1:{p2}/status?job=job-two-0", timeout=5) as r:
+    o2 = json.loads(r.read().decode("utf-8"))
+check("multi job one on port 1", o1["percent"] == 20 and o1["title"] == "One")
+check("multi job two on port 2", o2["percent"] == 70 and o2["title"] == "Two")
+with urllib.request.urlopen(f"http://127.0.0.1:{p2}/stop?job=job-two-0", timeout=5) as r:
+    o3 = json.loads(r.read().decode("utf-8"))
+check("multi job stop on port 2", o3["ok"] and dl.stop_file(sd, "job-two-0").exists())
+with urllib.request.urlopen(f"http://127.0.0.1:{p1}/jobs", timeout=5) as r:
+    jobs = json.loads(r.read().decode("utf-8"))["jobs"]
+check("multi job shared registry lists all", {"job-one-0", "job-two-0", "job-abc-0"}.issubset({j["job"] for j in jobs}))
+srv2.shutdown()
+srv2.server_close()
+# port 1 still answers after port 2 closed
+code, obj = get(f"/status?job=job-one-0".replace(f":{port}", f":{p1}")) if False else (0, {})
+with urllib.request.urlopen(f"http://127.0.0.1:{p1}/status?job=job-one-0", timeout=5) as r:
+    check("port 1 alive after port 2 closed", json.loads(r.read().decode("utf-8"))["state"] == "downloading")
+srv1.shutdown()
+srv1.server_close()
 server.shutdown()
 server.server_close()
 tmp.cleanup()
