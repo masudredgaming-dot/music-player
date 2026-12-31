@@ -564,7 +564,7 @@ class SettingsTab : Fragment() {
             }
             AlertDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v6.0.0: fixed downloads with safe storage fallback, redesigned Download screen with link preview and folder picker, background download manager with Pause and Continue, open-source yt-dlp downloader tool, Vimeo and Dailymotion links, and a Language switch (English / বাংলা).")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.0.0: Termux background download with live percent, speed, ETA and title plus a setup helper; video MP4 144p to 1440p through Termux; Aurora Glass design tokens; karaoke lyric highlight; listening streak; smart playlist collage; new English and বাংলা Termux messages.")
                 .setPositiveButton("OK", null)
                 .show()
         }

@@ -212,7 +212,7 @@ class ListeningStatsActivity : Activity() {
         playsValue.setTextColor(p.textPrimary)
         day30Value.text = StatsMath.formatListening(StatsMath.sumLastDays(snap.days, today, 30))
         day30Value.setTextColor(p.textPrimary)
-        weekTotal.text = "This week: ${StatsMath.formatListening(StatsMath.sumLastDays(snap.days, today, 7))}"
+        weekTotal.text = "This week: ${StatsMath.formatListening(StatsMath.sumLastDays(snap.days, today, 7))}  •  ${Lang.t(this, "streak")}: ${StreakMath.current(snap.days.keys, today)} ${Lang.t(this, "streak_days")} (${Lang.t(this, "streak_best")}: ${StreakMath.best(snap.days.keys)})"
         weekTotal.setTextColor(p.textSecondary)
         chart.setData(StatsMath.lastNDays(snap.days, today, 7), p)
 

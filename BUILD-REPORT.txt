@@ -2040,3 +2040,196 @@ BENGALI SUMMARY FOR THE OWNER (সংক্ষিপ্ত বাংলা স�
 - অ্যাপ এখন Vimeo আর Dailymotion লিংকও চিনে। বাকি সব v4/v5 ফিচার আগের মতোই আছে।
 কী পরীক্ষা করবেন: উপরের ৭টি ধাপ (বিশেষ করে আগে যেখানে 5.6 MB-এ আটকেছিল সেই লিংকটি)।
 কিছু ভাঙলে: ফোনের Download/appcrash.txt পাঠান।
+
+
+================================================================================
+VERSION 7.0.0 (versionCode 27)
+Music Player v7.0.0 - New Look, Termux Background Download & Full English/Bangla
+================================================================================
+
+BUILT ON: v6.0.0 (versionCode 26, commit 3d4ab83, tag v6.0.0)
+VERSION: 7.0.0 (versionCode 27), package com.masud.musicplayer, minSdk 24, target/compile 34
+SIGNING: same fixed key keystore/debug.keystore.b64
+SHA-256: 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda (re-checked on the APK)
+FRAMEWORK-ONLY: dependencies { } empty, build.sh unchanged, no AndroidX/Material/Compose/Media3
+
+1. WHAT CHANGED, PER FILE
+
+downloaders/ and app side
+- downloader/download.py (7.0.0): --job, --status-dir, --serve-port; atomic JSON status file per
+  job on every progress tick (state, percent, speed, eta, title, filename, filepath, error,
+  job, updated); localhost progress server on 127.0.0.1 with GET /status?job=, /stop?job=,
+  /jobs; stop marker makes the job report "paused" and keep its .part file; progress hook;
+  output folder resolver tries --out, DOWNLOADER_OUT, ~/storage/shared/Music/Music+, app folder,
+  then ~/Music+; serve-only mode when no URL is given; port-busy retry thread.
+- downloader/sites.json: toolVersion 7.0.0 and a new "termux" block (port 8765, jobPattern,
+  installDir, script, statusDir, outDir, appOutDir, setupCommand, ten messages in en and bn).
+  The existing errors block is unchanged so Test60 keeps its exact match.
+- app/src/main/res/raw/sites.json: byte-identical copy of downloader/sites.json.
+- downloader/test_tool.py: added Termux block checks, job id validation, status payload and
+  file checks, corrupt file, progress server (/status 200/404/400, /stop, /jobs, /), progress
+  hook including stop/paused, output folder fallback. 124 PASS.
+- downloader/README.md: Termux background mode, commands, endpoints, status JSON, test list.
+- downloader/install.sh, dl, web.py, LICENSE: unchanged.
+
+App (new files)
+- V7Core.kt: pure logic, no Android imports. AppVersion7 (7.0.0 / 27 / downloader 7.0.0),
+  AuroraGlass tokens (spacing, type scale, radii, glass alpha, accent stops, elevation),
+  TermuxSpec (RUN_COMMAND action/component/extras, fixed Termux paths, shellQuote, downloadArgs,
+  downloadCommand, stopCommand, intentFor/downloadIntent/stopIntent, SETUP_COMMAND),
+  JobIds (pattern, newId, clean), TermuxStatus + TermuxStatusMath (JSON parse with missing and
+  null fields, percent/speed/ETA format, progressText), V7Extra (37 new English/Bangla keys),
+  V7Spec (Termux message keys), CollageMath (4-tile pick, cache key), KaraokeMath (active line,
+  line duration, fill fraction), StreakMath (current and best streak), WhatsNew70 (12 points).
+- TermuxBridge.kt: package check (after <queries>), RUN_COMMAND startService with the extras
+  from TermuxSpec, saved active job list in SharedPreferences (JSON, validated ids, cleaned on
+  finish), blocking status poll via HttpURLConnection (1.5 s timeouts), progress and done
+  notification in channel termux_progress with Cancel broadcast and tap-through, condition
+  text for polling failure ("Running in Termux"), TermuxStopReceiver broadcast receiver.
+- jvm-tests/Test70.kt: 212 checks (see section 3).
+
+App (changed files)
+- V6Core.kt: LangStrings.keys = existing keys + V7Extra.keys. No v6 text changed.
+- Lang.kt: added termuxError(context, key) reading V7Spec.messages.
+- AndroidManifest.xml: added com.termux.permission.RUN_COMMAND, <queries> package com.termux,
+  receiver .TermuxStopReceiver (not exported). All existing permissions kept.
+- DownloadActivity.kt: v7 Termux card (title, sub, installed/connected state line, Connect and
+  setup button, Get Termux button, Use Termux mode toggle, mode note); preview card quick
+  "Send to Termux" button; quality grid offers video MP4 144p to 1440p only in Termux mode
+  (clicks set kind and quality; audio chips still set the in-app quality); Download button
+  sends to Termux in Termux mode; setup dialog with copy-setup command and Open Termux;
+  fallback dialog for not installed / permission refused / send failed with in-app fallback
+  that enqueues the links; Termux progress cards with live percent, speed, ETA, title,
+  indeterminate "Running in Termux" when polling fails, Cancel, Retry, Remove, Play; polling
+  every 1 s (3 s in power save) off the main thread via AppExecutors.bg, stopped in onStop,
+  resumed from saved job ids in onStart; library refresh on done; notification updates.
+- Lyrics.kt: fixed parseLrc (old regex used matchEntire so any text after the time tag made the
+  line unsynced; now tags are parsed at line start, multiple tags per line supported, plain
+  lines still -1). Keeps public API.
+- LyricsActivity.kt: karaoke highlight using KaraokeMath; active line fills with accent colour
+  via ForegroundColorSpan as playback moves; ticker 200 ms while playing; status line shows
+  karaoke label; scrolls only when the line changes.
+- ListeningStatsActivity.kt: weekly line now also shows current streak and best streak.
+- HomeTab.kt: What's new card uses WhatsNew70 (v7.0.0).
+- SettingsTab.kt: About text describes v7.0.0.
+- UpdateChecker.kt: User-Agent from AppVersion7 (v6 constant kept for old tests).
+- app/build.gradle.kts: versionCode 27, versionName 7.0.0.
+- README.md: "What is new in 7.0.0", downloader section, permissions table, v7 limits.
+- SECURITY.md: v7.0.0 title, Termux bridge security notes, key note.
+- BUILD-REPORT.txt: this section.
+
+2. BUGS FOUND AND FIXED IN THIS VERSION
+- Lyrics.parseLrc: synced LRC lines with text after the time tag were parsed as unsynced
+  (timeMs = -1) because the old regex used matchEntire on the whole line. Fixed and covered by
+  Test70. This was a real bug in the shipped lyrics path.
+- Kotlin string template: $HOME inside the Termux setup text was interpolated at compile time;
+  now escaped so the copied command keeps $HOME for Termux's own shell.
+- No other v6 regression found: Test26/30/40/50/60 stay green without weakening.
+
+3. TESTS (real counts from this build)
+- JVM Test26: 70 PASS, 0 FAIL (release parser).
+- JVM Test30: 116 PASS, 0 FAIL.
+- JVM Test40: 72 PASS, 0 FAIL.
+- JVM Test50: 126 PASS, 0 FAIL.
+- JVM Test60: 154 PASS, 0 FAIL (unchanged; now also walks the merged v7 keys).
+- NEW JVM Test70: 212 PASS, 0 FAIL. Covers: version and What's new (12 points, no em dash);
+  sites.json copy match, termux block, ten messages in en/bn, setup command; every language
+  key in English and Bangla (non-blank and different); fallback messages; Termux intent
+  action/component/extras (path, arguments, workdir, background, session action); shell
+  quoting (spaces, single quote, semicolon, backtick, dollar, newline, empty, URL query, &&);
+  download and stop command args; job id new/valid/invalid/clean; status JSON parse for
+  downloading, done, error, paused, missing and null fields, string numbers, percent and ETA
+  clamping, invalid bodies; percent/speed/ETA formatting and progress line; video 144 to 1440
+  mapping and audio fallback; collage pick; LRC parse and karaoke timing/fraction; streak
+  current/best; Aurora Glass tokens.
+- Python tool tests: 124 PASS, 0 FAIL (includes localhost progress server and status JSON).
+- py_compile download.py and web.py: OK.
+- Gradle assembleDebug: BUILD SUCCESSFUL. aapt badging: versionCode 27, versionName 7.0.0,
+  minSdk 24, targetSdk 34, permission com.termux.permission.RUN_COMMAND present.
+
+4. REASONING AND PERFORMANCE NOTES
+- Termux work is split into pure Kotlin (V7Core) and a thin Android bridge (TermuxBridge), so
+  every rule that can be wrong without a phone is JVM-tested.
+- Polling runs on the shared background pool, one HttpURLConnection per active job with 1.5 s
+  connect and read timeouts, never on the UI thread. It stops in onStop and slows to 3 s when
+  the system power save mode is on. Progress cards update text/progress in place; actions are
+  rebuilt only when the job state changes.
+- The progress server is loopback only and writes status atomically (tmp file + rename) so the
+  poller never reads half a JSON file. A second job on a busy port retries binding in the
+  background; until polling works the card shows the required "Running in Termux" state.
+- Notifications: one low-importance channel (no sound, no badge) reused, only-alert-once,
+  ongoing only while active. Poll failure keeps the notification with an indeterminate bar.
+- Karaoke updates only the active line span at about 5 Hz; no allocation in onDraw.
+- No frame-rate or smoothness claim is made: nothing was measured on a phone.
+
+5. NOT DEVICE-TESTED (honest list)
+- Termux end to end on a real phone (install Termux, allow-external-apps, setup command,
+  RUN_COMMAND start, yt-dlp download, live progress, cancel, notification, reopen and resume).
+- Android version-specific behaviour of <queries> and service start on Android 11 to 15.
+- New Download screen layout, setup dialog, fallback dialog, progress cards and notification
+  on a real screen size.
+- Karaoke highlight and listening streak rendering on a device.
+- Output folder fallback inside Termux (shared storage path vs app folder).
+
+6. LEFT FOR LATER (not done in this version)
+- Full English/Bangla on EVERY older screen (Home, Library, Playlist, Now Playing, Queue,
+  Settings body, Guide chrome, older dialogs, toasts). v7 covers the new Termux surfaces,
+  What's new and Guide entries only. The language test covers every key that exists.
+- A complete "Aurora Glass" visual redesign: new Home hero, mini player, Now Playing layout,
+  tabs, empty states, dialogs, onboarding, light theme refresh and a per-theme polish pass
+  for all 12 themes. Only the token set and the v7 Termux surfaces use it.
+- v5/v6 visual leftovers: album-art colour bloom, cheap tab-bar blur, collapsing titles on
+  Library and Settings, corner-radius and position morph, drag-following sheet scrim, open
+  row action strip, extra edge-back screens, more live recolour surfaces.
+- Smart playlist cover drawing (CollageMath picking and cache key are implemented and tested;
+  the Playlist cover widget is not wired yet).
+- Multiple Termux jobs have separate ids and cards, but progress polling for a second job
+  depends on the 8765 port becoming free (retry runs in the background).
+- Robolectric UI smoke for v7 was not run.
+- Home-screen widget changes: none in v7.
+
+7. CHECKLIST
+[x] versionName 7.0.0, versionCode 27
+[x] Termux permission + <queries> com.termux
+[x] Termux card, setup helper, quick send, fallback with in-app option
+[x] RUN_COMMAND intent with background true, keep-running session, fixed bash path and workdir
+[x] downloader --job, status JSON per job, progress server 127.0.0.1:8765
+[x] live percent, speed, ETA, title in card and notification, Cancel, polling failure state
+[x] saved job id resume, cleanup on finish, library scan on done
+[x] video MP4 144p to 1440p in Termux mode
+[x] sites.json shared copy (app raw == downloader)
+[x] sites.json new Termux/job keys and messages in English and Bangla
+[x] karaoke lyric highlight
+[x] listening streak in stats
+[x] collage picking logic
+[x] Aurora Glass tokens
+[x] Bengali "নতুন (v7.0.0)" group in Guide, What's new card in English, About updated
+[x] Test70 added, earlier tests green, Python tests green
+[x] README, BUILD-REPORT, SECURITY.md, downloader/README updated
+[x] same package, same fixed key, empty dependencies, build.sh unchanged
+[x] APK built, verified, and published with ZIP (see release section below)
+
+8. BENGALI SUMMARY FOR THE OWNER (সংক্ষিপ্ত বাংলা সারাংশ)
+কী নতুন (v7.0.0):
+- Termux ব্যাকগ্রাউন্ড ডাউনলোড: Download music স্ক্রিনে নতুন Termux কার্ড। Termux ইনস্টল আছে
+  কি না আর সংযোগ অনুমোদিত কি না দেখা যায়; Connect চাপলে একবারের সেটআপ কমান্ড কপি করা যায়।
+  Use Termux mode চালু করে ডাউনলোড চাপলে লিংক, ধরন, কোয়ালিটি আর জব আইডি Termux-এর
+  RUN_COMMAND সার্ভিসে যায়; অ্যাপ বন্ধ করলেও ডাউনলোড Termux-এ চলে। Termux না থাকলে বা অনুমতি
+  না দিলে পরিষ্কার বাংলা আর ইংরেজি বার্তা দেখায় এবং অ্যাপের নিজের ডাউনলোডারের অপশন দেয়।
+- লাইভ প্রগ্রেস: অ্যাপ প্রতি সেকেন্ডে 127.0.0.1:8765 থেকে আসল শতাংশ, গতি, বাকি সময় আর
+  শিরোনাম এনে কার্ড আর নোটিফিকেশনে দেখায়; Cancel চাপলে Termux-এ স্টপ যায়। পোলিং না হলেও
+  "টার্মাক্সে চলছে" দেখায়। শেষ হলে লাইব্রেরি স্ক্যান করে Play দেয়; আবার খুললে আগের জব আবার
+  পোলিং করে।
+- Termux মোডে ভিডিও MP4 ১৪৪p থেকে ১৪৪০p পর্যন্ত নামানো যায়।
+- ডাউনলোডার টুল 7.0.0: download.py-তে জব আইডি, JSON স্টেটাস ফাইল আর লোকাল প্রগ্রেস সার্ভার।
+- কারাওকে লিরিক হাইলাইট: সিংক লিরিক্সের চলতি লাইন গানের সঙ্গে ভরে ওঠে (সঙ্গে পুরোনো
+  parseLrc বাগ ফিক্স)।
+- শোনার স্ট্রিক: লিসেনিং স্ট্যাটসে চলতি আর সেরা স্ট্রিক।
+- Aurora Glass টোকেন, নতুন Termux বার্তা English ও বাংলায়, Guide-এ "নতুন (v7.0.0)"।
+- যা এখনো বাকি: পুরোনো সব স্ক্রিনের পূর্ণ বাংলা অনুবাদ, পুরো নতুন লুক (Home hero, mini
+  player, Now Playing, tab, empty state, dialog, ১২ থিমের পলিশ), পুরোনো ভিজ্যুয়াল পলিশ
+  আইটেম, আর প্লেলিস্ট কভারে চার টাইলের ছবি বসানো। Termux ফোনে সত্যিকারের পরীক্ষা করা হয়নি
+  (NOT DEVICE-TESTED)।
+কী পরীক্ষা করবেন: ফোনে Termux ইনস্টল করে Download music > Termux কার্ড > Connect ও সেটআপ
+কমান্ড চালান, তারপর Use Termux mode চালু করে একটি গান পাঠান; প্রগ্রেস, Cancel আর নোটিফিকেশন
+দেখুন। কিছু ভাঙলে Download/appcrash.txt পাঠান।

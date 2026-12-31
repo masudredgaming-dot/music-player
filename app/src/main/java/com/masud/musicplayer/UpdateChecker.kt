@@ -416,7 +416,7 @@ object UpdateChecker {
             conn.readTimeout = 30_000
             conn.instanceFollowRedirects = true
             conn.useCaches = false
-            conn.setRequestProperty("User-Agent", AppVersion6.USER_AGENT)
+            conn.setRequestProperty("User-Agent", AppVersion7.USER_AGENT)
             conn.setRequestProperty("Accept", "application/octet-stream")
             val code = conn.responseCode
             if (code !in 200..299) {

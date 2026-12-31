@@ -26,11 +26,12 @@ class LyricsActivity : Activity() {
     private lateinit var status: TextView
     private var synced = false
     private var currentIndex = -1
+    private var currentFraction = -1f
 
     private val ticker = object : Runnable {
         override fun run() {
             updateHighlight()
-            if (synced && Player.wantsPlay) handler.postDelayed(this, 400L)
+            if (synced && Player.wantsPlay) handler.postDelayed(this, 200L)
         }
     }
 
@@ -131,7 +132,7 @@ class LyricsActivity : Activity() {
             return
         }
         synced = result.any { it.timeMs >= 0 }
-        status.text = if (synced) "Synced lyrics • follows playback" else "Lyrics (no timestamps)"
+        status.text = if (synced) "Synced lyrics • ${Lang.t(this, "karaoke")} follows playback" else "Lyrics (no timestamps)"
         val p = ThemeManager.palette(this)
         result.forEach { line ->
             val tv = TextView(this).apply {
@@ -154,25 +155,39 @@ class LyricsActivity : Activity() {
         handler.post(ticker)
     }
 
+    /** v7.0.0 karaoke highlight: the active line fills with accent colour as playback moves. */
     private fun updateHighlight() {
         if (!synced || lines.isEmpty()) return
         val pos = Player.position.toLong()
-        var idx = 0
-        for (i in lines.indices) {
-            if (lines[i].timeMs <= pos) idx = i else break
-        }
-        if (pos < lines.firstOrNull()?.timeMs ?: 0L) idx = -1
-        if (idx == currentIndex) return
+        val idx = KaraokeMath.activeIndex(lines, pos)
+        val frac = if (idx >= 0) KaraokeMath.highlightFraction(lines, idx, pos) else 0f
+        if (idx == currentIndex && kotlin.math.abs(frac - currentFraction) < 0.03f) return
+        val lineChanged = idx != currentIndex
         currentIndex = idx
+        currentFraction = frac
         val p = ThemeManager.palette(this)
         for (i in lineViews.indices) {
             val tv = lineViews[i]
             val active = i == idx
-            tv.setTextColor(if (active) p.accent else p.textSecondary)
-            tv.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-            tv.alpha = if (active) 1f else 0.72f
+            if (active) {
+                val text = lines[i].text
+                val cut = (text.length * frac).toInt().coerceIn(0, text.length)
+                val sp = android.text.SpannableString(text)
+                sp.setSpan(android.text.style.ForegroundColorSpan(p.accent), 0, cut, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (cut < text.length) {
+                    sp.setSpan(android.text.style.ForegroundColorSpan(p.textSecondary), cut, text.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                tv.text = sp
+                tv.setTypeface(null, Typeface.BOLD)
+                tv.alpha = 1f
+            } else {
+                tv.text = lines[i].text
+                tv.setTextColor(p.textSecondary)
+                tv.setTypeface(null, Typeface.NORMAL)
+                tv.alpha = 0.72f
+            }
         }
-        if (idx >= 0) {
+        if (lineChanged && idx >= 0) {
             val target = lineViews[idx]
             scroll.post {
                 val y = target.top - (scroll.height - target.height) / 2

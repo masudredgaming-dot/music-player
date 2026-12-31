@@ -63,4 +63,10 @@ object Lang {
         val pair = V6Spec.errors[key] ?: return key
         return if (context != null && isBangla(context)) pair.second else pair.first
     }
+
+    /** v7.0.0: English / Bangla Termux messages shared with sites.json. */
+    fun termuxError(context: Context?, key: String): String {
+        val pair = V7Spec.messages[key] ?: return t(context, key)
+        return if (context != null && isBangla(context)) pair.second else pair.first
+    }
 }

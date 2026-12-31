@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 6.0.0 (versionCode 26)  
+**Version:** 7.0.0 (versionCode 27)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,64 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 7.0.0
+
+Version 7.0.0 is the "New Look, Termux Background Download & Full English/Bangla" update.
+
+1. **Termux background download (top priority).** The app now declares the Termux
+   `com.termux.permission.RUN_COMMAND` permission and a `<queries>` entry for `com.termux`.
+   Download music has a new **Termux download (background)** card that shows if Termux is
+   installed and connected, a **Connect and setup** helper with one-time commands (copy,
+   open Termux, `allow-external-apps` note in English and Bangla), and a **Use Termux mode**
+   toggle. In Termux mode the app sends link + type (audio/video) + quality + job id to
+   `com.termux/.app.RunCommandService` with `RUN_COMMAND_BACKGROUND=true`,
+   `RUN_COMMAND_PATH=/data/data/com.termux/files/usr/bin/bash`, working dir
+   `/data/data/com.termux/files/home` and `RUN_COMMAND_SESSION_ACTION=1` (keep running).
+   Every argument is shell-quoted by one tested helper. If Termux is missing or refuses the
+   command, the app shows a clear English + Bangla message and offers the in-app downloader
+   as fallback. The link preview card also has a quick **Send to Termux** button.
+2. **Live progress.** While a Termux job runs, the app polls
+   `http://127.0.0.1:8765/status?job=<id>` about once a second off the main thread (3 s in
+   Low power), stops when the job ends or the screen is hidden, and shows real percent,
+   speed, ETA and title in the progress card and in a notification with a **Cancel** action
+   that sends a stop command to Termux. If polling fails the card shows "Running in Termux"
+   with an indeterminate bar and keeps the notification. When the job reports done, the app
+   scans the library and offers Play; errors show the message and Retry. The active job id
+   is saved in SharedPreferences, picked up again when Download music is reopened, and
+   cleaned up when finished. Video MP4 144p to 1440p is offered in Termux mode; the in-app
+   grid keeps its real audio formats.
+3. **Downloader tool 7.0.0.** `downloader/download.py` gains `--job <id>`, `--status-dir`,
+   `--serve-port 8765` and a localhost progress server (`/status?job=`, `/stop?job=`,
+   `/jobs`). It writes one atomic JSON status file per job on every tick
+   (`state, percent, speed, eta, title, filename, filepath, error, job, ...`), stops on the
+   stop marker and reports `paused` while keeping the `.part` file. Output goes to
+   `~/storage/shared/Music/Music+` (or the app folder) when writable. `sites.json` gains the
+   `termux` block (port, job pattern, paths, setup command and ten messages in English and
+   Bangla). The app copy in `res/raw/sites.json` stays byte-for-byte identical and Test70
+   fails if they differ. `downloader/README.md` documents Termux background use.
+4. **Aurora Glass design system.** New pure tokens in `V7Core.kt` (`AuroraGlass`): spacing
+   scale 4 to 32, type scale 11 to 28, corner radii 12 to 36, glass card alpha for dark and
+   light, card elevation steps and accent gradient stops that start with the owner's neon
+   pink and continue violet to cyan. The v7 Termux card uses the new spacing and the default
+   theme keeps its neon-pink and black glass identity. All 12 themes still work.
+5. **Karaoke lyric highlight.** Synced lyrics now fill the active line with the accent
+   colour as playback moves, updating about every 200 ms. This also fixes an old
+   `parseLrc` bug where lines with text after the `[mm:ss]` tag were treated as unsynced.
+6. **Listening streak.** Listening Stats shows the current daily streak and the best streak
+   next to the weekly total.
+7. **Smart playlist collage picking (logic + tests).** `CollageMath` picks up to four
+   distinct non-zero song tiles and builds a stable cache key. The playlist cover UI is not
+   changed yet; see Known limits.
+8. **New messages in English and বাংলা** for every Termux state: not installed, permission
+   refused, send failed, running, paused, done, failed, stop sent, sent and setup note.
+   `sites.json` shares these texts with the app.
+9. **Version 7.0.0 (versionCode 27).** Same package, same fixed debug key, framework-only
+   Kotlin, `dependencies { }` empty, `build.sh` unchanged. Test26, Test30, Test40, Test50
+   and Test60 stay green; new Test70 adds 212 checks and the Python tool tests now have 124.
+
+See `BUILD-REPORT.txt` section "VERSION 7.0.0 (versionCode 27)" for the per-file list, the
+NOT DEVICE-TESTED list and the left-for-later list.
 
 ## What is new in 6.0.0
 
@@ -57,9 +115,13 @@ Instagram, TikTok, X/Twitter, SoundCloud, Vimeo, Dailymotion and direct links.
 
 - GitHub page: https://github.com/masudredgaming-dot/music-player/tree/main/downloader
 - The app's Download music screen has a row "Open-source downloader tool" that opens that page.
-- `downloader/sites.json` is the shared spec: hosts, quality mapping, filename sanitizer and
-  English/Bangla error texts. The app ships the same file byte for byte in
-  `app/src/main/res/raw/sites.json`; `Test60` fails if they differ.
+- `downloader/sites.json` is the shared spec: hosts, quality mapping, filename sanitizer,
+  the Termux/job contract (port 8765, job id pattern, output and status folders, setup
+  command) and English/Bangla messages. The app ships the same file byte for byte in
+  `app/src/main/res/raw/sites.json`; `Test60` and `Test70` fail if they differ.
+- Termux background mode (v7): the app sends a job to the tool through the Termux
+  RUN_COMMAND service and polls `http://127.0.0.1:8765/status?job=<id>` for live progress.
+  See `downloader/README.md` for the one-time setup commands.
 - The Android app stays framework-only: no Python, no new app dependency. `yt-dlp` lives only
   in the tool.
 
@@ -605,7 +667,7 @@ README.md
 .gitignore
 BUILD-REPORT.txt              Build report for every version
 app/
-  build.gradle.kts            versionCode 22, versionName 2.6.0, fixed debug signing key, empty dependencies
+  build.gradle.kts            versionCode 27, versionName 7.0.0, fixed debug signing key, empty dependencies
   src/main/
     AndroidManifest.xml
     java/com/masud/musicplayer/
@@ -619,7 +681,9 @@ app/
       DownloadEngine.kt       YouTube / Facebook / Instagram / TikTok / SoundCloud / X resolver
       Downloads.kt            Download queue, resume, MediaStore save
       DownloadService.kt      Foreground dataSync service with progress notification
-      DownloadActivity.kt     Download screen and history
+      DownloadActivity.kt     Download screen, history, Termux card and live progress
+      TermuxBridge.kt         Termux RUN_COMMAND intent, saved job ids, polling, notification
+      V7Core.kt               Pure v7 logic: Aurora Glass tokens, Termux spec, job ids, status parse, lyrics, streak, collage
       UpdateChecker.kt        GitHub API + Atom fallback, timeout-safe check, APK verify, installer hand-off, pending-install resume
       ReleaseParser.kt        Pure Kotlin release/Atom/notes parsers (JVM testable)
       UpdateCenterActivity.kt সব আপডেট screen: every release, notes, badges, APK/ZIP buttons
@@ -653,6 +717,7 @@ keystore/debug.keystore.b64   Fixed public debug signing key (base64)
 | `FOREGROUND_SERVICE_DATA_SYNC` | Keep a download running while the app is in the background. |
 | `WAKE_LOCK` | Keep playback alive with the screen locked. |
 | `REQUEST_INSTALL_PACKAGES` | Install a downloaded update APK after you tap Download in the update banner. |
+| `com.termux.permission.RUN_COMMAND` | Send a download command to the Termux app you installed, for background downloads with live progress. The `<queries>` entry for `com.termux` lets the app check if Termux is installed. |
 
 The app has no analytics, no ads, no accounts and no server of its own. Download links are
 sent only to the site you paste.
@@ -740,6 +805,33 @@ sent only to the site you paste.
 - The colour cycle updates the backdrop, aurora, Now Playing stage and nav pill live at
   30 fps; other accent-coloured widgets pick up the new accent on the next normal repaint.
 - The Sound sheet scrim uses the window dim and does not animate its alpha with the drag.
+
+### v7.0.0 limits and left-for-later
+
+- **Termux bridge is NOT DEVICE-TESTED.** The intent extras, shell quoting, status JSON
+  parsing, formatting and fallback messages are JVM-tested, and the Python server and status
+  files are tested offline, but no real Termux app on a phone was driven in this build.
+  Termux must be installed from F-Droid or GitHub with `allow-external-apps = true`; the
+  setup helper shows the exact commands.
+- **Full English/Bangla on every older screen is NOT finished.** v7 adds complete English
+  and Bangla for the Termux card, live progress, fallbacks, setup helper, What's new and
+  the new Guide entries. Home, Library, Playlist, Now Playing, Queue, Settings body, Guide
+  chrome, older dialogs and toasts still use the older mixed text.
+- **Aurora Glass is a token set plus the v7 surfaces.** The redesigned Home hero, mini
+  player, Now Playing layout, tabs, empty states, dialogs and a per-theme v7 polish pass are
+  left for later. The album-art bloom, cheap tab-bar blur, collapsing titles on Library and
+  Settings, corner-radius/position morph, drag-following sheet scrim, open row action strip
+  and extra edge-back screens from the v5/v6 leftovers are also left for later.
+- **Smart playlist collage** has tested picking logic only; the cover widget in Playlists
+  does not draw the four tiles yet.
+- **Multiple Termux jobs:** each link sent gets its own job id, status file and progress
+  card. Only one process can own port 8765 at a time; when the port is busy the new job
+  retries in the background and the card shows "Running in Termux" until polling works.
+- **Folder browse** already exists from v3 (Library > Folders) and is unchanged.
+- **Sleep timer fade-out** already existed and is unchanged. The new listening streak is
+  wired into Listening Stats.
+- The app never claims measured frame rate or smoothness. No real-phone testing was done
+  for v7.
 - Album art colour bloom behind the disc and per-fragment collapsing titles on Library and
   Settings were left out of v5.0.0 (Home has the collapsing title).
 

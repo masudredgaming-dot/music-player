@@ -18,6 +18,63 @@ bash downloader/install.sh
 
 `install.sh` installs `yt-dlp` with pip and checks that `ffmpeg` is there.
 
+## Termux background mode (v7.0.0)
+
+The Music Player app can send a link to this tool through the Termux RUN_COMMAND
+service. The download then runs in Termux (also after you leave the app) and the app
+shows live progress.
+
+One-time setup (the app's **Connect and setup** dialog copies this line):
+
+```bash
+pkg install -y python git && termux-setup-storage && git clone --depth 1 https://github.com/masudredgaming-dot/music-player $HOME/music-player-downloader && bash $HOME/music-player-downloader/downloader/install.sh && grep -q 'allow-external-apps' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings
+```
+
+Termux must allow external apps: the line `allow-external-apps = true` in
+`~/.termux/termux.properties`, then `termux-reload-settings`.
+
+What the app runs for one job:
+
+```bash
+python3 ~/music-player-downloader/downloader/download.py --job <id> --serve-port 8765 \
+  --status-dir ~/.music-player-status --lang en --audio BEST \
+  --out ~/storage/shared/Music/Music+ "https://youtu.be/VIDEO_ID"
+```
+
+- `--job <id>`: 4 to 40 letters, digits, `_` or `-`. One status file per job.
+- `--status-dir DIR`: default `~/.music-player-status`.
+- `--serve-port PORT`: starts a localhost progress server on `127.0.0.1:8765`.
+  If the port is busy (another job owns it) the job retries in the background.
+- Output folder: `--out` if given; else `DOWNLOADER_OUT`; else
+  `~/storage/shared/Music/Music+` when `~/storage/shared` exists; else the app folder
+  `~/storage/shared/Android/data/com.masud.musicplayer/files/Music/Music+`; else `~/Music+`.
+
+Progress server endpoints (localhost only):
+
+| Request | Answer |
+|---|---|
+| `GET /status?job=<id>` | The job's JSON status, or 404 `{"state":"missing"}` |
+| `GET /stop?job=<id>` | Writes the stop marker so the job pauses and keeps its `.part` file |
+| `GET /jobs` | List of known job ids with state and percent |
+
+Status JSON fields (written atomically on every tick):
+
+```json
+{"job":"job-abc-0","state":"downloading","percent":46,"speed":1258291.2,"eta":65,
+ "title":"Song","filename":"Song.m4a","filepath":"","error":"","updated":1700000000}
+```
+
+`state` is one of `starting`, `downloading`, `done`, `error`, `paused`.
+`speed` is bytes per second and `eta` is seconds; the app formats them.
+Serve only (no download):
+
+```bash
+python3 downloader/download.py --serve-port 8765
+```
+
+`downloader/sites.json` holds the shared Termux values under `"termux"`: port, job
+pattern, paths, setup command and ten messages in English and Bangla.
+
 ## Command line
 
 ```bash
@@ -57,7 +114,9 @@ python3 downloader/test_tool.py
 ```
 
 The tests are offline: they check the site list, link detection, quality mapping,
-file-name sanitizer and both language error texts.
+file-name sanitizer, both language error texts, the Termux block in `sites.json`, job id
+validation, status JSON write/read, the progress server (`/status`, `/stop`, `/jobs`),
+the progress hook including stop/paused, and the output folder fallback. 124 checks.
 
 ## How it connects to the app
 

@@ -1,4 +1,4 @@
-# Security notes for MUSIC PLAYER v5.0.0
+# Security notes for MUSIC PLAYER v7.0.0
 
 ## Signing key (important)
 
@@ -26,7 +26,8 @@ A later version (not v5.0.0) can move to a private release key:
 3. Store the private key password in a password manager, not in the repository.
 4. Publish the new certificate SHA-256 in release notes and in `SECURITY.md`.
 
-**In v5.0.0 the key is unchanged**, so v5.0.0 installs over v4.0.0, v3.0.0 and older.
+**In v5.0.0 and v7.0.0 the key is unchanged**, so v7.0.0 installs over v6.0.0, v5.0.0 and older.
+The certificate SHA-256 was re-checked on the v7.0.0 APK and matches the value above.
 
 ## App update safety (v5.0.0)
 
@@ -47,6 +48,24 @@ A later version (not v5.0.0) can move to a private release key:
 
 These are code-level protections, **NOT DEVICE-TESTED** on a phone in this build.
 
+## Termux bridge (v7.0.0)
+
+- The app declares `com.termux.permission.RUN_COMMAND` and a `<queries>` entry for
+  `com.termux`. It only sends commands to the Termux app the user installed; no other app is
+  targeted.
+- Every Termux command is built from fixed paths, a validated job id (`[A-Za-z0-9_-]{4,40}`),
+  a quality value checked against `sites.json`, and the user's link. Each argument is
+  shell-quoted (`shellQuote`) so a link cannot inject extra shell commands.
+- The progress server listens on `127.0.0.1:8765` only (loopback, not reachable from the
+  network). It serves job status JSON and accepts a stop request; it does not execute
+  anything from a request.
+- Status files live in `~/.music-player-status` inside Termux. Job ids are validated before
+  they are used in a file path or URL.
+- The app stores only the active Termux job (id, link, type, quality, title, start time) in
+  local SharedPreferences and removes it when the job finishes.
+- The app still has no accounts, ads, analytics or server of its own. The link is sent only
+  to the site you paste and to the local Termux tool.
+
 ## Privacy
 
 - No accounts, no analytics, no ads, no crash upload, no tracking.
@@ -60,7 +79,9 @@ These are code-level protections, **NOT DEVICE-TESTED** on a phone in this build
 - First run shows a consent screen that says the user must own or have the right to save
   what they download. The answer is stored as a local setting.
 - v5.0.0 adds no new download sites and no bypass of any site's rules.
-- Direct media URLs only; platform page links are refused.
+- v7.0.0 adds the optional Termux background path; the same sites, consent and rules apply.
+- v6.0.0 and v7.0.0 keep the consent screen and the shared `sites.json`.
+- The Termux bridge is code-reviewed and JVM/offline tested, **NOT DEVICE-TESTED** on a phone.
 
 ## Reporting
 

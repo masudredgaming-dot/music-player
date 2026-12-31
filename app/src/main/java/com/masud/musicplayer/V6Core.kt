@@ -152,7 +152,7 @@ object LangStrings {
         "storage_fallback" to ("Could not save to your chosen folder. The file was saved to Music+ in the app folder. Tap Change to pick another folder." to "আপনার বাছাই করা ফোল্ডারে সেভ করা যায় না। ফাইলটি অ্যাপের Music+ ফোল্ডারে সেভ হয়েছে। অন্য ফোল্ডার বাছতে Change ট্যাপ করুন।".replace("যায় না", "যায়নি")),
         "storage_ok" to ("Saved to Music+ and added to your library." to "Music+ ফোল্ডারে সেভ হয়ে লাইব্রেরিতে যোগ হয়েছে।"),
         "consent" to ("Only download audio or video that you own or have the right to save. You are responsible for what you download and how you use it." to "শুধু সেই অডিও বা ভিডিও ডাউনলোড করুন যার মালিক আপনি, অথবা যা সংরক্ষণের অধিকার আপনার আছে। কী ডাউনলোড করছেন এবং কীভাবে ব্যবহার করছেন তার দায়িত্ব আপনার।")
-    )
+    ) + V7Extra.keys
 
     fun t(key: String, lang: String): String {
         val pair = keys[key] ?: return key

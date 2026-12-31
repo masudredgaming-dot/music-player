@@ -51,14 +51,14 @@ object Lyrics {
     /** Parses [mm:ss.xx] or [mm:ss] lines. Lines without timecodes get timeMs = -1. */
     fun parseLrc(raw: String): List<LyricLine> {
         val out = ArrayList<LyricLine>()
-        val tagRegex = Regex("^.*?\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
+        val tag = Regex("^\\[(\\d{1,3}):(\\d{1,2})(?:[.:](\\d{1,3}))?]")
         raw.lineSequence().forEach { line ->
             val trimmed = line.trim()
             if (trimmed.isEmpty()) return@forEach
             var rest = trimmed
-            var found = false
+            val times = ArrayList<Long>()
             while (true) {
-                val m = tagRegex.matchEntire(rest) ?: break
+                val m = tag.find(rest) ?: break
                 val min = m.groupValues[1].toLongOrNull() ?: 0L
                 val sec = m.groupValues[2].toLongOrNull() ?: 0L
                 val fracRaw = m.groupValues[3]
@@ -68,17 +68,15 @@ object Lyrics {
                     2 -> (fracRaw.toLongOrNull() ?: 0L) * 10L
                     else -> fracRaw.take(3).toLongOrNull() ?: 0L
                 }
-                val ms = min * 60_000L + sec * 1000L + frac
-                val text = tagRegex.replaceFirst(rest, "").trim()
-                if (text.isNotEmpty()) out.add(LyricLine(ms, text))
-                found = true
-                rest = ""
-                break
+                times.add(min * 60_000L + sec * 1000L + frac)
+                rest = rest.substring(m.range.last + 1).trim()
             }
-            if (!found) {
+            if (times.isEmpty()) {
                 // Keep the text of a line that has no timestamp.
                 val plain = trimmed.replace(Regex("^\\[[^]]*]"), "").trim()
                 if (plain.isNotEmpty() && !plain.startsWith("[")) out.add(LyricLine(-1L, plain))
+            } else if (rest.isNotEmpty()) {
+                for (t in times) out.add(LyricLine(t, rest))
             }
         }
         val synced = out.filter { it.timeMs >= 0 }

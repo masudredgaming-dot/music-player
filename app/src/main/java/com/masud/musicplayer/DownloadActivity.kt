@@ -13,6 +13,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.StatFs
 import android.provider.DocumentsContract
 import android.text.Editable
@@ -78,6 +80,24 @@ class DownloadActivity : Activity() {
     private val listener: () -> Unit = { render() }
     private var listenerOn = false
 
+    // v7.0.0 Termux mode + live progress
+    private lateinit var videoNote: TextView
+    private lateinit var termuxStateLine: TextView
+    private lateinit var termuxStatusLine: TextView
+    private lateinit var termuxToggle: TextView
+    private lateinit var termuxModeNote: TextView
+    private lateinit var termuxContainer: LinearLayout
+    private var termuxMode = false
+    private var termuxKind = "audio"
+    private var termuxQuality = "BEST"
+    private var polling = false
+    private val pollHandler = Handler(Looper.getMainLooper())
+    private val termuxActive = LinkedHashMap<String, TermuxJob>()
+    private val termuxFinished = LinkedHashMap<String, Pair<TermuxJob, TermuxStatus?>>()
+    private val termuxStatus = HashMap<String, TermuxStatus?>()
+    private val termuxCards = HashMap<String, TermuxCardUi>()
+    private val termuxOrder = ArrayList<String>()
+
     private class TaskCard(val id: String) {
         lateinit var root: LinearLayout
         lateinit var badge: TextView
@@ -88,6 +108,17 @@ class DownloadActivity : Activity() {
         lateinit var meta: TextView
         lateinit var actions: LinearLayout
         var stateKey: String = ""
+    }
+
+    private class TermuxCardUi(val id: String) {
+        lateinit var root: LinearLayout
+        lateinit var title: TextView
+        lateinit var subtitle: TextView
+        lateinit var percent: TextView
+        lateinit var bar: ProgressBar
+        lateinit var meta: TextView
+        lateinit var actions: LinearLayout
+        var builtState: String = ""
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -243,8 +274,11 @@ class DownloadActivity : Activity() {
         prevText.addView(previewMeta, matchWrap())
         prevRow.addView(prevText, LinearLayout.LayoutParams(0, -2, 1f))
         previewCard.addView(prevRow, matchWrap())
+        val previewActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
         renameBtn = chipButton(t("rename"), false) { showRenameDialog() }
-        previewCard.addView(renameBtn, LinearLayout.LayoutParams(-2, dp(40)).apply { topMargin = dp(10) })
+        previewActions.addView(renameBtn, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(5) })
+        previewActions.addView(chipButton(t("termux_quick_send"), false) { quickSendToTermux() }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(5) })
+        previewCard.addView(previewActions, matchWrap())
         root.addView(previewCard)
 
         // Save location card
@@ -281,13 +315,50 @@ class DownloadActivity : Activity() {
         qualityCard.addView(qualityGrid, matchWrap())
         renderQualityGrid()
         qualityCard.addView(label(t("video_quality")).apply { setPadding(0, dp(12), 0, 0) })
-        qualityCard.addView(TextView(this).apply {
+        videoNote = TextView(this).apply {
             text = t("video_tool_note")
             textSize = 12f
             setPadding(0, dp(6), 0, 0)
             setLineSpacing(dp(2).toFloat(), 1f)
-        }, matchWrap())
+        }
+        qualityCard.addView(videoNote, matchWrap())
         root.addView(qualityCard)
+
+        // Termux card (v7.0.0): background download in Termux with live progress
+        val termuxCard = LinearLayout(this).apply {
+            id = R.id.dl_card
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+        }
+        termuxCard.addView(label(t("termux_title").uppercase(Locale.US)))
+        termuxCard.addView(TextView(this).apply {
+            text = t("termux_sub")
+            textSize = 12f
+            setPadding(0, dp(6), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }, matchWrap())
+        termuxStateLine = TextView(this).apply {
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(10), 0, 0)
+        }
+        termuxCard.addView(termuxStateLine, matchWrap())
+        termuxStatusLine = TextView(this).apply { textSize = 12f; setPadding(0, dp(3), 0, 0); setLineSpacing(dp(2).toFloat(), 1f) }
+        termuxCard.addView(termuxStatusLine, matchWrap())
+        termuxToggle = chipButton(t("termux_mode"), false) { toggleTermuxMode() }
+        termuxCard.addView(termuxToggle, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
+        val termuxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        termuxRow.addView(chipButton(t("termux_connect"), true) { showTermuxSetup() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+        termuxRow.addView(chipButton(t("termux_get_termux"), false) { openTermuxSite() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(5) })
+        termuxCard.addView(termuxRow, matchWrap())
+        termuxModeNote = TextView(this).apply { textSize = 11f; setPadding(0, dp(8), 0, 0); setLineSpacing(dp(2).toFloat(), 1f) }
+        termuxCard.addView(termuxModeNote, matchWrap())
+        root.addView(termuxCard)
+
+        // Live Termux progress cards
+        termuxContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(termuxContainer, matchWrap())
 
         // Big Download button
         val dlBtn = TextView(this).apply {
@@ -346,6 +417,8 @@ class DownloadActivity : Activity() {
         })
         root.addView(hintCard)
         renderPath()
+        applyTermuxModeUi()
+        renderTermuxState()
     }
 
     private fun pickFolder() {
@@ -419,11 +492,10 @@ class DownloadActivity : Activity() {
 
     private fun renderQualityGrid() {
         qualityGrid.removeAllViews()
-        val p = ThemeManager.palette(this)
         val options = listOf(
-            Triple(AudioQuality.BEST, t("quality_best"), "M4A"),
-            Triple(AudioQuality.AAC, t("quality_aac"), "M4A"),
-            Triple(AudioQuality.SMALL, t("quality_small"), "M4A")
+            Triple(AudioQuality.BEST, t("quality_best"), "M4A • best"),
+            Triple(AudioQuality.AAC, t("quality_aac"), "M4A • ~128k"),
+            Triple(AudioQuality.SMALL, t("quality_small"), "M4A • ~64k")
         )
         var row: LinearLayout? = null
         options.forEachIndexed { index, (q, label, format) ->
@@ -434,39 +506,74 @@ class DownloadActivity : Activity() {
                 }
                 qualityGrid.addView(row)
             }
-            val selected = q == quality
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                isSelected = selected
-                background = ThemeManager.clayChipDrawable(this@DownloadActivity, selected)
-                isClickable = true
-                setOnClickListener {
-                    quality = q
-                    renderQualityGrid()
-                    ClayMotion.pulse(this)
-                }
+            val selected = q == quality && (!termuxMode || termuxKind == "audio")
+            val cell = qualityCell(label, format, selected) {
+                quality = q
+                termuxKind = "audio"
+                termuxQuality = q.name
+                renderQualityGrid()
             }
-            cell.addView(TextView(this).apply {
-                text = label
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(if (selected) p.accent else p.textPrimary)
-            })
-            cell.addView(TextView(this).apply {
-                text = format + " • " + (if (q == AudioQuality.BEST) "best" else if (q == AudioQuality.AAC) "~128k" else "~64k")
-                textSize = 11f
-                gravity = Gravity.CENTER
-                setTextColor(if (selected) p.accent else p.textMuted)
-                setPadding(0, dp(2), 0, 0)
-            })
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
             if (index % 2 == 1) lp.marginStart = dp(8)
             row?.addView(cell, lp)
-            ClayMotion.install(cell)
         }
+        if (!termuxMode) return
+        // v7: video MP4 144p to 1440p is offered in Termux mode through yt-dlp
+        val labels = linkedMapOf(
+            "144" to "144p", "240" to "240p", "360" to "360p", "480" to "480p",
+            "720" to "720p HD", "1080" to "1080p HD", "1440" to "2K 1440p"
+        )
+        var vRow: LinearLayout? = null
+        V6Spec.videoQualities.forEachIndexed { index, key ->
+            if (index % 2 == 0) {
+                vRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+                }
+                qualityGrid.addView(vRow)
+            }
+            val selected = termuxKind == "video" && termuxQuality == key
+            val cell = qualityCell(labels[key] ?: "${key}p", "MP4 • Termux", selected) {
+                termuxKind = "video"
+                termuxQuality = key
+                renderQualityGrid()
+            }
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            if (index % 2 == 1) lp.marginStart = dp(8)
+            vRow?.addView(cell, lp)
+        }
+    }
+
+    private fun qualityCell(label: String, sub: String, selected: Boolean, onClick: () -> Unit): LinearLayout {
+        val p = ThemeManager.palette(this)
+        val cell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            isSelected = selected
+            background = ThemeManager.clayChipDrawable(this@DownloadActivity, selected)
+            isClickable = true
+            setOnClickListener {
+                onClick()
+                ClayMotion.pulse(this)
+            }
+        }
+        cell.addView(TextView(this).apply {
+            text = label
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (selected) p.accent else p.textPrimary)
+        })
+        cell.addView(TextView(this).apply {
+            text = sub
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(if (selected) p.accent else p.textMuted)
+            setPadding(0, dp(2), 0, 0)
+        })
+        ClayMotion.install(cell)
+        return cell
     }
 
     private fun showRenameDialog() {
@@ -662,6 +769,10 @@ class DownloadActivity : Activity() {
             return
         }
         hideKeyboard()
+        if (termuxMode) {
+            sendLinksToTermux(valid)
+            return
+        }
         valid.forEach { Downloads.enqueue(this, it, quality) }
         input.setText("")
         statusLine.visibility = View.GONE
@@ -670,6 +781,395 @@ class DownloadActivity : Activity() {
         else "${t("added_many")}: ${valid.size}" + (if (skipped > 0) " • $skipped ${t("skipped")}" else "")
         ClaySnack.show(this, msg)
         render()
+    }
+
+    // ---------------------------------------------------------------- Termux (v7.0.0)
+
+    private fun toggleTermuxMode() {
+        termuxMode = !termuxMode
+        applyTermuxModeUi()
+        renderQualityGrid()
+        ClaySnack.show(this, t(if (termuxMode) "termux_mode_on" else "termux_mode"))
+    }
+
+    private fun applyTermuxModeUi() {
+        val p = ThemeManager.palette(this)
+        termuxToggle.text = if (termuxMode) "✓ " + t("termux_mode") else t("termux_mode")
+        termuxToggle.setTextColor(if (termuxMode) Color.WHITE else p.accent)
+        termuxToggle.background = ThemeManager.clayButtonDrawable(this, termuxMode)
+        val note = t(if (termuxMode) "termux_video_note" else "video_tool_note")
+        termuxModeNote.text = note
+        termuxModeNote.setTextColor(p.textSecondary)
+        videoNote.text = note
+        videoNote.setTextColor(p.textSecondary)
+    }
+
+    private fun renderTermuxState() {
+        if (!this::termuxStateLine.isInitialized) return
+        val p = ThemeManager.palette(this)
+        val installed = TermuxBridge.isInstalled(this)
+        val connected = installed && TermuxBridge.isConnected(this)
+        val line = (if (installed) t("termux_status_installed") else t("termux_status_missing")) + "  •  " +
+            (if (connected) t("termux_status_connected") else t("termux_status_not_connected"))
+        termuxStateLine.text = line
+        termuxStateLine.setTextColor(if (connected) p.accent else ThemeManager.blend(p.textSecondary, Color.RED, 0.25f))
+        termuxStatusLine.text = if (installed) t("termux_setup_note") else Lang.termuxError(this, "termux_not_installed")
+        termuxStatusLine.setTextColor(p.textSecondary)
+    }
+
+    private fun openTermuxSite() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TermuxSpec.TERMUX_GITHUB)))
+        } catch (e: Throwable) {
+            CrashLog.handled(this, e, "open termux site")
+            ClaySnack.show(this, t("no_browser"))
+        }
+    }
+
+    private fun openTermuxApp(): Boolean {
+        return try {
+            val i = packageManager.getLaunchIntentForPackage(TermuxSpec.PACKAGE)
+            if (i == null) {
+                ClaySnack.show(this, Lang.termuxError(this, "termux_not_installed"))
+                false
+            } else {
+                startActivity(i)
+                true
+            }
+        } catch (e: Throwable) {
+            CrashLog.handled(this, e, "open termux")
+            false
+        }
+    }
+
+    private fun showTermuxSetup() {
+        val msg = t("termux_setup_steps") + "\n\n" + TermuxSpec.SETUP_COMMAND
+        android.app.AlertDialog.Builder(this)
+            .setTitle(t("termux_setup_title"))
+            .setMessage(msg)
+            .setPositiveButton(t("termux_copy_setup")) { _, _ -> copySetupCommand() }
+            .setNeutralButton(t("termux_open_termux")) { _, _ -> openTermuxApp() }
+            .setNegativeButton(t("close"), null)
+            .show()
+    }
+
+    private fun copySetupCommand() {
+        try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("termux setup", TermuxSpec.SETUP_COMMAND))
+            ClaySnack.show(this, t("termux_setup_copied"))
+        } catch (e: Throwable) {
+            CrashLog.handled(this, e, "copy setup")
+            ClaySnack.show(this, t("clipboard_error"))
+        }
+    }
+
+    private fun quickSendToTermux() {
+        val raw = input.text?.toString().orEmpty()
+        val batch = QueueMath.parseBatchLinks(raw)
+        val links: List<LinkInfo> = if (batch.size > 1) batch.mapNotNull { LinkDetector.detect(it) }
+        else listOfNotNull(LinkDetector.detect(raw))
+        val valid = links.filter { it.site != Site.UNKNOWN && !(it.site == Site.YOUTUBE && it.videoId == null) }
+        if (valid.isEmpty()) {
+            showStatus(Lang.error(this, if (links.isEmpty()) "no_link" else "unsupported_site"))
+            return
+        }
+        hideKeyboard()
+        sendLinksToTermux(valid)
+    }
+
+    private fun sendLinksToTermux(links: List<LinkInfo>) {
+        var sent = 0
+        var lastFail: TermuxBridge.SendResult? = null
+        for (link in links) {
+            val single = links.size == 1 && previewCard.visibility == View.VISIBLE
+            val title = if (single) previewTitle.text?.toString().orEmpty() else link.site.label
+            val kind = if (termuxMode && termuxKind == "video") "video" else "audio"
+            val q = if (kind == "video") termuxQuality else quality.name
+            val pair = TermuxBridge.send(this, link.url, kind, q, title)
+            if (pair.first == TermuxBridge.SendResult.SENT && pair.second != null) {
+                val job = pair.second!!
+                termuxActive[job.id] = job
+                termuxStatus[job.id] = null
+                sent++
+            } else {
+                lastFail = pair.first
+            }
+        }
+        if (sent > 0) {
+            input.setText("")
+            statusLine.visibility = View.GONE
+            startPolling()
+            renderTermuxCards()
+            ClaySnack.show(this, t("termux_sent"))
+            if (lastFail == null) return
+        }
+        lastFail?.let { showTermuxFallback(it, links) }
+    }
+
+    private fun showTermuxFallback(result: TermuxBridge.SendResult, links: List<LinkInfo>) {
+        val msg = Lang.termuxError(this, TermuxBridge.fallbackMessageKey(result))
+        showStatus(msg)
+        val b = android.app.AlertDialog.Builder(this)
+            .setTitle(t("termux_title"))
+            .setMessage(msg)
+            .setNegativeButton(t("close"), null)
+        if (result == TermuxBridge.SendResult.NOT_INSTALLED) {
+            b.setNeutralButton(t("termux_get_termux")) { _, _ -> openTermuxSite() }
+        } else {
+            b.setNeutralButton(t("termux_connect")) { _, _ -> showTermuxSetup() }
+        }
+        b.setPositiveButton(t("termux_use_in_app")) { _, _ ->
+            termuxMode = false
+            applyTermuxModeUi()
+            renderQualityGrid()
+            links.forEach { Downloads.enqueue(this, it, quality) }
+            ClaySnack.show(this, t("added_one"))
+            render()
+        }
+        b.show()
+    }
+
+    private fun powerSave(): Boolean = try {
+        (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun startPolling() {
+        renderTermuxState()
+        if (termuxActive.isEmpty() || polling) return
+        polling = true
+        pollHandler.removeCallbacks(pollRunnable)
+        pollHandler.post(pollRunnable)
+    }
+
+    private fun stopPolling() {
+        polling = false
+        pollHandler.removeCallbacks(pollRunnable)
+    }
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            if (termuxActive.isEmpty()) {
+                polling = false
+                return
+            }
+            val jobs = termuxActive.values.toList()
+            AppExecutors.bg {
+                val out = HashMap<String, TermuxStatus?>()
+                val act = this@DownloadActivity
+                for (j in jobs) out[j.id] = TermuxBridge.poll(act, j.id)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    for (j in jobs) {
+                        val st = out[j.id]
+                        termuxStatus[j.id] = st
+                        when {
+                            st == null -> TermuxBridge.notifyProgress(act, j, null)
+                            st.isDone -> onTermuxDone(j, st)
+                            st.isError || st.isPaused -> onTermuxFinished(j, st)
+                            else -> {
+                                TermuxBridge.markConnected(act)
+                                TermuxBridge.notifyProgress(act, j, st)
+                            }
+                        }
+                    }
+                    renderTermuxCards()
+                    renderTermuxState()
+                }
+            }
+            if (termuxActive.isNotEmpty()) {
+                pollHandler.postDelayed(this, if (powerSave()) 3000L else 1000L)
+            } else {
+                polling = false
+            }
+        }
+    }
+
+    private fun onTermuxDone(job: TermuxJob, status: TermuxStatus) {
+        termuxActive.remove(job.id)
+        TermuxBridge.removeActive(this, job.id)
+        termuxFinished[job.id] = job to status
+        TermuxBridge.markConnected(this)
+        TermuxBridge.notifyProgress(this, job, status)
+        try { LibraryRepository.refresh(this) } catch (_: Throwable) { }
+        ClaySnack.show(this, t("termux_done"))
+    }
+
+    private fun onTermuxFinished(job: TermuxJob, status: TermuxStatus) {
+        termuxActive.remove(job.id)
+        TermuxBridge.removeActive(this, job.id)
+        termuxFinished[job.id] = job to status
+        TermuxBridge.notifyProgress(this, job, status)
+    }
+
+    private fun termuxCardFor(id: String): TermuxCardUi {
+        termuxCards[id]?.let { return it }
+        val p = ThemeManager.palette(this)
+        val c = TermuxCardUi(id)
+        val root = LinearLayout(this).apply {
+            this.id = R.id.dl_card
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            background = ThemeManager.clayPanelDrawable(this@DownloadActivity)
+        }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val badge = TextView(this).apply {
+            text = "TERMUX"; textSize = 10f; setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+            setPadding(dp(9), dp(4), dp(9), dp(4)); background = ThemeManager.clayChipDrawable(this@DownloadActivity, true); setTextColor(p.textPrimary)
+        }
+        top.addView(badge)
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(8), 0) }
+        c.title = TextView(this).apply { textSize = 15f; setTypeface(typeface, Typeface.BOLD); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(p.textPrimary) }
+        titles.addView(c.title, matchWrap())
+        c.subtitle = TextView(this).apply { textSize = 12f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(p.textSecondary) }
+        titles.addView(c.subtitle, matchWrap())
+        top.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        c.percent = TextView(this).apply { textSize = 22f; setTypeface(typeface, Typeface.BOLD); gravity = Gravity.END; setTextColor(p.accent) }
+        top.addView(c.percent)
+        root.addView(top, matchWrap())
+        c.bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; isIndeterminate = false; minimumHeight = dp(10)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(12)).apply { topMargin = dp(10) }
+        }
+        root.addView(c.bar)
+        styleProgress(c.bar, p)
+        c.meta = TextView(this).apply { textSize = 12f; setPadding(0, dp(7), 0, 0); setTextColor(p.textMuted) }
+        root.addView(c.meta, matchWrap())
+        c.actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        root.addView(c.actions, matchWrap())
+        c.root = root
+        ClayMotion.install(root)
+        termuxCards[id] = c
+        return c
+    }
+
+    private fun bindTermuxCard(c: TermuxCardUi, job: TermuxJob, status: TermuxStatus?, active: Boolean) {
+        val title = status?.title?.ifBlank { job.title }?.ifBlank { t("termux_job") } ?: job.title.ifBlank { t("termux_job") }
+        c.title.text = title
+        val mode = if (job.kind == "video") "MP4 ${job.quality}p" else "M4A ${job.quality}"
+        when {
+            active && status == null -> {
+                c.subtitle.text = t("termux_running")
+                c.percent.text = "…"
+                c.bar.isIndeterminate = true
+                c.meta.text = t("termux_job") + " ${job.id}"
+            }
+            active && status != null -> {
+                c.subtitle.text = mode
+                c.percent.text = TermuxStatusMath.formatPercent(status.percent)
+                c.bar.isIndeterminate = false
+                c.bar.progress = status.percent
+                c.meta.text = buildString {
+                    val sp = TermuxStatusMath.formatSpeed(status.speedBps)
+                    if (sp.isNotBlank()) append(sp)
+                    val eta = TermuxStatusMath.formatEta(status.etaSec)
+                    if (eta.isNotBlank()) { if (isNotEmpty()) append("  •  "); append(eta) }
+                    if (isNotEmpty()) append("  •  "); append(t("termux_job") + " " + job.id)
+                }
+            }
+            status != null && status.isDone -> {
+                c.subtitle.text = t("termux_done") + (if (status.filename.isNotBlank()) " • ${status.filename}" else "")
+                c.percent.text = "100%"
+                c.bar.isIndeterminate = false
+                c.bar.progress = 100
+                c.meta.text = status.filepath.ifBlank { mode }
+            }
+            status != null && status.isPaused -> {
+                c.subtitle.text = t("termux_paused")
+                c.percent.text = TermuxStatusMath.formatPercent(status.percent)
+                c.bar.isIndeterminate = false
+                c.bar.progress = status.percent
+                c.meta.text = mode
+            }
+            else -> {
+                c.subtitle.text = t("termux_failed")
+                c.percent.text = "!"
+                c.bar.isIndeterminate = false
+                c.bar.progress = 0
+                c.meta.text = status?.error?.ifBlank { t("termux_failed") } ?: t("termux_failed")
+            }
+        }
+        val stateKey = "$active|${status?.state ?: "null"}|${TermuxBridge.isConnected(this)}"
+        if (c.builtState == stateKey) return
+        c.builtState = stateKey
+        c.actions.removeAllViews()
+        fun add(label: String, primary: Boolean, onClick: () -> Unit) {
+            val b = chipButton(label, primary, onClick)
+            val lp = LinearLayout.LayoutParams(0, dp(42), 1f)
+            if (c.actions.childCount > 0) lp.marginStart = dp(6)
+            c.actions.addView(b, lp)
+        }
+        if (active) {
+            add(t("cancel"), false) {
+                if (TermuxBridge.stop(this, job.id)) ClaySnack.show(this, t("termux_stop_sent"))
+                else ClaySnack.show(this, t("termux_send_failed"))
+            }
+        } else if (status != null && status.isDone) {
+            add(t("play_now"), true) { playTermuxResult(status) }
+            add(t("remove"), false) { removeTermuxCard(job.id) }
+        } else {
+            add(t("retry"), true) {
+                val pair = TermuxBridge.send(this, job.url, job.kind, job.quality, job.title)
+                if (pair.first == TermuxBridge.SendResult.SENT && pair.second != null) {
+                    removeTermuxCard(job.id, keepNotification = false)
+                    termuxActive[pair.second!!.id] = pair.second!!
+                    termuxStatus[pair.second!!.id] = null
+                    startPolling()
+                    renderTermuxCards()
+                } else {
+                    showTermuxFallback(pair.first, listOfNotNull(LinkDetector.detect(job.url)))
+                }
+            }
+            add(t("remove"), false) { removeTermuxCard(job.id) }
+        }
+    }
+
+    private fun removeTermuxCard(id: String, keepNotification: Boolean = false) {
+        termuxActive.remove(id)
+        termuxFinished.remove(id)
+        TermuxBridge.removeActive(this, id)
+        if (!keepNotification) TermuxBridge.cancelNotification(this, id)
+        termuxCards.remove(id)?.let { c -> termuxContainer.removeView(c.root) }
+        termuxOrder.remove(id)
+        renderTermuxCards()
+    }
+
+    private fun renderTermuxCards() {
+        if (!this::termuxContainer.isInitialized) return
+        val ids = ArrayList<String>()
+        ids.addAll(termuxActive.keys)
+        ids.addAll(termuxFinished.keys)
+        if (ids != termuxOrder) {
+            termuxOrder.clear()
+            termuxOrder.addAll(ids)
+            termuxContainer.removeAllViews()
+            for (id in ids) termuxContainer.addView(termuxCardFor(id).root)
+        }
+        for (id in ids) {
+            val active = termuxActive[id]
+            if (active != null) {
+                bindTermuxCard(termuxCardFor(id), active, termuxStatus[id], true)
+            } else {
+                val pair = termuxFinished[id] ?: continue
+                bindTermuxCard(termuxCardFor(id), pair.first, pair.second, false)
+            }
+        }
+    }
+
+    private fun playTermuxResult(status: TermuxStatus) {
+        try { LibraryRepository.refresh(this) } catch (_: Throwable) { }
+        val name = status.filename.ifBlank { status.filepath.substringAfterLast('/') }
+        val song = LibraryRepository.songs.firstOrNull { s -> name.isNotBlank() && s.path?.endsWith(name) == true }
+        if (song == null) {
+            ClaySnack.show(this, t("scan_library"))
+            return
+        }
+        Player.init(this)
+        Player.playManual(this, song, listOf(song))
+        startActivity(Intent(this, NowPlayingActivity::class.java))
     }
 
     private fun showStatus(message: String) {
@@ -689,12 +1189,25 @@ class DownloadActivity : Activity() {
         ThemeManager.apply(this)
         rebuildCards()
         render()
+        // v7: pick up saved Termux job ids again after the screen is reopened
+        for (j in TermuxBridge.activeJobs(this)) {
+            if (!termuxActive.containsKey(j.id) && !termuxFinished.containsKey(j.id)) {
+                termuxActive[j.id] = j
+                termuxStatus[j.id] = null
+            }
+        }
+        if (termuxActive.isNotEmpty()) {
+            startPolling()
+            renderTermuxCards()
+        }
+        renderTermuxState()
     }
 
     override fun onResume() {
         super.onResume()
         ThemeManager.apply(this)
         renderPath()
+        renderTermuxState()
     }
 
     override fun onStop() {
@@ -702,7 +1215,13 @@ class DownloadActivity : Activity() {
             Downloads.removeListener(listener)
             listenerOn = false
         }
+        stopPolling()
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        pollHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     private fun rebuildCards() {

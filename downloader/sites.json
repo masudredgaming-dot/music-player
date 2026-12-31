@@ -3,29 +3,145 @@
   "tool": "Music Player Downloader Tool",
   "github": "https://github.com/masudredgaming-dot/music-player/tree/main/downloader",
   "sites": [
-    {"key": "YOUTUBE", "label": "YouTube", "hosts": ["youtube.com", "youtu.be", "music.youtube.com", "m.youtube.com"]},
-    {"key": "FACEBOOK", "label": "Facebook", "hosts": ["facebook.com", "fb.watch", "fb.com", "m.facebook.com"]},
-    {"key": "INSTAGRAM", "label": "Instagram", "hosts": ["instagram.com", "m.instagram.com"]},
-    {"key": "TIKTOK", "label": "TikTok", "hosts": ["tiktok.com", "vm.tiktok.com", "vt.tiktok.com"]},
-    {"key": "X", "label": "X (Twitter)", "hosts": ["x.com", "twitter.com", "mobile.twitter.com"]},
-    {"key": "SOUNDCLOUD", "label": "SoundCloud", "hosts": ["soundcloud.com", "m.soundcloud.com", "snd.sc"]},
-    {"key": "VIMEO", "label": "Vimeo", "hosts": ["vimeo.com", "player.vimeo.com"]},
-    {"key": "DAILYMOTION", "label": "Dailymotion", "hosts": ["dailymotion.com", "dai.ly", "m.dailymotion.com"]},
-    {"key": "DIRECT", "label": "Direct media link", "hosts": ["*"]}
+    {
+      "key": "YOUTUBE",
+      "label": "YouTube",
+      "hosts": [
+        "youtube.com",
+        "youtu.be",
+        "music.youtube.com",
+        "m.youtube.com"
+      ]
+    },
+    {
+      "key": "FACEBOOK",
+      "label": "Facebook",
+      "hosts": [
+        "facebook.com",
+        "fb.watch",
+        "fb.com",
+        "m.facebook.com"
+      ]
+    },
+    {
+      "key": "INSTAGRAM",
+      "label": "Instagram",
+      "hosts": [
+        "instagram.com",
+        "m.instagram.com"
+      ]
+    },
+    {
+      "key": "TIKTOK",
+      "label": "TikTok",
+      "hosts": [
+        "tiktok.com",
+        "vm.tiktok.com",
+        "vt.tiktok.com"
+      ]
+    },
+    {
+      "key": "X",
+      "label": "X (Twitter)",
+      "hosts": [
+        "x.com",
+        "twitter.com",
+        "mobile.twitter.com"
+      ]
+    },
+    {
+      "key": "SOUNDCLOUD",
+      "label": "SoundCloud",
+      "hosts": [
+        "soundcloud.com",
+        "m.soundcloud.com",
+        "snd.sc"
+      ]
+    },
+    {
+      "key": "VIMEO",
+      "label": "Vimeo",
+      "hosts": [
+        "vimeo.com",
+        "player.vimeo.com"
+      ]
+    },
+    {
+      "key": "DAILYMOTION",
+      "label": "Dailymotion",
+      "hosts": [
+        "dailymotion.com",
+        "dai.ly",
+        "m.dailymotion.com"
+      ]
+    },
+    {
+      "key": "DIRECT",
+      "label": "Direct media link",
+      "hosts": [
+        "*"
+      ]
+    }
   ],
   "audioQualities": [
-    {"key": "BEST", "label": "Best M4A", "format": "m4a", "bitrateKbps": 0, "ytdlp": "bestaudio[ext=m4a]/bestaudio/best"},
-    {"key": "AAC", "label": "128K M4A", "format": "m4a", "bitrateKbps": 128, "ytdlp": "bestaudio[abr<=160][ext=m4a]/bestaudio[abr<=160]/bestaudio"},
-    {"key": "SMALL", "label": "64K M4A", "format": "m4a", "bitrateKbps": 64, "ytdlp": "worstaudio[abr<=80]/bestaudio[abr<=80]/worstaudio"}
+    {
+      "key": "BEST",
+      "label": "Best M4A",
+      "format": "m4a",
+      "bitrateKbps": 0,
+      "ytdlp": "bestaudio[ext=m4a]/bestaudio/best"
+    },
+    {
+      "key": "AAC",
+      "label": "128K M4A",
+      "format": "m4a",
+      "bitrateKbps": 128,
+      "ytdlp": "bestaudio[abr<=160][ext=m4a]/bestaudio[abr<=160]/bestaudio"
+    },
+    {
+      "key": "SMALL",
+      "label": "64K M4A",
+      "format": "m4a",
+      "bitrateKbps": 64,
+      "ytdlp": "worstaudio[abr<=80]/bestaudio[abr<=80]/worstaudio"
+    }
   ],
   "videoQualities": [
-    {"key": "144", "label": "144p", "height": 144},
-    {"key": "240", "label": "240p", "height": 240},
-    {"key": "360", "label": "360p", "height": 360},
-    {"key": "480", "label": "480p", "height": 480},
-    {"key": "720", "label": "720p HD", "height": 720},
-    {"key": "1080", "label": "1080p HD", "height": 1080},
-    {"key": "1440", "label": "2K", "height": 1440}
+    {
+      "key": "144",
+      "label": "144p",
+      "height": 144
+    },
+    {
+      "key": "240",
+      "label": "240p",
+      "height": 240
+    },
+    {
+      "key": "360",
+      "label": "360p",
+      "height": 360
+    },
+    {
+      "key": "480",
+      "label": "480p",
+      "height": 480
+    },
+    {
+      "key": "720",
+      "label": "720p HD",
+      "height": 720
+    },
+    {
+      "key": "1080",
+      "label": "1080p HD",
+      "height": 1080
+    },
+    {
+      "key": "1440",
+      "label": "2K",
+      "height": 1440
+    }
   ],
   "filename": {
     "maxBase": 80,
@@ -37,12 +153,86 @@
     "videoExt": "mp4"
   },
   "errors": {
-    "no_link": {"en": "Paste a full https:// link first.", "bn": "আগে একটি পূর্ণ https:// লিংক পেস্ট করুন।"},
-    "unsupported_site": {"en": "This site is not supported.", "bn": "এই সাইটটি সমর্থিত নয়।"},
-    "network": {"en": "Network error. Check your internet and try again.", "bn": "নেটওয়ার্ক সমস্যা। ইন্টারনেট দেখে আবার চেষ্টা করুন।"},
-    "expired": {"en": "The download link expired. Tap Retry to get a fresh link.", "bn": "ডাউনলোড লিংকের মেয়াদ শেষ। নতুন লিংক পেতে Retry ট্যাপ করুন।"},
-    "storage_fallback": {"en": "Could not save to your chosen folder. The file was saved to Music+ in the app folder. Tap Change to pick another folder.", "bn": "আপনার বাছাই করা ফোল্ডারে সেভ করা যায়নি। ফাইলটি অ্যাপের Music+ ফোল্ডারে সেভ হয়েছে। অন্য ফোল্ডার বাছতে Change ট্যাপ করুন।"},
-    "storage_ok": {"en": "Saved to Music+ and added to your library.", "bn": "Music+ ফোল্ডারে সেভ হয়ে লাইব্রেরিতে যোগ হয়েছে।"},
-    "consent": {"en": "Only download audio or video that you own or have the right to save. You are responsible for what you download and how you use it.", "bn": "শুধু সেই অডিও বা ভিডিও ডাউনলোড করুন যার মালিক আপনি, অথবা যা সংরক্ষণের অধিকার আপনার আছে। কী ডাউনলোড করছেন এবং কীভাবে ব্যবহার করছেন তার দায়িত্ব আপনার।"}
+    "no_link": {
+      "en": "Paste a full https:// link first.",
+      "bn": "আগে একটি পূর্ণ https:// লিংক পেস্ট করুন।"
+    },
+    "unsupported_site": {
+      "en": "This site is not supported.",
+      "bn": "এই সাইটটি সমর্থিত নয়।"
+    },
+    "network": {
+      "en": "Network error. Check your internet and try again.",
+      "bn": "নেটওয়ার্ক সমস্যা। ইন্টারনেট দেখে আবার চেষ্টা করুন।"
+    },
+    "expired": {
+      "en": "The download link expired. Tap Retry to get a fresh link.",
+      "bn": "ডাউনলোড লিংকের মেয়াদ শেষ। নতুন লিংক পেতে Retry ট্যাপ করুন।"
+    },
+    "storage_fallback": {
+      "en": "Could not save to your chosen folder. The file was saved to Music+ in the app folder. Tap Change to pick another folder.",
+      "bn": "আপনার বাছাই করা ফোল্ডারে সেভ করা যায়নি। ফাইলটি অ্যাপের Music+ ফোল্ডারে সেভ হয়েছে। অন্য ফোল্ডার বাছতে Change ট্যাপ করুন।"
+    },
+    "storage_ok": {
+      "en": "Saved to Music+ and added to your library.",
+      "bn": "Music+ ফোল্ডারে সেভ হয়ে লাইব্রেরিতে যোগ হয়েছে।"
+    },
+    "consent": {
+      "en": "Only download audio or video that you own or have the right to save. You are responsible for what you download and how you use it.",
+      "bn": "শুধু সেই অডিও বা ভিডিও ডাউনলোড করুন যার মালিক আপনি, অথবা যা সংরক্ষণের অধিকার আপনার আছে। কী ডাউনলোড করছেন এবং কীভাবে ব্যবহার করছেন তার দায়িত্ব আপনার।"
+    }
+  },
+  "toolVersion": "7.0.0",
+  "termux": {
+    "port": 8765,
+    "jobPattern": "^[A-Za-z0-9_-]{4,40}$",
+    "installDir": "$HOME/music-player-downloader",
+    "script": "$HOME/music-player-downloader/downloader/download.py",
+    "statusDir": "$HOME/.music-player-status",
+    "outDir": "$HOME/storage/shared/Music/Music+",
+    "appOutDir": "$HOME/storage/shared/Android/data/com.masud.musicplayer/files/Music/Music+",
+    "setupCommand": "pkg install -y python git && termux-setup-storage && git clone --depth 1 https://github.com/masudredgaming-dot/music-player $HOME/music-player-downloader && bash $HOME/music-player-downloader/downloader/install.sh && grep -q 'allow-external-apps' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings",
+    "messages": {
+      "termux_not_installed": {
+        "en": "Termux is not installed. Install Termux from F-Droid or GitHub, then try again. You can still use the in-app downloader.",
+        "bn": "Termux ইনস্টল নেই। F-Droid বা GitHub থেকে Termux ইনস্টল করে আবার চেষ্টা করুন। চাইলে অ্যাপের নিজের ডাউনলোডারও ব্যবহার করতে পারেন।"
+      },
+      "termux_permission_denied": {
+        "en": "Termux refused the command. Open Termux, allow external apps (allow-external-apps = true in ~/.termux/termux.properties), run termux-reload-settings, then try again.",
+        "bn": "Termux কমান্ডটি নেয়নি। Termux খুলে বাইরের অ্যাপের অনুমতি দিন (~/.termux/termux.properties-এ allow-external-apps = true), তারপর termux-reload-settings চালিয়ে আবার চেষ্টা করুন।"
+      },
+      "termux_send_failed": {
+        "en": "Could not send the download to Termux. Run the one-time setup, then try again. You can also use the in-app download.",
+        "bn": "ডাউনলোডটি Termux-এ পাঠানো যায়নি। একবারের সেটআপ চালিয়ে আবার চেষ্টা করুন। অ্যাপের নিজের ডাউনলোডও ব্যবহার করতে পারেন।"
+      },
+      "termux_running": {
+        "en": "Running in Termux",
+        "bn": "টার্মাক্সে চলছে"
+      },
+      "termux_done": {
+        "en": "Downloaded in Termux",
+        "bn": "টার্মাক্সে ডাউনলোড হয়েছে"
+      },
+      "termux_failed": {
+        "en": "Termux download failed",
+        "bn": "টার্মাক্স ডাউনলোড ব্যর্থ"
+      },
+      "termux_paused": {
+        "en": "Paused in Termux",
+        "bn": "টার্মাক্সে থেমে আছে"
+      },
+      "termux_stop_sent": {
+        "en": "Stop sent to Termux",
+        "bn": "টার্মাকে স্টপ পাঠানো হয়েছে"
+      },
+      "termux_sent": {
+        "en": "Sent to Termux. Live progress shows here.",
+        "bn": "Termux-এ পাঠানো হয়েছে। লাইভ প্রগ্রেস এখানে দেখাবে।"
+      },
+      "termux_setup_note": {
+        "en": "One-time setup: install the tool in Termux, allow external apps, then reload Termux settings.",
+        "bn": "একবারের সেটআপ: Termux-এ টুলটি ইনস্টল করুন, বাইরের অ্যাপের অনুমতি দিন, তারপর Termux সেটিংস রিলোড করুন।"
+      }
+    }
   }
 }
