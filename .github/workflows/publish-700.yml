@@ -1,0 +1,76 @@
+name: publish-700
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: "github.event.head_commit.message == 'Add temporary publish workflow for v7.0.0'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace source with v7.0.0 tree
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip "https://api.pastes.dev/k549vsCYKb"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/src/. .
+          ls -la
+          git config user.name "Masud Studio Builder"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v7.0.0 - New Look, Termux Background Download & Full English/Bangla"
+          git push origin HEAD:main
+          git tag -f v7.0.0
+          git push -f origin refs/tags/v7.0.0
+      - name: Fetch release assets and verify md5
+        run: |
+          set -e
+          curl -fsSL -o /tmp/MUSIC-PLAYER-7.0.0-debug.apk "https://api.pastes.dev/1KngaawaZ7"
+          curl -fsSL -o /tmp/MUSIC-PLAYER-v7.0.0.zip "https://api.pastes.dev/k549vsCYKb"
+          md5sum /tmp/MUSIC-PLAYER-7.0.0-debug.apk /tmp/MUSIC-PLAYER-v7.0.0.zip
+          echo "842be64f20998540db4dd55780884796  /tmp/MUSIC-PLAYER-7.0.0-debug.apk" | md5sum -c -
+          echo "9b23388cb4caf115b28c9da2a7b50204  /tmp/MUSIC-PLAYER-v7.0.0.zip" | md5sum -c -
+      - name: Create release with notes and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cat > /tmp/notes.md <<'EOF'
+          1. Termux background download: Download music has a new Termux card. It shows if Termux is installed and connected, gives a one-time setup helper with copy and Open Termux buttons, and has a Use Termux mode toggle. The link, type, quality and job id go to Termux through the RUN_COMMAND service, so the download keeps running after you leave the app.
+
+          2. Live progress: while a job runs the app polls the local progress server on 127.0.0.1:8765 about once a second and shows real percent, speed, ETA and title in the progress card and in the notification. Cancel sends a stop command to Termux.
+
+          3. Polling fallback: if the status check fails the card shows "Running in Termux" with an indeterminate bar and keeps the notification. When the job is done the app scans the library and offers Play. A saved job id resumes polling after you reopen Download music, and finished ids are cleaned up.
+
+          4. Video in Termux mode: MP4 video from 144p to 1440p is offered in Termux mode through yt-dlp. The in-app grid keeps its real audio formats (Best M4A, 128K M4A, 64K M4A).
+
+          5. Clear messages in English and বাংলা: Termux not installed, permission refused, send failed, running, paused, done, failed, stop sent and setup note. A refused send always offers the in-app downloader as fallback.
+
+          6. Downloader tool 7.0.0: download.py gains a job id, one JSON status file per job, a localhost progress server on port 8765 and a stop marker. It saves to shared storage Music/Music+ or falls back to the app folder. sites.json is shared byte for byte with the app and Test70 fails if they differ.
+
+          7. Aurora Glass design system: new spacing, type scale, corner radii, glass card alpha and accent gradient stops that start with the owner's neon pink. The v7 Termux surfaces use it and the default theme keeps its neon-pink and black glass identity.
+
+          8. Karaoke lyric highlight: synced lyrics fill the active line with the accent colour as playback moves. This also fixes an old lyrics parser bug where lines with text after the time tag were treated as unsynced.
+
+          9. Listening streak: Listening Stats shows the current daily streak and the best streak next to the weekly total.
+
+          10. Smart playlist collage logic and new Bengali "নতুন (v7.0.0)" entries in the Guide, a new What's new card on Home and an updated About text.
+
+          11. Version 7.0.0 (versionCode 27). Same package com.masud.musicplayer, same fixed debug key, framework-only Kotlin, empty dependencies, build.sh unchanged. All earlier features stay.
+
+          12. Tests: JVM Test26 70, Test30 116, Test40 72, Test50 126, Test60 154 and new Test70 212 checks all pass with 0 fail. Python tool tests pass 124 of 124. Not tested on a real phone (NOT DEVICE-TESTED): the Termux bridge end to end, live progress on a device, new Download screen layout and notifications. Left for later: full Bengali on older screens, the full Aurora Glass redesign of Home, mini player, Now Playing, tabs and all 12 themes, the older visual polish items and drawing the 4-tile playlist cover.
+
+          SHA-256: 8794e32d4a4d53d1ec0e3b3627b6a837b3b01ac4a3fa14560c680295f6234c70
+
+          Files:
+          - MUSIC-PLAYER-7.0.0-debug.apk: install this on your phone.
+          - MUSIC-PLAYER-v7.0.0.zip: clean source code including app/build.gradle.kts, build.sh, keystore/debug.keystore.b64, Kotlin files, resources, JVM tests, docs and the downloader folder.
+          EOF
+          gh release create v7.0.0 --repo masudredgaming-dot/music-player --title "Music Player v7.0.0 - New Look, Termux Background Download & Full English/Bangla" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-7.0.0-debug.apk /tmp/MUSIC-PLAYER-v7.0.0.zip
+          gh release view v7.0.0 --repo masudredgaming-dot/music-player --json tagName,name,assets,url
