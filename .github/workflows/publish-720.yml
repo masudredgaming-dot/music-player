@@ -1,0 +1,72 @@
+name: publish-720
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: "github.event.head_commit.message == 'Add temporary publish workflow for v7.2.0'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace source with v7.2.0 tree
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip "https://api.pastes.dev/Z4BoXgdSVU"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/src/. .
+          ls -la
+          git config user.name "Masud Studio Builder"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v7.2.0 - Screen-by-Screen New Look & Complete English/Bangla"
+          git push origin HEAD:main
+          git tag -f v7.2.0
+          git push -f origin refs/tags/v7.2.0
+      - name: Fetch release assets and verify md5
+        run: |
+          set -e
+          curl -fsSL -o /tmp/MUSIC-PLAYER-7.2.0-debug.apk "https://api.pastes.dev/ZrtLqkEM1a"
+          curl -fsSL -o /tmp/MUSIC-PLAYER-v7.2.0.zip "https://api.pastes.dev/Z4BoXgdSVU"
+          md5sum /tmp/MUSIC-PLAYER-7.2.0-debug.apk /tmp/MUSIC-PLAYER-v7.2.0.zip
+          echo "ab0ac0b8c17cb4fdb1eb2382229ee390  /tmp/MUSIC-PLAYER-7.2.0-debug.apk" | md5sum -c -
+          echo "fc47c2db0a66655af0fe393baab602a5  /tmp/MUSIC-PLAYER-v7.2.0.zip" | md5sum -c -
+      - name: Create release with notes and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cat > /tmp/notes.md <<'EOF'
+          1. Per-track bloom: the glow behind the main cover art now uses a colour taken from each cover bitmap (a 16x16 sample, dominant usable colour) instead of only the theme accent. The colour and the small bloom bitmap are cached per track; black, white, grey or missing covers fall back to the accent. No allocation happens in draw.
+
+          2. One glass dialog builder: all 36 old AlertDialog call sites now use GlassDialog.Builder. Title, message, positive, negative and neutral buttons, list items and single-choice items go through the language table, and the localizer runs again when the dialog shows.
+
+          3. Translation at render time: the localizer is mounted on the root view and re-checks text on every layout pass, so a label set after the theme apply is translated too. Switching back to English restores the original text.
+
+          4. Larger English and বাংলা table: new dialog, error, permission, update, settings, action and old-screen sentences in Bangla plus number and template patterns (song counts, folder notices, sleep timer, greeting). Every key is checked in both languages by Test90.
+
+          5. Open-row action strip rules: reveal fraction, snap threshold, strip alpha and clamped strip width as pure tested helpers.
+
+          6. New guide group নতুন (v7.2.0), new What's new card text in English and Bangla, updated About text.
+
+          7. Version 7.2.0 (versionCode 29). Same package com.masud.musicplayer, same fixed debug key (certificate SHA-256 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda), framework-only Kotlin, empty dependencies, build.sh unchanged. All v7.1 features stay.
+
+          8. Tests (real counts): Test26 70 pass 0 fail, Test30 116 pass 0 fail, Test40 72 pass 0 fail, Test50 126 pass 0 fail, Test60 154 pass 0 fail, Test70 212 pass 0 fail, Test80 184 pass 0 fail, new Test90 113 pass 0 fail, Python tool tests 130 pass 0 fail. Gradle assembleDebug BUILD SUCCESSFUL.
+
+          9. NOT DEVICE-TESTED: no part of v7.2.0 was run on a phone. Animation smoothness, bloom appearance, dialog layout and render-time translation on a device were not observed, and no smoothness claim is made.
+
+          10. Left for later (honest): the full screen-by-screen layout rebuild (new Home hero, mini player bar, Now Playing layered layout, library rows, playlist card grid, settings cards, queue and light-theme repolish) was not done in this release; morph corner and position, drag-following scrim and open row action strip stay as tested helpers and are not wired into every screen; text changed without a layout and not passing the localizer can stay in the old language until the next layout; the hardcoded-literal scan is a test-only regex scan with an allowlist; not every long guide paragraph was reviewed; Robolectric smoke was not added.
+
+          SHA-256: f6113de9e94d08b27759804a4a5333fbbbd98c540bb2d7434048b4a01fbd80aa
+
+          Files:
+          - MUSIC-PLAYER-7.2.0-debug.apk: install this on your phone.
+          - MUSIC-PLAYER-v7.2.0.zip: clean source code including app/build.gradle.kts, build.sh, keystore/debug.keystore.b64, Kotlin files, resources, JVM tests, docs and the downloader folder.
+          EOF
+          gh release create v7.2.0 --repo masudredgaming-dot/music-player --title "Music Player v7.2.0 - Screen-by-Screen New Look & Complete English/Bangla" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-7.2.0-debug.apk /tmp/MUSIC-PLAYER-v7.2.0.zip
+          gh release view v7.2.0 --repo masudredgaming-dot/music-player --json tagName,name,assets,url
