@@ -320,7 +320,7 @@ class ListeningStatsActivity : Activity() {
     }
 
     private fun confirmReset() {
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("Reset stats?")
             .setMessage("Listening time, the 7-day chart and play counts are cleared. Your songs, favorites and playlists stay.")
             .setPositiveButton("Reset") { _, _ ->

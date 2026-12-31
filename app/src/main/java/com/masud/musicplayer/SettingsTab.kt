@@ -213,7 +213,7 @@ class SettingsTab : Fragment() {
             if (hidden.isEmpty()) {
                 ctx.toast("No hidden folders. Long-press a folder in Library → Folders to hide it.")
             } else {
-                AlertDialog.Builder(ctx)
+                GlassDialog.Builder(ctx)
                     .setTitle("Hidden folders")
                     .setItems(hidden.map { it.substringAfterLast('/').ifEmpty { it } }.toTypedArray()) { _, which ->
                         UserData.setFolderHidden(ctx, hidden[which], false)
@@ -234,14 +234,14 @@ class SettingsTab : Fragment() {
                 val labels = groups.map { g ->
                     "${g.title} — ${g.artist} (${g.songs.size} copies)"
                 }.toTypedArray()
-                AlertDialog.Builder(ctx)
+                GlassDialog.Builder(ctx)
                     .setTitle("Duplicate songs (${groups.size})")
                     .setItems(labels) { _, which ->
                         val g = groups[which]
                         val details = g.songs.map { s ->
                             "${s.title}\n${s.folderName} • ${formatTime(s.durationMs)}"
                         }.toTypedArray()
-                        AlertDialog.Builder(ctx)
+                        GlassDialog.Builder(ctx)
                             .setTitle("Tap a copy to play it once")
                             .setItems(details) { _, idx ->
                                 val song = g.songs[idx]
@@ -299,7 +299,7 @@ class SettingsTab : Fragment() {
             val current = DesignStore.get(ctx, ThemeManager.isDark(ctx)).preset
             val labels = ThemePresets.all.map { "${it.label}\n${it.blurb}" }.toTypedArray()
             val checked = ThemePresets.all.indexOfFirst { it.id == current }
-            AlertDialog.Builder(ctx)
+            GlassDialog.Builder(ctx)
                 .setTitle("Theme preset")
                 .setSingleChoiceItems(labels, checked) { dialog, which ->
                     val chosen = ThemePresets.all[which]
@@ -536,7 +536,7 @@ class SettingsTab : Fragment() {
             }
             val pad = (16 * ctx.resources.displayMetrics.density).toInt()
             input.setPadding(pad, pad, pad, pad)
-            AlertDialog.Builder(ctx)
+            GlassDialog.Builder(ctx)
                 .setTitle("Downloads folder")
                 .setMessage("New downloads are saved in this folder on your phone. You can use a name like Music+ or Music/MySongs. Existing files stay where they are.")
                 .setView(input)
@@ -566,9 +566,9 @@ class SettingsTab : Fragment() {
             } catch (e: Exception) {
                 "3.0.0"
             }
-            AlertDialog.Builder(ctx)
+            GlassDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.1.0: full English and বাংলা on older screens (home, library, playlist, now playing, queue, settings, dialogs, toasts and empty states); Aurora Glass surfaces with a cached album colour bloom behind the cover art, a translucent glass tab bar and redesigned headers; collapsing titles on Library and Settings; 2 to 4 tile playlist collage; multi-job Termux progress with one port per job; 12 polished themes.")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.2.0: per-track bloom colour taken from each cover bitmap (cached per track); one glass dialog builder for the old dialogs with translated titles, messages, buttons and items; translation at render time so labels set later are still correct; a larger English and বাংলা table with dialog, error, permission and update sentences; open-row action strip rules; all v7.1 features stay (Aurora Glass surfaces, collage, multi-job Termux, collapsing titles).")
                 .setPositiveButton("OK", null)
                 .show()
         }
@@ -647,7 +647,7 @@ class SettingsTab : Fragment() {
                 else -> "Turn off timer"
             }
         }
-        AlertDialog.Builder(ctx).setTitle("Sleep timer")
+        GlassDialog.Builder(ctx).setTitle("Sleep timer")
             .setItems(choices) { _, which ->
                 when {
                     which < presets.size -> {
@@ -667,7 +667,7 @@ class SettingsTab : Fragment() {
                             hint = "Minutes (1–1440)"
                             inputType = android.text.InputType.TYPE_CLASS_NUMBER
                         }
-                        AlertDialog.Builder(ctx).setTitle("Custom sleep timer").setView(input)
+                        GlassDialog.Builder(ctx).setTitle("Custom sleep timer").setView(input)
                             .setPositiveButton("Start") { _, _ ->
                                 val minutes = input.text.toString().toIntOrNull()
                                 if (minutes == null || minutes !in 1..1440) {

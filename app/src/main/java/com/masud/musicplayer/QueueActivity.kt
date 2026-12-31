@@ -147,7 +147,7 @@ class QueueActivity : Activity() {
         }
         val pad = (16 * resources.displayMetrics.density).toInt()
         input.setPadding(pad, pad, pad, pad)
-        android.app.AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("Save queue as playlist")
             .setMessage("${queue.size} songs will be added in queue order.")
             .setView(input)

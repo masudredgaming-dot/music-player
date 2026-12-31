@@ -79,7 +79,7 @@ class LibraryTab : Fragment() {
             if (tabIndex == 0) {
                 row.songId?.let { toggleSelect(it) }
             } else if (tabIndex == 3 && row.subtitle.startsWith("/")) {
-                AlertDialog.Builder(ctx)
+                GlassDialog.Builder(ctx)
                     .setTitle("Hide this folder?")
                     .setMessage("${row.title}\n${row.subtitle}\n\nSongs in this folder will be hidden from the library. You can unhide it later in Settings → Hidden folders.")
                     .setPositiveButton("Hide folder") { _, _ ->
@@ -128,7 +128,7 @@ class LibraryTab : Fragment() {
             val songs = LibraryRepository.songsFor(ids)
             if (songs.isEmpty()) return@setOnClickListener
             val opts = arrayOf("Play next", "Add to queue", "Add to playlist", "Add to favorites", "Unfav (block from autoplay)")
-            AlertDialog.Builder(ctx)
+            GlassDialog.Builder(ctx)
                 .setTitle("${songs.size} selected song" + (if (songs.size == 1) "" else "s"))
                 .setItems(opts) { _, which ->
                     when (which) {
@@ -144,7 +144,7 @@ class LibraryTab : Fragment() {
                             val lists = UserData.playlists(ctx)
                             val names = mutableListOf("+ New playlist")
                             names.addAll(lists.map { it.name })
-                            AlertDialog.Builder(ctx)
+                            GlassDialog.Builder(ctx)
                                 .setTitle("Add ${songs.size} songs to playlist")
                                 .setItems(names.toTypedArray()) { _, pick ->
                                     if (pick == 0) {
@@ -182,7 +182,7 @@ class LibraryTab : Fragment() {
             val names = arrayOf("Name (A to Z)", "Date added (new first)", "Duration (short first)", "Artist (A to Z)")
             val modes = arrayOf(UserData.SORT_NAME, UserData.SORT_DATE, UserData.SORT_DURATION, UserData.SORT_ARTIST)
             val current = modes.indexOf(UserData.sortMode(ctx)).coerceAtLeast(0)
-            AlertDialog.Builder(ctx)
+            GlassDialog.Builder(ctx)
                 .setTitle("Sort songs by")
                 .setSingleChoiceItems(names, current) { dialog, which ->
                     UserData.setSortMode(ctx, modes[which])
@@ -239,7 +239,7 @@ class LibraryTab : Fragment() {
 
     private fun chooseMusicPlusRoot() {
         val host = activity ?: return
-        AlertDialog.Builder(host)
+        GlassDialog.Builder(host)
             .setTitle("Create Music+ folder")
             .setMessage("Choose your phone's Internal Storage (root) in the next screen. MUSIC PLAYER will create a Music+ folder there. You can then paste music files into it using your file manager.")
             .setPositiveButton("Continue") { _, _ ->

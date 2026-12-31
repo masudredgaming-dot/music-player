@@ -23,4 +23,6 @@
     <item name="tag_keep_text_color" type="id" />
     <item name="tag_text_en" type="id" />
     <item name="tag_hint_en" type="id" />
+    <item name="tag_bloom" type="id" />
+    <item name="tag_localizer" type="id" />
 </resources>

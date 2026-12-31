@@ -67,7 +67,7 @@ fun showSongMenu(context: Context, song: Song, extras: List<Pair<String, () -> U
         "Edit tags" to { TagEditActivity.start(context, song.id) }
     )
     actions.addAll(extras)
-    AlertDialog.Builder(context)
+    GlassDialog.Builder(context)
         .setTitle(song.uiTitle)
         .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
         .show()
@@ -107,7 +107,7 @@ fun showAddToPlaylistDialog(context: Context, songId: Long) {
     val lists = UserData.playlists(context)
     val names = mutableListOf("+ New playlist")
     names.addAll(lists.map { it.name })
-    AlertDialog.Builder(context)
+    GlassDialog.Builder(context)
         .setTitle("Add to playlist")
         .setItems(names.toTypedArray()) { _, which ->
             if (which == 0) {
@@ -131,7 +131,7 @@ fun showNewPlaylistDialog(context: Context, onCreated: ((Playlist) -> Unit)? = n
     }
     val pad = (16 * context.resources.displayMetrics.density).toInt()
     input.setPadding(pad, pad, pad, pad)
-    AlertDialog.Builder(context)
+    GlassDialog.Builder(context)
         .setTitle("New playlist")
         .setView(input)
         .setPositiveButton("Create") { _, _ ->

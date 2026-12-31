@@ -449,7 +449,8 @@ object ThemeManager {
         if (root !== decor) paint(decor, p)
         // v7.1.0: full English/Bangla on older screens + Aurora Glass bloom behind cover art.
         Localizer.apply(root)
-        if (root !== decor) Localizer.apply(decor)
+        Localizer.mount(root)
+        if (root !== decor) { Localizer.apply(decor); Localizer.mount(decor) }
         applySystemBars(activity.window, p)
         root.setTag(R.id.tag_theme_version, tagOf(design, dark))
         // Subtle fade + rise when a screen opens for the first time.
@@ -600,10 +601,11 @@ object ThemeManager {
         if (view is ImageView) {
             val isArt = name.contains("artwork") || name.endsWith("_art") || name == "hero_artwork"
             if (isArt && (name == "hero_artwork" || name == "artwork")) {
-                // v7.1.0: static cached colour bloom radiates around the main cover art.
+                // v7.2.0: the bloom colour comes from the cover bitmap itself, cached per track.
                 val pad = (10f * d).toInt()
                 view.setPadding(pad, pad, pad, pad)
-                view.background = AuroraBloom.drawable(view.context, p.accent, UserData.effectsOff(view.context))
+                val artKey = view.getTag(R.id.tag_artwork_key) as? String
+                AuroraBloom.forTrack(view, artKey, p.accent, UserData.effectsOff(view.context))
                 view.clipToOutline = false
             }
             if (!isArt && view.drawable !is BitmapDrawable) {

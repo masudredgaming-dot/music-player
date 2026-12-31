@@ -238,7 +238,7 @@ class GuideActivity : Activity() {
                 else -> "Turn off timer"
             }
         }
-        AlertDialog.Builder(this).setTitle("Sleep timer")
+        GlassDialog.Builder(this).setTitle("Sleep timer")
             .setItems(choices) { _, which ->
                 when {
                     which < presets.size -> { Player.setSleepTimer(presets[which]); toast("Sleep timer set for ${presets[which]} minutes. Volume fades out first.") }
@@ -249,7 +249,7 @@ class GuideActivity : Activity() {
                             hint = "Minutes (1–1440)"
                             inputType = android.text.InputType.TYPE_CLASS_NUMBER
                         }
-                        AlertDialog.Builder(this).setTitle("Custom sleep timer").setView(input)
+                        GlassDialog.Builder(this).setTitle("Custom sleep timer").setView(input)
                             .setPositiveButton("Start") { _, _ ->
                                 val minutes = input.text.toString().toIntOrNull()
                                 if (minutes == null || minutes !in 1..1440) {

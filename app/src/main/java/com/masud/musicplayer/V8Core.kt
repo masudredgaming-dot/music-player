@@ -466,8 +466,14 @@ object LegacyBn {
     fun tr(text: String, bangla: Boolean): String {
         if (!bangla) return text
         map[text]?.let { return it }
+        // v7.2.0: dialog, error, permission and update sentences live in the extra table.
+        WhatsNew72.extraBn[text]?.let { return it }
         return trPattern(text)
     }
+
+    /** Every key in both tables, checked by Test90 for non-empty Bangla that differs. */
+    val allKeys: Set<String> get() = map.keys + WhatsNew72.extraBn.keys
+    val totalEntries: Int get() = allKeys.size
 
     /** Dynamic labels with numbers: "12 songs", "3 playlists", counts and times. */
     fun trPattern(text: String): String {
@@ -489,6 +495,20 @@ object LegacyBn {
         if (ps != null) return "এই সপ্তাহ: " + ps.groupValues[1]
         val left = Regex("^(\\d+) songs left$").matchEntire(text)
         if (left != null) return left.groupValues[1] + "টি গান বাকি"
+        // v7.2.0: dynamic templates used by older screens (counts, folder and timer notices).
+        val fav = Regex("^(\\d+) song\\(s\\) added to favorites$").matchEntire(text)
+        if (fav != null) return fav.groupValues[1] + "টি গান প্রিয় তালিকায় যোগ হয়েছে"
+        val unfav = Regex("^(\\d+) song\\(s\\) added to Unfav\\. They play only when you tap them\\.$").matchEntire(text)
+        if (unfav != null) return unfav.groupValues[1] + "টি গান আনফেভে যোগ হয়েছে। শুধু ট্যাপ করলে চলবে।"
+        val added = Regex("^Added (\\d+) music file\\(s\\) to Music\\+$").matchEntire(text)
+        if (added != null) return "Music+ ফোল্ডারে " + added.groupValues[1] + "টি গান যোগ হয়েছে"
+        if (text == "New downloads go to Music+") return "নতুন ডাউনলোড Music+ ফোল্ডারে যাবে"
+        val nd = Regex("^New downloads go to (.+)$").matchEntire(text)
+        if (nd != null) return "নতুন ডাউনলোড যাবে: " + nd.groupValues[1]
+        val st = Regex("^Sleep timer set for (\\d+) minutes$").matchEntire(text)
+        if (st != null) return "স্লিপ টাইমার " + st.groupValues[1] + " মিনিটে সেট হয়েছে"
+        val greet = Regex("^(.+) • Feel the music$").matchEntire(text)
+        if (greet != null) return greet.groupValues[1] + " • গানের সুরে ভাসুন"
         return text
     }
 

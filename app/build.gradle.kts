@@ -13,8 +13,8 @@ android {
         applicationId = "com.masud.musicplayer"
         minSdk = 24
         targetSdk = 34
-        versionCode = 28
-        versionName = "7.1.0"
+        versionCode = 29
+        versionName = "7.2.0"
     }
 
     // v2.6: one fixed signing key for every build (Termux build.sh AND CI). The key is the

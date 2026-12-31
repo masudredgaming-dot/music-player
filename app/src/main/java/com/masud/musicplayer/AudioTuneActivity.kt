@@ -502,7 +502,7 @@ class AudioTuneActivity : Activity() {
         }
         val pad = dp(16)
         input.setPadding(pad, pad, pad, pad)
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("Save preset")
             .setView(input)
             .setPositiveButton("Save") { _, _ ->
@@ -525,7 +525,7 @@ class AudioTuneActivity : Activity() {
 
     private fun chipMenu(name: String) {
         val items = arrayOf("Rename preset", "Delete preset")
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle(name)
             .setItems(items) { _, which ->
                 safe {
@@ -533,7 +533,7 @@ class AudioTuneActivity : Activity() {
                         val input = EditText(this).apply { setText(name); setSingleLine() }
                         val pad = dp(16)
                         input.setPadding(pad, pad, pad, pad)
-                        AlertDialog.Builder(this)
+                        GlassDialog.Builder(this)
                             .setTitle("Rename preset")
                             .setView(input)
                             .setPositiveButton("Rename") { _, _ ->

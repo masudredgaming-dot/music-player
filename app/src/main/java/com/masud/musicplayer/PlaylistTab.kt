@@ -85,7 +85,7 @@ class PlaylistTab : Fragment() {
     private fun playlistMenu(row: Row, pid: String) {
         val ctx = context ?: return
         val items = arrayOf("Export as M3U", "Rename", "Delete")
-        AlertDialog.Builder(ctx)
+        GlassDialog.Builder(ctx)
             .setTitle(row.title)
             .setItems(items) { _, which ->
                 when (which) {
@@ -106,7 +106,7 @@ class PlaylistTab : Fragment() {
                         }
                     }
                     1 -> renamePlaylist(ctx, pid, row.title)
-                    2 -> AlertDialog.Builder(ctx)
+                    2 -> GlassDialog.Builder(ctx)
                         .setTitle("Delete playlist?")
                         .setMessage("Songs stay on your phone. Only this playlist is removed.")
                         .setPositiveButton("Delete") { _, _ ->
@@ -126,7 +126,7 @@ class PlaylistTab : Fragment() {
         }
         val pad = (16 * ctx.resources.displayMetrics.density).toInt()
         input.setPadding(pad, pad, pad, pad)
-        AlertDialog.Builder(ctx)
+        GlassDialog.Builder(ctx)
             .setTitle("Rename playlist")
             .setView(input)
             .setPositiveButton("Save") { _, _ ->

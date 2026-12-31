@@ -170,7 +170,7 @@ class SongListActivity : Activity() {
         }
         val pad = (16 * resources.displayMetrics.density).toInt()
         input.setPadding(pad, pad, pad, pad)
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("Rename playlist")
             .setView(input)
             .setPositiveButton("Save") { _, _ ->
@@ -187,7 +187,7 @@ class SongListActivity : Activity() {
 
     private fun confirmDelete() {
         val pid = playlistId ?: return
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("Delete playlist?")
             .setMessage("Songs stay on your phone. Only this playlist is removed.")
             .setPositiveButton("Delete") { _, _ ->

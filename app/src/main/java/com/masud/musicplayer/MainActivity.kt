@@ -597,7 +597,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPermissionDialog() {
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("Audio access needed")
             .setMessage("MUSIC PLAYER needs permission to read the music files on your phone so it can show your songs.")
             .setPositiveButton("Open settings") { _, _ ->

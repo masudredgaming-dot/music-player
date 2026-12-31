@@ -525,7 +525,7 @@ class NowPlayingActivity : Activity() {
     private fun showSleepTimerDialog() {
         val presets = SleepTimerMath.presets
         val choices = (presets.map { "$it minutes" } + listOf("End of this song", "End of queue", "Turn off timer")).toTypedArray()
-        android.app.AlertDialog.Builder(this).setTitle("Sleep timer")
+        GlassDialog.Builder(this).setTitle("Sleep timer")
             .setItems(choices) { _, which ->
                 when {
                     which < SleepTimerMath.presets.size -> {

@@ -385,7 +385,7 @@ class UpdateCenterActivity : Activity() {
     }
 
     private fun startNewestInstall(r: UpdateInfo) {
-        val dialog = AlertDialog.Builder(this)
+        val dialog = GlassDialog.Builder(this)
             .setTitle("v${r.versionName} আপডেট")
             .setMessage("সংযোগ করা হচ্ছে…")
             .setNegativeButton("বাতিল", null)
@@ -416,14 +416,15 @@ class UpdateCenterActivity : Activity() {
     }
 
     private fun setDialogMessage(dialog: AlertDialog, text: String) {
+        val shown = Localizer.text(this, text)
         if (isFinishing || isDestroyed) return
-        try { dialog.setMessage(text) } catch (_: Throwable) {
+        try { dialog.setMessage(shown) } catch (_: Throwable) {
             // harmless: optional call, failure is safe to ignore
         }
     }
 
     private fun showErrorDialog(message: String, r: UpdateInfo) {
-        AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle("আপডেট হয়নি")
             .setMessage(message)
             .setPositiveButton("ব্রাউজারে ডাউনলোড") { _, _ ->

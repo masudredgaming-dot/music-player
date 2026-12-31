@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 7.1.0 (versionCode 28)  
+**Version:** 7.2.0 (versionCode 29)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,36 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 7.2.0
+
+Version 7.2.0 is the "Screen-by-Screen New Look & Complete English/Bangla" update.
+
+1. **Per-track bloom colour.** The glow behind the main cover art now uses a colour taken
+   from each cover bitmap (`BloomColorMath` in `V9Core.kt`: dominant usable colour over a
+   16x16 sample), cached per track key and per colour. Black, white, grey or missing covers
+   fall back to the theme accent. No allocation happens in draw.
+2. **One glass dialog builder.** Every old `AlertDialog.Builder` call site (36 sites) now
+   goes through `GlassDialog.Builder` (`V8Ui.kt`). It keeps the same builder calls and puts
+   title, message, positive/negative/neutral buttons and item labels through the language
+   table when the dialog is created, then re-applies the localizer when it shows.
+3. **Translation at render time.** `Localizer.mount` attaches a global layout listener to
+   the root so text set after `ThemeManager.apply` is also translated on the next layout.
+   English is restored fully when switching back.
+4. **Larger bilingual table.** `WhatsNew72.extraBn` adds dialog, error, permission, update,
+   settings and common action sentences in Bangla. `LegacyBn.tr` checks both tables plus
+   number patterns.
+5. **Row action strip rules.** `RowStripMath` gives the open fraction, snap threshold,
+   strip alpha and clamped strip width for the open-row action strip; pure and tested.
+6. **Kept from v7.1:** Aurora Glass surfaces, glass tab bar, collapsing titles, playlist
+   collage, multi-job Termux progress on ports 8765 to 8772, downloader tool 7.1.0.
+7. **Version 7.2.0 (versionCode 29).** Same package, same fixed debug key, empty
+   `dependencies { }`, `build.sh` unchanged.
+8. **Tests.** Test26, Test30, Test40, Test50, Test60, Test70, Test80 stay green. New Test90
+   covers AppVersion9, every key in both language tables, glass dialog mapping, bloom colour
+   and cache keys, row strip rules, wiring markers and a hardcoded-string allowlist scan.
+
+See `BUILD-REPORT.txt` section "VERSION 7.2.0 (versionCode 29)" for details and limits.
 
 ## What is new in 7.1.0
 

@@ -1,6 +1,8 @@
 package com.masud.musicplayer
 
+import android.app.AlertDialog
 import android.content.Context
+import android.content.DialogInterface
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -19,6 +21,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AbsListView
@@ -60,6 +63,27 @@ object Localizer {
         }
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) walk(v.getChildAt(i), bangla)
+        }
+    }
+
+    /**
+     * v7.2.0 render-time translation: re-checks the view tree on every layout pass, so a label
+     * set after the theme apply is translated too. Installed once per root; no-op when the
+     * text is already correct.
+     */
+    fun mount(root: View) {
+        if (root.getTag(R.id.tag_localizer) != null) return
+        root.setTag(R.id.tag_localizer, true)
+        try {
+            root.viewTreeObserver.addOnGlobalLayoutListener {
+                try {
+                    walk(root, Lang.isBangla(root.context))
+                } catch (_: Throwable) {
+                    // harmless: translation polish only
+                }
+            }
+        } catch (_: Throwable) {
+            // harmless: optional call, failure is safe to ignore
         }
     }
 
@@ -200,10 +224,15 @@ class BloomDrawable(private val bitmap: Bitmap, private val alpha: Int) : Drawab
 }
 
 object AuroraBloom {
-    private val cache = LruCache<String, Bitmap>(6)
+    private val cache = LruCache<String, Bitmap>(10)
+    /** Per-track bloom colour: track key to colour, cached so the bitmap is built once. */
+    private val trackColors = LruCache<String, Int>(48)
+    private val pool = Executors.newFixedThreadPool(1)
+    private val main = Handler(Looper.getMainLooper())
 
-    fun drawable(ctx: Context, accent: Int, lowPower: Boolean): Drawable {
-        val key = "b:" + Integer.toHexString(accent)
+    /** Bloom bitmap for one colour, cached by colour key so each track keeps its own entry. */
+    fun drawableFor(trackKey: String, color: Int, lowPower: Boolean): Drawable {
+        val key = BloomColorMath.cacheKey(trackKey, color)
         var bm = cache.get(key)
         if (bm == null) {
             val size = BloomMath.bitmapSize(256)
@@ -213,9 +242,9 @@ object AuroraBloom {
             val shader = RadialGradient(
                 r, r, r,
                 intArrayOf(
-                    ThemeManager.withAlpha(accent, 0.58f),
-                    ThemeManager.withAlpha(ThemeManager.shiftHue(accent, 42f), 0.30f),
-                    ThemeManager.withAlpha(accent, 0f)
+                    ThemeManager.withAlpha(color, 0.58f),
+                    ThemeManager.withAlpha(ThemeManager.shiftHue(color, 42f), 0.30f),
+                    ThemeManager.withAlpha(color, 0f)
                 ),
                 floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
             )
@@ -225,6 +254,52 @@ object AuroraBloom {
             cache.put(key, bm)
         }
         return BloomDrawable(bm ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), BloomMath.alpha(lowPower))
+    }
+
+    /** Theme accent fallback bloom (used when there is no cover yet). */
+    fun drawable(ctx: Context, accent: Int, lowPower: Boolean): Drawable =
+        drawableFor("accent", accent, lowPower)
+
+    /**
+     * v7.2.0 per-track bloom: shows the cached cover colour at once, or the accent fallback
+     * while the cover bitmap is sampled once on a worker thread. The finished colour is cached
+     * per track. No allocation happens in draw; the bitmap is small and static.
+     */
+    fun forTrack(view: View, artKey: String?, fallback: Int, lowPower: Boolean) {
+        val tk = BloomColorMath.trackKey(artKey)
+        val tag = tk + ":" + fallback + ":" + (if (lowPower) "1" else "0")
+        if (view.getTag(R.id.tag_bloom) == tag) return
+        view.setTag(R.id.tag_bloom, tag)
+        val known = trackColors.get(tk)
+        val color = BloomColorMath.colorFor(known, fallback)
+        view.background = drawableFor(tk, color, lowPower)
+        if (known != null || artKey.isNullOrBlank()) return
+        val app = view.context.applicationContext
+        pool.execute {
+            var found: Int? = null
+            try {
+                val bm = Artwork.decode(app, Uri.parse(artKey), 32)
+                if (bm != null && bm.width > 0 && bm.height > 0) {
+                    val w = minOf(bm.width, 16)
+                    val h = minOf(bm.height, 16)
+                    val small = Bitmap.createScaledBitmap(bm, w, h, false)
+                    val px = IntArray(w * h)
+                    small.getPixels(px, 0, w, 0, 0, w, h)
+                    if (small !== bm) small.recycle()
+                    val c = BloomColorMath.dominant(px, 0)
+                    if (c != 0) found = c
+                }
+            } catch (_: Throwable) {
+                // harmless: fallback colour stays
+            }
+            main.post {
+                val chosen = found
+                trackColors.put(tk, chosen ?: fallback)
+                if (chosen != null && view.getTag(R.id.tag_bloom) == tag) {
+                    view.background = drawableFor(tk, chosen, lowPower)
+                }
+            }
+        }
     }
 }
 
@@ -299,5 +374,100 @@ object AuroraUi {
                 }
             }
         })
+    }
+}
+
+/**
+ * v7.2.0 one glass dialog builder for the old AlertDialog call sites. It keeps the same
+ * builder calls, translates title, message, buttons and item labels for the current
+ * language, and re-applies the localizer when the dialog shows.
+ */
+class GlassDialog {
+    class Builder(private val ctx: Context) {
+        private val inner = AlertDialog.Builder(ctx)
+        private var title: String? = null
+        private var message: String? = null
+        private var posText: String? = null
+        private var posListener: DialogInterface.OnClickListener? = null
+        private var negText: String? = null
+        private var negListener: DialogInterface.OnClickListener? = null
+        private var neuText: String? = null
+        private var neuListener: DialogInterface.OnClickListener? = null
+        private var items: Array<out CharSequence>? = null
+        private var itemsListener: DialogInterface.OnClickListener? = null
+        private var single: Array<out CharSequence>? = null
+        private var singleChecked: Int = 0
+        private var singleListener: DialogInterface.OnClickListener? = null
+        private var view: View? = null
+        private var cancelable: Boolean = true
+        private var iconRes: Int = 0
+
+        fun setTitle(t: CharSequence?): Builder { title = t?.toString(); return this }
+        fun setTitle(resId: Int): Builder { title = ctx.getString(resId); return this }
+        fun setMessage(m: CharSequence?): Builder { message = m?.toString(); return this }
+        fun setMessage(resId: Int): Builder { message = ctx.getString(resId); return this }
+        fun setView(v: View): Builder { view = v; return this }
+        fun setView(resId: Int): Builder { view = LayoutInflater.from(ctx).inflate(resId, null); return this }
+        fun setCancelable(flag: Boolean): Builder { cancelable = flag; return this }
+        fun setIcon(resId: Int): Builder { iconRes = resId; return this }
+        fun setPositiveButton(t: CharSequence?, l: DialogInterface.OnClickListener?): Builder { posText = t?.toString(); posListener = l; return this }
+        fun setPositiveButton(resId: Int, l: DialogInterface.OnClickListener?): Builder { posText = ctx.getString(resId); posListener = l; return this }
+        fun setNegativeButton(t: CharSequence?, l: DialogInterface.OnClickListener?): Builder { negText = t?.toString(); negListener = l; return this }
+        fun setNegativeButton(resId: Int, l: DialogInterface.OnClickListener?): Builder { negText = ctx.getString(resId); negListener = l; return this }
+        fun setNeutralButton(t: CharSequence?, l: DialogInterface.OnClickListener?): Builder { neuText = t?.toString(); neuListener = l; return this }
+        fun setNeutralButton(resId: Int, l: DialogInterface.OnClickListener?): Builder { neuText = ctx.getString(resId); neuListener = l; return this }
+        fun setItems(list: Array<out CharSequence>?, l: DialogInterface.OnClickListener?): Builder { items = list; itemsListener = l; return this }
+        fun setSingleChoiceItems(list: Array<out CharSequence>?, checked: Int, l: DialogInterface.OnClickListener?): Builder {
+            single = list; singleChecked = checked; singleListener = l; return this
+        }
+
+        fun create(): AlertDialog {
+            try {
+                val bangla = Lang.isBangla(ctx)
+                val spec = GlassDialogSpec.resolve(
+                    title ?: "", message ?: "", posText ?: "", negText ?: "", neuText ?: "", bangla
+                )
+                if (title != null) inner.setTitle(spec.title)
+                if (message != null) inner.setMessage(spec.message)
+                view?.let { inner.setView(it) }
+                if (iconRes != 0) inner.setIcon(iconRes)
+                if (posText != null || posListener != null) {
+                    inner.setPositiveButton(spec.positive.ifBlank { GlassDialogSpec.defaultPositive(bangla) }, posListener)
+                }
+                if (negText != null || negListener != null) inner.setNegativeButton(spec.negative, negListener)
+                if (neuText != null || neuListener != null) inner.setNeutralButton(spec.neutral, neuListener)
+                items?.let { list ->
+                    inner.setItems(list.map { LegacyBn.tr(it.toString(), bangla) }.toTypedArray(), itemsListener)
+                }
+                single?.let { list ->
+                    inner.setSingleChoiceItems(list.map { LegacyBn.tr(it.toString(), bangla) }.toTypedArray(), singleChecked, singleListener)
+                }
+                inner.setCancelable(cancelable)
+            } catch (_: Throwable) {
+                // harmless: fall through to the plain dialog
+            }
+            return styled(inner.create())
+        }
+
+        fun show(): AlertDialog = create().also { it.show() }
+    }
+
+    companion object {
+        /** Re-applies translations (and the glass window lookup) every time the dialog shows. */
+        fun styled(dialog: AlertDialog): AlertDialog {
+            try {
+                dialog.setOnShowListener { d ->
+                    try {
+                        val decor = (d as? android.app.Dialog)?.window?.decorView
+                        if (decor != null) Localizer.apply(decor)
+                    } catch (_: Throwable) {
+                        // harmless: optional call, failure is safe to ignore
+                    }
+                }
+            } catch (_: Throwable) {
+                // harmless: optional call, failure is safe to ignore
+            }
+            return dialog
+        }
     }
 }

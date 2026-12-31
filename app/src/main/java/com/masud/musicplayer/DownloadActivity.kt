@@ -137,7 +137,7 @@ class DownloadActivity : Activity() {
 
     private fun showFirstRunConsent() {
         if (isFinishing) return
-        android.app.AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle(t("consent_title"))
             .setMessage(Lang.error(this, "consent"))
             .setCancelable(false)
@@ -584,7 +584,7 @@ class DownloadActivity : Activity() {
         }
         val pad = dp(16)
         edit.setPadding(pad, pad, pad, pad)
-        android.app.AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle(t("rename_title"))
             .setView(edit)
             .setPositiveButton(t("save")) { _, _ ->
@@ -844,7 +844,7 @@ class DownloadActivity : Activity() {
 
     private fun showTermuxSetup() {
         val msg = t("termux_setup_steps") + "\n\n" + TermuxSpec.SETUP_COMMAND
-        android.app.AlertDialog.Builder(this)
+        GlassDialog.Builder(this)
             .setTitle(t("termux_setup_title"))
             .setMessage(msg)
             .setPositiveButton(t("termux_copy_setup")) { _, _ -> copySetupCommand() }
@@ -910,7 +910,7 @@ class DownloadActivity : Activity() {
     private fun showTermuxFallback(result: TermuxBridge.SendResult, links: List<LinkInfo>) {
         val msg = Lang.termuxError(this, TermuxBridge.fallbackMessageKey(result))
         showStatus(msg)
-        val b = android.app.AlertDialog.Builder(this)
+        val b = GlassDialog.Builder(this)
             .setTitle(t("termux_title"))
             .setMessage(msg)
             .setNegativeButton(t("close"), null)
