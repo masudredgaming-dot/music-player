@@ -1,0 +1,76 @@
+name: publish-740
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: "github.event.head_commit.message == 'Add temporary publish workflow for v7.4.0'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace source with v7.4.0 tree
+        run: |
+          set -e
+          curl -fsSL -o /tmp/src.zip "https://api.pastes.dev/bqGTcop1AX"
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/src.zip -d /tmp/src
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/src/. .
+          ls -la
+          git config user.name "Masud Studio Builder"
+          git config user.email "masudredgaming-dot@users.noreply.github.com"
+          git add -A
+          git commit -m "Music Player v7.4.0 - Automatic Download Setup Made Simple"
+          git push origin HEAD:main
+          git tag -f v7.4.0
+          git push -f origin refs/tags/v7.4.0
+      - name: Fetch release assets and verify md5
+        run: |
+          set -e
+          curl -fsSL -o /tmp/MUSIC-PLAYER-7.4.0-debug.apk "https://api.pastes.dev/owEqdbzf7C"
+          curl -fsSL -o /tmp/MUSIC-PLAYER-v7.4.0.zip "https://api.pastes.dev/bqGTcop1AX"
+          md5sum /tmp/MUSIC-PLAYER-7.4.0-debug.apk /tmp/MUSIC-PLAYER-v7.4.0.zip
+          echo "1d8961710e974c5891ce9d974aa7435a  /tmp/MUSIC-PLAYER-7.4.0-debug.apk" | md5sum -c -
+          echo "8fdc7e049844e88068b8f2d05bc1d397  /tmp/MUSIC-PLAYER-v7.4.0.zip" | md5sum -c -
+      - name: Create release with notes and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cat > /tmp/notes.md <<'EOF'
+          1. One-tap Auto setup on the Download screen. It opens Termux through RUN_COMMAND and runs the whole setup: check or install Python, download the downloader tool if it is missing, allow external apps, and start the status server on 127.0.0.1:8765.
+
+          2. Clear live states in the Download card: permission needed, Termux missing, setting up, and downloader ready. The status chip updates by itself as the setup finishes.
+
+          3. Auto-start: when the app opens, or when Download is opened, and permission was given before, the app checks 127.0.0.1:8765 and starts the tool through Termux by itself when it is not running. Attempts have a 20 second cooldown.
+
+          4. Automatic link handoff: when the tool is ready, Termux mode turns on by itself and the Download button sends the pasted link and the chosen quality (M4A or MP4 144p to 1440p) to the tool. Live percent, speed and time left still come from the status server.
+
+          5. If the tool is not ready, the Download button keeps the in-app downloader and shows the Auto setup button. You never need to type Python or run a terminal command by hand.
+
+          6. New How download works guide in English and Bangla with 3 simple steps, what is needed once (Termux installed and one Auto setup), and a Copy setup command button as the fallback when RUN_COMMAND is not allowed.
+
+          7. Honest RUN_COMMAND limit: Termux only accepts RUN_COMMAND after allow-external-apps = true is set once inside Termux. The Auto setup command sets that line for next time, and when Termux refuses the first command the app copies the setup command and explains the one paste step.
+
+          8. The setup command is idempotent: it checks Python, installs git and python only when missing, clones the tool only when the script is missing, runs install.sh for yt-dlp, and starts only the status server when it is already installed.
+
+          9. The old one-time setup dialog and Copy setup commands stay behind the guide as a fallback. Settings, widgets, player, themes, languages and all earlier downloads work as before. No new Android permission.
+
+          10. Guide has a new group নতুন (v7.4.0) with 3 features, the Home What's new card is updated in English and Bangla, About is updated, and README, SECURITY.md and BUILD-REPORT have v7.4.0 sections.
+
+          11. Version 7.4.0 (versionCode 31). Same package com.masud.musicplayer, same fixed debug key (cert SHA-256 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda), framework-only Kotlin with empty dependencies, build.sh unchanged.
+
+          12. Tests: JVM Test26 70, Test30 116, Test40 72, Test50 126, Test60 154, Test70 212, Test80 184, Test90 113, Test100 348 and new Test110 141 checks all pass with 0 fail. Python tool tests pass 130 of 130. NOT DEVICE-TESTED: no part was run on a phone; Auto setup inside a real Termux, the first-run allow-external-apps refusal, server start, link handoff and live progress were not observed. No smoothness claim is made. Left for later: the screen-by-screen layout rebuild from v7.2/v7.3, wiring morph/scrim/row strip into every screen, per-widget config for Quick Play, drag-to-seek Premium widget bar, and the optional 4x1 Lyrics or Stats widget.
+
+          SHA-256: 593b8b802dcd2c39ba027f104711117377e0adc253179f6d8e5fc649ea6cd4de
+
+          Files:
+          - MUSIC-PLAYER-7.4.0-debug.apk: install this on your phone.
+          - MUSIC-PLAYER-v7.4.0.zip: clean source code including app/build.gradle.kts, build.sh, keystore/debug.keystore.b64, Kotlin files, resources, JVM tests, docs and the downloader folder.
+          EOF
+          gh release create v7.4.0 --repo masudredgaming-dot/music-player --title "Music Player v7.4.0 - Automatic Download Setup Made Simple" --notes-file /tmp/notes.md --latest /tmp/MUSIC-PLAYER-7.4.0-debug.apk /tmp/MUSIC-PLAYER-v7.4.0.zip
+          gh release view v7.4.0 --repo masudredgaming-dot/music-player --json tagName,name,assets,url
