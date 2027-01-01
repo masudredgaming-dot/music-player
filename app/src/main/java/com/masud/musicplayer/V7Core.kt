@@ -64,12 +64,8 @@ object TermuxSpec {
     const val OUT_DIR = "$HOME/storage/shared/Music/Music+"
     const val APP_OUT_DIR = "$HOME/storage/shared/Android/data/com.masud.musicplayer/files/Music/Music+"
     const val JOB_PATTERN = "^[A-Za-z0-9_-]{4,40}$"
-    const val SETUP_COMMAND =
-        "pkg install -y python git && termux-setup-storage && " +
-            "git clone --depth 1 https://github.com/masudredgaming-dot/music-player \$HOME/music-player-downloader && " +
-            "bash \$HOME/music-player-downloader/downloader/install.sh && " +
-            "grep -q 'allow-external-apps' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps = true' >> ~/.termux/termux.properties && " +
-            "termux-reload-settings"
+    // v7.4.0: the one-tap setup command also starts the status server; see AutoSetupMath.
+    val SETUP_COMMAND: String = AutoSetupMath.SETUP_COMMAND
     const val TERMUX_GITHUB = "https://github.com/termux/termux-app/releases"
 
     /** Quotes one shell word for bash. Safe tokens stay bare, everything else gets single quotes. */
@@ -316,7 +312,7 @@ object V7Extra {
 object V7Spec {
     const val PORT = TermuxSpec.PORT
     const val JOB_PATTERN = TermuxSpec.JOB_PATTERN
-    const val SETUP_COMMAND = TermuxSpec.SETUP_COMMAND
+    val SETUP_COMMAND: String = TermuxSpec.SETUP_COMMAND
     val messageKeys: List<String> = listOf(
         "termux_not_installed", "termux_permission_denied", "termux_send_failed",
         "termux_running", "termux_done", "termux_failed", "termux_paused",

@@ -1,4 +1,4 @@
-# Security notes for MUSIC PLAYER v7.3.0
+# Security notes for MUSIC PLAYER v7.4.0
 
 ## Signing key (important)
 
@@ -26,7 +26,7 @@ A later version (not v5.0.0) can move to a private release key:
 3. Store the private key password in a password manager, not in the repository.
 4. Publish the new certificate SHA-256 in release notes and in `SECURITY.md`.
 
-**In v5.0.0, v7.0.0, v7.1.0, v7.2.0 and v7.3.0 the key is unchanged**, so v7.3.0 installs over every earlier version.
+**In v5.0.0, v7.0.0, v7.1.0, v7.2.0, v7.3.0 and v7.4.0 the key is unchanged**, so v7.4.0 installs over every earlier version.
 The certificate SHA-256 was re-checked on the v7.1.0 APK and matches the value above.
 
 ## App update safety (v5.0.0)
@@ -105,3 +105,15 @@ debug keystore anywhere expecting it to be private.
 - The only new permission is `android.permission.RECEIVE_BOOT_COMPLETED`, a normal
   permission used to refresh widgets after a reboot. No contacts, location, camera, mic,
   SMS or call permission was added.
+
+## Automatic download setup (v7.4.0)
+
+- No new Android permission was added in v7.4.0. The app still uses the existing
+  `com.termux.permission.RUN_COMMAND` permission to send commands to Termux.
+- Auto setup sends one fixed command (Python check, tool download when missing, allow
+  external apps line, install.sh, start the status server). The command is built in
+  `AutoSetupMath` with fixed absolute Termux paths and no user input.
+- Link handoff reuses the existing validated job id, quality and URL arguments; the app still
+  checks job ids and only reads the local status server on `127.0.0.1:8765`.
+- If Termux refuses the command, the app copies the setup command to the clipboard only
+  after the user taps Auto setup. It does not run anything outside Termux.

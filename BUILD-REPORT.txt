@@ -2418,3 +2418,81 @@ MD5 / SHA-256
   sha256 81cb5917dc3f16d60472517cc132478356d439a75475d95963d62ca8d394078f
 - MUSIC-PLAYER-v7.3.0.zip: md5 recorded in release notes (a file cannot hold its own ZIP md5)
   sha256 recorded in release notes (a file cannot hold its own ZIP sha256)
+
+============================================================
+VERSION 7.4.0 (versionCode 31)
+Music Player v7.4.0 - Automatic Download Setup Made Simple
+============================================================
+
+VERSION: 7.4.0 (versionCode 31), package com.masud.musicplayer, minSdk 24, target/compile 34
+APK: MUSIC-PLAYER-7.4.0-debug.apk (gradle --no-daemon assembleDebug, Gradle 8.2, JDK 17,
+build-tools 34.0.0, aapt2 override, empty dependencies block)
+Signing key: same fixed key keystore/debug.keystore.b64
+Certificate SHA-256: 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda
+
+WHAT CHANGED
+- V10Core.kt (new): AppVersion11 (7.4.0 / 31 / UA; downloader stays 7.1.0), AutoSetupMath
+  (state machine missing / permission / running setup / ready, stateKey, shouldAutoStart
+  with a 20 s cooldown, shouldUseTermux, handoffPlan for audio/video quality, idempotent
+  SETUP_COMMAND, SERVER_COMMAND, setupIntent/serverIntent, guideSteps in English and Bangla),
+  V10Extra language keys (English and Bangla) and WhatsNew74 (12 points in both languages).
+- AutoSetup.kt (new): AutoSetupManager probes http://127.0.0.1:8765/ for the tool marker,
+  auto-starts the status server through Termux RUN_COMMAND when permission was given before,
+  runs the one-tap setup, copies the setup command when Termux refuses the first command,
+  polls up to 3 minutes for the server, and reports states on the main thread.
+- DownloadActivity.kt: new status chip (Downloader ready / Setup needed / Setting up /
+  Permission needed / Termux missing), Auto setup button, How download works guide button
+  with Copy setup command and Open Termux, automatic Termux mode when ready (unless the
+  user picked in-app), handoff through AutoSetupMath.handoffPlan, auto-start check on open
+  and resume. Existing manual setup dialog, live progress, cancel and notifications stay.
+- MainActivity.kt: on app open calls AutoSetupManager.autoStartIfPossible.
+- V7Core.kt: TermuxSpec.SETUP_COMMAND now equals AutoSetupMath.SETUP_COMMAND.
+  V6Core.kt: LangStrings includes V10Extra keys.
+- sites.json (app raw and downloader copy identical): termux.setupCommand updated to the
+  new idempotent command that also starts the status server.
+- GuideData.kt: APP_VERSION 7.4.0, new group নতুন (v7.4.0) with 3 features, updated whatsNew.
+  HomeTab.kt uses WhatsNew74. UpdateChecker uses AppVersion11. About text describes v7.4.0.
+- app/build.gradle.kts: versionCode 31, versionName 7.4.0.
+- README "What is new in 7.4.0", SECURITY.md v7.4.0 notes, BUILD-REPORT this section.
+- No new Android permission. Framework-only Kotlin, empty dependencies, build.sh unchanged.
+
+TESTS (real counts from this build)
+- JVM Test26 ALL PASS (70 checks, 0 fail)
+- JVM Test30 PASS 116 FAIL 0
+- JVM Test40 PASS 72 FAIL 0
+- JVM Test50 PASS 126 FAIL 0
+- JVM Test60 PASS 154 FAIL 0
+- JVM Test70 PASS 212 FAIL 0
+- JVM Test80 PASS 184 FAIL 0 (version tracking moved to 7.4.0/31; rules unchanged)
+- JVM Test90 PASS 113 FAIL 0 (version markers moved to 7.4.0/31; rules unchanged)
+- JVM Test100 PASS 348 FAIL 0 (version markers moved to 7.4.0/31; widget rules unchanged)
+- JVM Test110 (new): setup state machine, auto-start decisions, link handoff, setup and
+  server commands, sites.json match, language keys, guide strings, wiring markers, docs.
+  PASS 141 FAIL 0
+- Python downloader/test_tool.py: PASS 130 FAIL 0
+- Gradle assembleDebug: BUILD SUCCESSFUL
+- aapt2 badging: versionCode 31, versionName 7.4.0, minSdk 24, targetSdk 34
+- apksigner: certificate SHA-256 matches the fixed key
+
+HONEST LIMITS AND LEFT FOR LATER
+- NOT DEVICE-TESTED: no part of v7.4.0 was run on a phone. Auto setup inside a real Termux,
+  the allow-external-apps first-run refusal, server start, link handoff, notifications and
+  the live progress bar were not observed on a device.
+- RUN_COMMAND limit: Termux refuses RUN_COMMAND until allow-external-apps = true is set once
+  inside Termux. On a fresh install the first Auto setup command can be refused; the app then
+  copies the setup command and asks for one paste in Termux. This cannot be removed from the
+  app because Termux owns that setting. After that one paste, Auto setup and auto-start work.
+- The setup can take 1 to 3 minutes on a phone (pkg update, pip yt-dlp). The app polls and
+  shows Setting up... but it cannot show per-package progress from the Termux setup itself.
+- termux-setup-storage may ask for storage permission inside Termux the first time; the app
+  cannot accept that dialog for the user.
+- The screen-by-screen layout rebuild from the v7.2 and v7.3 briefs is still not done.
+- No per-widget config activity for Quick Play and no drag-to-seek Premium widget bar.
+- Robolectric smoke was not added (would need new dependencies).
+- The temporary publish workflow is removed by the tree-replacement commit after publishing.
+
+MD5 / SHA-256
+- MUSIC-PLAYER-7.4.0-debug.apk: md5 1d8961710e974c5891ce9d974aa7435a
+  sha256 593b8b802dcd2c39ba027f104711117377e0adc253179f6d8e5fc649ea6cd4de
+- MUSIC-PLAYER-v7.4.0.zip: md5 recorded in release notes (a file cannot hold its own ZIP md5)
+  sha256 recorded in release notes (a file cannot hold its own ZIP sha256)

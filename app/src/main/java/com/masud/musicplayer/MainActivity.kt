@@ -192,6 +192,12 @@ class MainActivity : Activity() {
         miniTicker.post(miniTick)
         ColourCycle.addListener(cycleListener)
         ColourCycle.onActivityStarted(this)
+        // v7.4.0: on app open, start the downloader tool in Termux by itself when allowed.
+        try {
+            AutoSetupManager.autoStartIfPossible(this, null)
+        } catch (_: Throwable) {
+            // harmless: the Download screen checks again
+        }
     }
 
     override fun onStop() {

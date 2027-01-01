@@ -97,6 +97,11 @@ class DownloadActivity : Activity() {
     private val termuxStatus = HashMap<String, TermuxStatus?>()
     private val termuxCards = HashMap<String, TermuxCardUi>()
     private val termuxOrder = ArrayList<String>()
+    // v7.4.0 automatic download setup
+    private lateinit var autoChip: TextView
+    private lateinit var autoSetupBtn: TextView
+    private var autoState: String = AutoSetupMath.PERMISSION_NEEDED
+    private var userForcedInApp = false
 
     private class TaskCard(val id: String) {
         lateinit var root: LinearLayout
@@ -346,6 +351,23 @@ class DownloadActivity : Activity() {
         termuxCard.addView(termuxStateLine, matchWrap())
         termuxStatusLine = TextView(this).apply { textSize = 12f; setPadding(0, dp(3), 0, 0); setLineSpacing(dp(2).toFloat(), 1f) }
         termuxCard.addView(termuxStatusLine, matchWrap())
+        // v7.4.0: simple status chip and the one-tap Auto setup + plain-language guide
+        autoChip = TextView(this).apply {
+            text = t("auto_setup_chip_need")
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) }
+        }
+        termuxCard.addView(autoChip)
+        val autoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        autoSetupBtn = chipButton(t("auto_setup"), true) { startAutoSetup() }
+        autoRow.addView(autoSetupBtn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(5) })
+        autoRow.addView(chipButton(t("how_download_works"), false) { showDownloadGuide() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(5) })
+        termuxCard.addView(autoRow, matchWrap())
         termuxToggle = chipButton(t("termux_mode"), false) { toggleTermuxMode() }
         termuxCard.addView(termuxToggle, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
         val termuxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
@@ -817,6 +839,78 @@ class DownloadActivity : Activity() {
         termuxStatusLine.setTextColor(p.textSecondary)
     }
 
+    /** v7.4.0: checks the local tool and starts it by itself when Termux was allowed before. */
+    private fun refreshAutoSetup() {
+        AutoSetupManager.autoStartIfPossible(this) { state ->
+            if (isFinishing || isDestroyed) return@autoStartIfPossible
+            applyAutoState(state)
+        }
+    }
+
+    private fun applyAutoState(state: String) {
+        autoState = state
+        if (!this::autoChip.isInitialized) return
+        val p = ThemeManager.palette(this)
+        autoChip.text = t(if (state == AutoSetupMath.RUNNING_SETUP) "auto_setup_waiting" else AutoSetupMath.stateKey(state))
+        autoChip.background = ThemeManager.clayChipDrawable(this, state == AutoSetupMath.READY)
+        autoChip.setTextColor(
+            when (state) {
+                AutoSetupMath.READY -> p.accent
+                AutoSetupMath.TERMUX_MISSING -> ThemeManager.blend(p.textSecondary, Color.RED, 0.25f)
+                else -> p.textPrimary
+            }
+        )
+        // When the tool is ready, links go to Termux by themselves unless the user picked in-app.
+        if (state == AutoSetupMath.READY && !termuxMode && !userForcedInApp) {
+            termuxMode = true
+            applyTermuxModeUi()
+            renderQualityGrid()
+            ClaySnack.show(this, t("auto_setup_auto_on"))
+        }
+        renderTermuxState()
+    }
+
+    /** One tap: runs the whole Termux setup or start the status server; never asks for Python. */
+    private fun startAutoSetup() {
+        if (this::autoSetupBtn.isInitialized) ClayMotion.pulse(autoSetupBtn)
+        if (!TermuxBridge.isInstalled(this)) {
+            applyAutoState(AutoSetupMath.TERMUX_MISSING)
+            GlassDialog.Builder(this)
+                .setTitle(t("auto_setup"))
+                .setMessage(Lang.termuxError(this, "termux_not_installed"))
+                .setPositiveButton(t("termux_get_termux")) { _, _ -> openTermuxSite() }
+                .setNegativeButton(t("close"), null)
+                .show()
+            return
+        }
+        ClaySnack.show(this, t("auto_setup_sent"))
+        AutoSetupManager.runAutoSetup(
+            this,
+            onState = { st ->
+                if (isFinishing || isDestroyed) return@runAutoSetup
+                applyAutoState(st)
+                when (st) {
+                    AutoSetupMath.READY -> ClaySnack.show(this, t("auto_setup_ready"))
+                    AutoSetupMath.PERMISSION_NEEDED, AutoSetupMath.FAILED -> ClaySnack.show(this, t("auto_setup_denied"))
+                }
+            },
+            onCopied = {
+                if (!isFinishing) ClaySnack.show(this, t("auto_setup_copied"))
+            }
+        )
+    }
+
+    /** Plain-language guide in English and Bangla with the copy fallback. */
+    private fun showDownloadGuide() {
+        GlassDialog.Builder(this)
+            .setTitle(t("guide_title"))
+            .setMessage(AutoSetupMath.guideSteps(Lang.isBangla(this)) + "\n\n" + AutoSetupMath.SETUP_COMMAND)
+            .setPositiveButton(t("guide_copy")) { _, _ -> copySetupCommand() }
+            .setNeutralButton(t("guide_open_termux")) { _, _ -> openTermuxApp() }
+            .setNegativeButton(t("guide_ok"), null)
+            .show()
+    }
+
     private fun openTermuxSite() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TermuxSpec.TERMUX_GITHUB)))
@@ -884,8 +978,7 @@ class DownloadActivity : Activity() {
         for (link in links) {
             val single = links.size == 1 && previewCard.visibility == View.VISIBLE
             val title = if (single) previewTitle.text?.toString().orEmpty() else link.site.label
-            val kind = if (termuxMode && termuxKind == "video") "video" else "audio"
-            val q = if (kind == "video") termuxQuality else quality.name
+            val (kind, q) = AutoSetupMath.handoffPlan(termuxMode && termuxKind == "video", termuxQuality, quality.name)
             val pair = TermuxBridge.send(this, link.url, kind, q, title)
             if (pair.first == TermuxBridge.SendResult.SENT && pair.second != null) {
                 val job = pair.second!!
@@ -920,6 +1013,7 @@ class DownloadActivity : Activity() {
             b.setNeutralButton(t("termux_connect")) { _, _ -> showTermuxSetup() }
         }
         b.setPositiveButton(t("termux_use_in_app")) { _, _ ->
+            userForcedInApp = true
             termuxMode = false
             applyTermuxModeUi()
             renderQualityGrid()
@@ -1201,6 +1295,7 @@ class DownloadActivity : Activity() {
             renderTermuxCards()
         }
         renderTermuxState()
+        refreshAutoSetup()
     }
 
     override fun onResume() {
@@ -1208,6 +1303,7 @@ class DownloadActivity : Activity() {
         ThemeManager.apply(this)
         renderPath()
         renderTermuxState()
+        refreshAutoSetup()
     }
 
     override fun onStop() {

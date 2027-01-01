@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 7.3.0 (versionCode 30)  
+**Version:** 7.4.0 (versionCode 31)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,47 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 7.4.0
+
+Version 7.4.0 is the "Automatic Download Setup Made Simple" update. Downloading a link needs no Python knowledge.
+
+### How it works now
+
+1. Install Termux once on the phone (F-Droid or GitHub release page).
+2. Open **Download music** and tap **Auto setup** once. The app sends the setup command to
+   Termux through RUN_COMMAND. Termux checks or installs Python, downloads the downloader
+   tool if it is missing, sets `allow-external-apps = true`, runs `install.sh` for yt-dlp and
+   starts the status server on `127.0.0.1:8765`. The status chip shows **Permission needed**,
+   **Termux missing**, **Setting up...** or **Downloader ready**.
+3. After that, paste a link or share one from another app and tap **Download**. The app
+   checks `127.0.0.1:8765` when the app or Download opens and starts the tool by itself in
+   Termux when it is not running (20 second cooldown between attempts). When the tool is
+   ready, Termux mode turns on by itself and the link and quality (M4A or MP4 144p to 1440p)
+   go to the tool. Percent, speed and time left still show live on the screen.
+
+A **How download works** guide in English and Bangla shows the 3 simple steps, what is needed
+once, and a **Copy setup command** button as the fallback.
+
+### Honest RUN_COMMAND limit
+
+Termux only accepts RUN_COMMAND after `allow-external-apps = true` is set once inside Termux.
+The Auto setup command sets that line for next time. If the very first command is refused,
+the app copies the setup command to the clipboard and asks for one paste in Termux: open
+Termux, paste, press Enter once. After that Auto setup and auto-start work without typing.
+
+### Also in 7.4.0
+
+- One `AutoSetupMath` in `V10Core.kt` holds the setup state machine, auto-start rules, link
+  handoff plan, the idempotent setup command, the server-only start command and the guide
+  strings. `AutoSetup.kt` probes the server, runs the commands through Termux and reports states.
+- The old one-time setup dialog and Copy setup commands stay behind the guide as a fallback.
+- Test110 is new. Test26, Test30, Test40, Test50, Test60, Test70, Test80, Test90 and Test100
+  stay green. Downloader tool tests stay green.
+- Version 7.4.0 (versionCode 31). Same package, same fixed debug key, empty
+  `dependencies { }`, `build.sh` unchanged. No new permission was added.
+
+See `BUILD-REPORT.txt` section "VERSION 7.4.0 (versionCode 31)" for details and limits.
 
 ## What is new in 7.3.0
 

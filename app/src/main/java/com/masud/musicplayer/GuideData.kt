@@ -49,9 +49,10 @@ data class GuideFeature(
  */
 object GuideData {
 
-    const val APP_VERSION = "7.3.0"
+    const val APP_VERSION = "7.4.0"
 
     val groups: List<String> = listOf(
+        "নতুন (v7.4.0)",
         "নতুন (v7.3.0)",
         "নতুন (v7.2.0)",
         "নতুন (v7.1.0)",
@@ -69,6 +70,9 @@ object GuideData {
     )
 
     val whatsNew: List<String> = listOf(
+        "এক-ট্যাপ অটো সেটআপ: Download স্ক্রিনের Auto setup বাটন RUN_COMMAND দিয়ে Termux-এ Python দেখা বা ইনস্টল, টুল ডাউনলোড, allow-external-apps আর স্টেটাস সার্ভার চালু একসাথে করে; স্টেটাস চিপ অনুমতি দরকার, Termux নেই, সেটআপ চলছে বা ডাউনলোডার প্রস্তুত দেখায়।",
+        "অটো-স্টার্ট ও নিজে থেকে লিংক পাঠানো: অ্যাপ বা Download খুললে 127.0.0.1:8765 দেখে টুল না চললে Termux দিয়ে নিজেই চালু করে (২০ সেকেন্ড বিরতি), আর প্রস্তুত হলে Termux মোড নিজেই চালু হয়ে লিংক ও কোয়ালিটি টুলে পাঠায়।",
+        "নতুন How download works গাইড English ও বাংলায় ৩ ধাপে, Copy setup command ফলব্যাক, আর Test110-এ সেটআপ স্টেট মেশিন, অটো-স্টার্ট, লিংক হ্যান্ডঅফ আর কমান্ড পরীক্ষা। সংস্করণ 7.4.0 (versionCode 31)।",
         "চারটি হোম স্ক্রিন widget: এখন চলছে (4x2), প্রিমিয়াম প্লেয়ার (4x4), মিনি প্লেয়ার (2x1) আর কুইক প্লে (4x2)। গান চললে প্রগ্রেস প্রতি সেকেন্ডে সরে, থেমে থাকলে টিক বন্ধ, লো পাওয়ারে ৫ সেকেন্ডে ধীর।",
         "widget বাটন আসল প্লেয়ার অ্যাকশন চালায় (play/pause, next, prev, shuffle, like, শর্টকাট) আর শুধু আর্ট বা শিরোনামে ট্যাপে এখন চলছে খোলে। widget এখনকার থিম, ১২টি প্রিসেট আর লাইট/ডার্ক মানে, রিবুট ও অ্যাপ আপডেটের পরেও আপডেট হয়।",
         "সেটিংসে নতুন হোম স্ক্রিন widget সারি: English ও বাংলায় যোগ করার ধাপ আর লঞ্চারে এখন চলছে widget বসানোর বাটন। নতুন WidgetsCore.kt-এ সব widget নিয়ম, Test100-এ widget পরীক্ষা। সংস্করণ 7.3.0 (versionCode 30)।",
@@ -94,6 +98,24 @@ object GuideData {
     )
 
     val features: List<GuideFeature> = listOf(
+        GuideFeature(
+            "autosetup_v74", "নতুন (v7.4.0)", "অটো সেটআপ", "One-tap Auto setup",
+            "Download স্ক্রিনের Auto setup বাটন এক ট্যাপে Termux-এ পুরো সেটআপ চালায়: Python দেখা বা ইনস্টল, ডাউনলোডার টুল না থাকলে ডাউনলোড, allow-external-apps সেট আর 127.0.0.1:8765-এ স্টেটাস সার্ভার চালু। চিপ দেখায় অনুমতি দরকার, Termux নেই, সেটআপ চলছে বা ডাউনলোডার প্রস্তুত।",
+            "Download খুলে Auto setup ট্যাপ করুন। প্রথমবার Termux কমান্ড না নিলে সেটআপ কমান্ড কপি হয়: Termux খুলে একবার পেস্ট করে Enter চাপুন। ফোনে পরীক্ষা করা হয়নি (NOT DEVICE-TESTED)।",
+            GuideDemo.CLEAN_TEXT, R.drawable.ic_download, GuideAction.NONE
+        ),
+        GuideFeature(
+            "autostart_v74", "নতুন (v7.4.0)", "নিজে থেকে লিংক ডাউনলোড", "Auto-start and Link Handoff",
+            "Termux আর সেটআপ আগে করা থাকলে অ্যাপ খোলার সময় বা Download খোলার সময় অ্যাপ নিজেই সার্ভার চালু করে। ডাউনলোডার প্রস্তুত হলে Termux মোড নিজেই চালু হয় আর Download বাটন লিংক ও কোয়ালিটি (M4A বা MP4 ১৪৪p থেকে ১৪৪০p) টুলে পাঠায়।",
+            "একবার সেটআপের পরে শুধু লিংক পেস্ট করে Download ট্যাপ করুন। শতাংশ, গতি আর বাকি সময় এই স্ক্রিনে লাইভ দেখাবে।",
+            GuideDemo.CLEAN_TEXT, R.drawable.ic_download, GuideAction.NONE
+        ),
+        GuideFeature(
+            "guide_v74", "নতুন (v7.4.0)", "ডাউনলোড কীভাবে কাজ করে", "How download works",
+            "তিন ধাপের সহজ গাইড English ও বাংলায়: লিংক পেস্ট করুন, ডাউনলোড ট্যাপ করুন, ফাইল Music+ ফোল্ডারে সেভ হয়। সঙ্গে একবার কী দরকার আর Copy setup command ফলব্যাক।",
+            "Download স্ক্রিনে How download works ট্যাপ করুন। গাইড থেকে সেটআপ কমান্ড কপি করা বা Termux খোলা যায়।",
+            GuideDemo.CLEAN_TEXT, R.drawable.ic_book, GuideAction.NONE
+        ),
         GuideFeature(
             "widgets_v73", "নতুন (v7.3.0)", "হোম স্ক্রিন widget", "Premium Live Widgets",
             "চারটি আসল widget: এখন চলছে (4x2, আর্ট শিরোনাম প্রগ্রেস সময় Prev Play-Pause Next), প্রিমিয়াম প্লেয়ার (4x4, ব্লুমসহ বড় আর্ট সিক বার শাফল Prev Play-Pause Next প্রিয় আর পরের গান), মিনি প্লেয়ার (2x1) আর কুইক প্লে (4x2, প্রিয় সাম্প্রতিক প্লেলিস্ট শর্টকাট)। সব বাটন আসল প্লেয়ার অ্যাকশন চালায়।",
