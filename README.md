@@ -2,7 +2,7 @@
 
 A framework-only Android music player by **Masud** (MASUD STUDIO BUILDER).
 
-**Version:** 7.2.0 (versionCode 29)  
+**Version:** 7.3.0 (versionCode 30)  
 **Package:** `com.masud.musicplayer`  
 **Min Android:** 7.0 (API 24) • **Target / compile:** Android 14 (API 34)
 
@@ -10,6 +10,55 @@ Music Player is built with plain Android framework APIs only: Kotlin + Android S
 no AndroidX, no Material library, no Compose, no Glide or Coil, no Media3 / ExoPlayer and no
 OkHttp. The `dependencies { }` block is empty on purpose, so the app stays small and the
 Termux build script (`build.sh`) keeps working.
+
+## What is new in 7.3.0
+
+Version 7.3.0 is the "Premium Live Home-Screen Widgets" update. The widgets are the main goal.
+
+### Home screen widgets (how to add)
+
+Long press an empty spot on the home screen, tap **Widgets**, find **MUSIC PLAYER**, then press
+and hold a widget and place it. Settings also has a **Home screen widgets** row with the same
+steps in English and বাংলা and a button that asks the launcher to place the Now Playing widget
+(Android 8 and newer, when the launcher supports it).
+
+1. **Now Playing (4x2, resizable).** Rounded album art, title, artist, a progress bar with
+   elapsed and total time, Prev, Play-Pause and Next. Tap the art or title to open Now Playing.
+2. **Premium Player (4x4, resizable).** Large art with a per-track bloom glow, big title and
+   artist, a seek bar with times, Shuffle, Prev, Play-Pause, Next and Like, plus an "Up next"
+   line. A tap on the seek bar jumps forward 15 seconds.
+3. **Mini Player (2x1).** A tiny glass bar with album art, title and Play-Pause.
+4. **Quick Play (4x2).** One-tap shortcuts for Favorites, Recent and Playlists that start
+   playback directly, plus a now playing strip with Play-Pause.
+
+Live behaviour: widgets refresh when the track or play state changes. While music plays the
+progress bar and time move about every second (1 s tick), paused widgets stop the tick, and
+Low power slows the tick to 5 seconds. The tick pauses when the screen is off. A backup update
+runs every 30 minutes, and widgets also refresh after reboot and after the app updates.
+Buttons use framework `PendingIntent` broadcasts to the real player actions (play/pause, next,
+previous, shuffle, like, quick play, seek); only the art, title or open area opens Now Playing.
+Widgets follow the current theme colours and light or dark mode across all 12 presets; art is
+scaled and cached for the Binder limit. No new sensitive permission was added (only the
+normal `RECEIVE_BOOT_COMPLETED`).
+
+### Also in 7.3.0
+
+5. **One WidgetsCore.kt** with pure JVM-tested rules: size to layout mapping, resize handling,
+   percent and time text, Up next line, cache keys, update interval (1 s playing, 0 paused,
+   5 s Low power), control to action mapping. One `WidgetRenderer`/`WidgetUpdateManager`
+   builds all four widgets.
+6. **Kept from v7.2 and v7.1:** per-track bloom colour, one glass dialog builder, render-time
+   Bangla translation, Aurora Glass surfaces, glass tab bar with active pill, collapsing
+   titles, playlist collage, multi-job Termux progress on ports 8765 to 8772, downloader tool
+   7.1.0.
+7. **Version 7.3.0 (versionCode 30).** Same package, same fixed debug key, empty
+   `dependencies { }`, `build.sh` unchanged.
+8. **Tests.** Test26, Test30, Test40, Test50, Test60, Test70, Test80, Test90 stay green. New
+   Test100 covers widget rules, providers, manifest, provider XML, layout ids, boot update
+   path, widget labels in English and Bangla and the Settings row in both languages.
+
+See `BUILD-REPORT.txt` section "VERSION 7.3.0 (versionCode 30)" for details, real test counts
+and the honest "Left for later" list.
 
 ## What is new in 7.2.0
 

@@ -2319,3 +2319,102 @@ MD5 / SHA-256
 - MUSIC-PLAYER-7.1.0-debug.apk: md5 6e1b9715abeaca2d1be26340542eb435
   sha256 b74e0f9a991a1da477eedc37ba4a0835af5c92eb219a9c024c5a9d65f65f4382
 - MUSIC-PLAYER-v7.1.0.zip: md5/sha256 recorded after packaging (see release notes).
+
+============================================================
+VERSION 7.3.0 (versionCode 30)
+Music Player v7.3.0 - Premium Live Home-Screen Widgets & New Look
+============================================================
+
+VERSION: 7.3.0 (versionCode 30), package com.masud.musicplayer, minSdk 24, target/compile 34
+APK: MUSIC-PLAYER-7.3.0-debug.apk (gradle --no-daemon assembleDebug, Gradle 8.2, JDK 17,
+build-tools 34.0.0, aapt2 override, empty dependencies block)
+Signing key: same fixed key keystore/debug.keystore.b64
+Certificate SHA-256: 06b7d29b9b3a9890f75edfb065b53c154124fae65cbfdb542ba705c57e5a9dda
+
+WHAT CHANGED
+- WidgetsCore.kt (new): AppVersion10 (7.3.0 / 30 / UA; downloader stays 7.1.0), WidgetMath
+  (cellDp, layoutFor size to layout mapping, resizeChangesLayout, percent, timeText,
+  elapsedTotal, upNextLine in English and Bangla, artCacheKey, bloomCacheKey, artSizePx,
+  smallArtSizePx, updateIntervalMs 1 s playing / 0 paused / 5 s Low power, needsProgressTick,
+  seekTarget, controlsFor, actionFor, requestCode, providerFor, infoXml, Actions),
+  WidgetTexts (English and Bangla labels, descriptions, Settings row, add steps, shortcut
+  labels, status text) and WhatsNew73 (12 points in English and Bangla).
+- WidgetProvider.kt (rewritten): BaseWidgetProvider plus NowPlayingWidgetProvider (4x2),
+  PremiumPlayerWidgetProvider (4x4), MiniPlayerWidgetProvider (2x1) and
+  QuickPlayWidgetProvider (4x2). onUpdate, onEnabled, onDisabled, onAppWidgetOptionsChanged
+  (resize) and onReceive (widget actions) are handled. WidgetBootReceiver refreshes all
+  widgets on BOOT_COMPLETED and MY_PACKAGE_REPLACED. WidgetUpdateManager listens to the
+  player, ticks about every second while playing, slows to 5 s in Low power, stops on pause
+  and on screen off, and refreshes on screen on. WidgetRenderer builds RemoteViews for all
+  four widgets from the player state and the current palette (dark and light background,
+  theme text and accent colours). WidgetArt caches rounded album art, accent circles and
+  the per-track bloom bitmap under the WidgetMath cache keys and scales art for the Binder
+  limit. Controls use framework PendingIntent broadcasts to the real player actions.
+- Layouts (new): widget_now_playing, widget_premium, widget_mini, widget_quick_play.
+  Provider XML (new): widget_info_now_playing, widget_info_premium, widget_info_mini,
+  widget_info_quick_play (preview layout, min size, resize mode, target cells, 30 min backup
+  updatePeriodMillis, home_screen). Drawables: widget_bg_light, widget_pill, ic_heart_on.
+  Old widget_player_small/large and widget_info_small/large removed.
+- Manifest: RECEIVE_BOOT_COMPLETED (normal), four exported widget receivers with
+  APPWIDGET_UPDATE and provider meta-data, WidgetBootReceiver for BOOT_COMPLETED and
+  MY_PACKAGE_REPLACED. No other new permission.
+- Strings: widget labels and descriptions in values/strings.xml and values-bn/strings.xml.
+- V8Core.kt: LegacyBn.tr also checks WidgetTexts.bn; allKeys includes WidgetTexts.bn.
+- SettingsTab.kt + fragment_settings.xml: new Home screen widgets row, state text through
+  Localizer, steps dialog through GlassDialog with English and Bangla text, and a button
+  that requests the launcher pin the Now Playing widget when supported (API 26+).
+- HomeTab.kt uses WhatsNew73 in English and Bangla. UpdateChecker uses AppVersion10.
+  About text describes v7.3.0. GuideData: APP_VERSION 7.3.0, new group নতুন (v7.3.0),
+  3 new features (widgets, live widget updates, theme and Bangla widgets), updated whatsNew.
+- app/build.gradle.kts: versionCode 30, versionName 7.3.0.
+- README "What is new in 7.3.0" with how to add widgets, SECURITY.md v7.3.0 notes,
+  BUILD-REPORT section (this one).
+
+SCREEN-BY-SCREEN LOOK (second goal, HONEST STATUS)
+- Not rebuilt screen by screen in v7.3.0. The v7.1/v7.2 surfaces stay: Aurora Glass cards,
+  glass tab bar with active pill, collapsing Library and Settings titles, playlist collage,
+  per-track bloom behind cover art, 3D side-look balls and karaoke lyric centre on Now
+  Playing, glass mini player bar with progress hairline, drawn empty-state art in Library,
+  grouped glass cards in Settings, light theme palette for all 12 presets.
+- Morph corner/position, drag-following scrim and open row action strip remain tested pure
+  helpers; they are not wired into every screen. No full layout rebuild of Home, mini
+  player, Now Playing, tabs, Library, Playlist, Queue, empty states or the light theme was
+  done in this version. This is listed in "Left for later".
+
+TESTS (real counts from this build)
+- JVM Test26 ALL PASS (70 checks, 0 fail)
+- JVM Test30 PASS 116 FAIL 0
+- JVM Test40 PASS 72 FAIL 0
+- JVM Test50 PASS 126 FAIL 0
+- JVM Test60 PASS 154 FAIL 0
+- JVM Test70 PASS 212 FAIL 0
+- JVM Test80 PASS 184 FAIL 0 (version tracking assertions moved to 7.3.0/30; rules unchanged)
+- JVM Test90 PASS 113 FAIL 0 (version markers moved to 7.3.0/30; rules unchanged)
+- JVM Test100 (new): widget rules, providers, manifest, provider XML, layout ids, boot
+  update path, widget labels in English and Bangla, Settings row in both languages, docs
+  and version markers. PASS 348 FAIL 0
+- Python downloader/test_tool.py: PASS 130 FAIL 0
+- Gradle assembleDebug: BUILD SUCCESSFUL
+- aapt2 badging: versionCode 30, versionName 7.3.0, minSdk 24, targetSdk 34
+- apksigner: certificate SHA-256 matches the fixed key
+
+HONEST LIMITS AND LEFT FOR LATER
+- NOT DEVICE-TESTED: no part of v7.3.0 was run on a phone. The widgets were not added to a
+  real home screen, live progress on a device was not observed, launcher pin request was not
+  observed, and widget appearance on all 12 themes and light/dark was not viewed. No
+  smoothness claim is made.
+- The Premium widget seek bar is a ProgressBar: tapping it jumps forward 15 seconds. Drag to
+  seek is not supported by RemoteViews and was not built.
+- Quick Play shortcuts play Favorites, Recent and the first non-empty playlist. Per-widget
+  config activity was not built.
+- The full screen-by-screen layout rebuild from the v7.2 and v7.3 briefs was not done (see
+  the honest status above).
+- No 4x1 Lyrics or Stats widget was built (it was optional).
+- Robolectric smoke was not added (would need new dependencies).
+- The temporary publish workflow is removed by the tree-replacement commit after publishing.
+
+MD5 / SHA-256
+- MUSIC-PLAYER-7.3.0-debug.apk: md5 543d5b38d264ed471028a8a8fdc49381
+  sha256 81cb5917dc3f16d60472517cc132478356d439a75475d95963d62ca8d394078f
+- MUSIC-PLAYER-v7.3.0.zip: md5 recorded in release notes (a file cannot hold its own ZIP md5)
+  sha256 recorded in release notes (a file cannot hold its own ZIP sha256)

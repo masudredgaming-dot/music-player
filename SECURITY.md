@@ -1,4 +1,4 @@
-# Security notes for MUSIC PLAYER v7.1.0
+# Security notes for MUSIC PLAYER v7.3.0
 
 ## Signing key (important)
 
@@ -26,7 +26,7 @@ A later version (not v5.0.0) can move to a private release key:
 3. Store the private key password in a password manager, not in the repository.
 4. Publish the new certificate SHA-256 in release notes and in `SECURITY.md`.
 
-**In v5.0.0, v7.0.0 and v7.1.0 the key is unchanged**, so v7.1.0 installs over v7.0.0, v6.0.0, v5.0.0 and older.
+**In v5.0.0, v7.0.0, v7.1.0, v7.2.0 and v7.3.0 the key is unchanged**, so v7.3.0 installs over every earlier version.
 The certificate SHA-256 was re-checked on the v7.1.0 APK and matches the value above.
 
 ## App update safety (v5.0.0)
@@ -91,3 +91,17 @@ These are code-level protections, **NOT DEVICE-TESTED** on a phone in this build
 
 If something looks wrong, send `Download/appcrash.txt` to the owner. Do not post the
 debug keystore anywhere expecting it to be private.
+
+## Home screen widgets (v7.3.0)
+
+- The four widget receivers are exported because Android requires `android:exported="true"`
+  for widget providers and boot receivers. They accept only the system `APPWIDGET_UPDATE`
+  action and the app's own `com.masud.musicplayer.WIDGET_*` broadcast actions.
+- Widget controls (play/pause, next, previous, shuffle, like, quick play, seek) only call
+  the existing player actions and read the existing library and favorites. They open no
+  activity except the plain "open" tap, which starts Now Playing inside the app.
+- Widget broadcasts come from `PendingIntent` objects created by the app with
+  `FLAG_IMMUTABLE`; other apps cannot fill or change them.
+- The only new permission is `android.permission.RECEIVE_BOOT_COMPLETED`, a normal
+  permission used to refresh widgets after a reboot. No contacts, location, camera, mic,
+  SMS or call permission was added.

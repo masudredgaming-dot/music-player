@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_now_playing_label">এখন চলছে</string>
+    <string name="widget_now_playing_desc">অ্যালবাম আর্ট, শিরোনাম, প্রগ্রেস আর কন্ট্রোল</string>
+    <string name="widget_premium_label">প্রিমিয়াম প্লেয়ার</string>
+    <string name="widget_premium_desc">বড় আর্ট আর ব্লুম, সিক বার, সব কন্ট্রোল আর পরের গান</string>
+    <string name="widget_mini_label">মিনি প্লেয়ার</string>
+    <string name="widget_mini_desc">ছোট গ্লাস বার, আর্ট, শিরোনাম আর প্লে পজ</string>
+    <string name="widget_quick_play_label">কুইক প্লে</string>
+    <string name="widget_quick_desc">এক ট্যাপে প্রিয়, সাম্প্রতিক বা প্লেলিস্ট চালান</string>
+</resources>

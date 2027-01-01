@@ -11,4 +11,12 @@
     <string name="sc_favorites">Favorites</string>
     <string name="sc_downloads">Downloads</string>
     <string name="sc_search">Search</string>
+    <string name="widget_now_playing_label">Now Playing</string>
+    <string name="widget_now_playing_desc">Album art, title, progress and controls</string>
+    <string name="widget_premium_label">Premium Player</string>
+    <string name="widget_premium_desc">Large art with bloom, seek bar, full controls and up next</string>
+    <string name="widget_mini_label">Mini Player</string>
+    <string name="widget_mini_desc">Tiny glass bar with art, title and play pause</string>
+    <string name="widget_quick_play_label">Quick Play</string>
+    <string name="widget_quick_desc">Play Favorites, Recent or Playlists in one tap</string>
 </resources>

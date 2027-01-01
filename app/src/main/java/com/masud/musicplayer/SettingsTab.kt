@@ -64,6 +64,14 @@ class SettingsTab : Fragment() {
             AuroraUi.attachCollapsingTitle(sv, root.findViewById(R.id.settings_title))
         }
 
+        // v7.3.0: Home screen widgets row: steps in English and Bangla, plus an add button.
+        val widgetState = root.findViewById<TextView>(R.id.row_widgets_state)
+        widgetState.text = Localizer.text(ctx, WidgetTexts.SETTINGS_STATE)
+        root.findViewById<View>(R.id.row_widgets).setOnClickListener {
+            ClayMotion.pulse(root.findViewById(R.id.row_widgets))
+            showWidgetSheet(ctx)
+        }
+
         // v6.0.0: Language switch (English / বাংলা). Applies at once and is saved.
         val langState = root.findViewById<TextView>(R.id.row_language_state)
         langState.text = Lang.t(ctx, "language_state")
@@ -568,7 +576,7 @@ class SettingsTab : Fragment() {
             }
             GlassDialog.Builder(ctx)
                 .setTitle("MUSIC PLAYER")
-                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.2.0: per-track bloom colour taken from each cover bitmap (cached per track); one glass dialog builder for the old dialogs with translated titles, messages, buttons and items; translation at render time so labels set later are still correct; a larger English and বাংলা table with dialog, error, permission and update sentences; open-row action strip rules; all v7.1 features stay (Aurora Glass surfaces, collage, multi-job Termux, collapsing titles).")
+                .setMessage("Version $version\nDeveloped by MASUD STUDIO BUILDER\n\nPremium clay music player with live audio visualizer, 12 theme presets, cover-colour glow, 360 degree colour cycle, Motion Engine springs, iOS-style push transitions, built-in audio downloader, Design Studio, real sound bar, Unfav list, widgets and Android Auto browsing.\n\nNew in v7.3.0: four live home screen widgets (Now Playing 4x2, Premium Player 4x4 with bloom and up next, Mini Player 2x1 and Quick Play 4x2 with Favorites, Recent and Playlists shortcuts), live progress about every second while playing, theme and light/dark aware, reboot and app update refresh, Settings row with add steps in English and বাংলা. All v7.2 features stay (per-track bloom, one glass dialog builder, render-time translation).")
                 .setPositiveButton("OK", null)
                 .show()
         }
@@ -688,5 +696,39 @@ class SettingsTab : Fragment() {
     companion object {
         private const val REQ_BACKUP = 8401
         private const val REQ_RESTORE = 8402
+    }
+
+    /** v7.3.0: widget add steps in the current language, plus a launcher pin request when supported. */
+    private fun showWidgetSheet(ctx: Context) {
+        val canPin = Build.VERSION.SDK_INT >= 26 && try {
+            android.appwidget.AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported
+        } catch (_: Throwable) {
+            false
+        }
+        val builder = GlassDialog.Builder(ctx)
+            .setTitle(WidgetTexts.STEPS_TITLE)
+            .setMessage(WidgetTexts.STEPS_MESSAGE)
+        if (canPin) {
+            builder.setPositiveButton(WidgetTexts.ADD_NOW_PLAYING) { _, _ -> requestNowPlayingWidget(ctx) }
+            builder.setNegativeButton(WidgetTexts.DONE, null)
+        } else {
+            builder.setPositiveButton(WidgetTexts.DONE, null)
+        }
+        builder.show()
+    }
+
+    private fun requestNowPlayingWidget(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        try {
+            val mgr = android.appwidget.AppWidgetManager.getInstance(ctx)
+            if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
+                mgr.requestPinAppWidget(
+                    android.content.ComponentName(ctx, NowPlayingWidgetProvider::class.java),
+                    null, null
+                )
+            }
+        } catch (_: Throwable) {
+            // launcher refused the pin request: the steps dialog still covers it
+        }
     }
 }

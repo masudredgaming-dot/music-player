@@ -468,11 +468,13 @@ object LegacyBn {
         map[text]?.let { return it }
         // v7.2.0: dialog, error, permission and update sentences live in the extra table.
         WhatsNew72.extraBn[text]?.let { return it }
+        // v7.3.0: widget labels, descriptions and Settings text.
+        WidgetTexts.bn[text]?.let { return it }
         return trPattern(text)
     }
 
     /** Every key in both tables, checked by Test90 for non-empty Bangla that differs. */
-    val allKeys: Set<String> get() = map.keys + WhatsNew72.extraBn.keys
+    val allKeys: Set<String> get() = map.keys + WhatsNew72.extraBn.keys + WidgetTexts.bn.keys
     val totalEntries: Int get() = allKeys.size
 
     /** Dynamic labels with numbers: "12 songs", "3 playlists", counts and times. */

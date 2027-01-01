@@ -246,14 +246,14 @@ fun main() {
 
     // ---- upstream docs/version markers
     val gradle = File("app/build.gradle.kts").readText()
-    check("gradle versionCode 29", gradle.contains("versionCode = 29"))
-    check("gradle versionName 7.2.0", gradle.contains("versionName = \"7.2.0\""))
+    check("gradle versionCode 30", gradle.contains("versionCode = 30"))
+    check("gradle versionName 7.3.0", gradle.contains("versionName = \"7.3.0\""))
     check("gradle dependencies empty", Regex("dependencies\\s*\\{\\s*\\}").containsMatchIn(gradle))
     val guide = File("app/src/main/java/com/masud/musicplayer/GuideData.kt").readText()
-    check("guide version 7.2.0", guide.contains("const val APP_VERSION = \"7.2.0\""))
+    check("guide version 7.3.0", guide.contains("const val APP_VERSION = \"7.3.0\""))
     check("guide group v7.2", guide.contains("\"নতুন (v7.2.0)\""))
     val home = File("app/src/main/java/com/masud/musicplayer/HomeTab.kt").readText()
-    check("home whats new 7.2", home.contains("WhatsNew72.numberedText()") && home.contains("WhatsNew72.numberedTextBn()") && home.contains("WhatsNew72.VERSION"))
+    check("home whats new 7.3", home.contains("WhatsNew73.numberedText()") && home.contains("WhatsNew73.numberedTextBn()") && home.contains("WhatsNew73.VERSION"))
 
     println("Test90: PASS $pass FAIL $fail")
     if (fail > 0) System.exit(1)
